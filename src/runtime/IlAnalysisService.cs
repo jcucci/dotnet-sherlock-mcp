@@ -229,6 +229,27 @@ public class IlAnalysisService : IIlAnalysisService
             var resolver = metadata.Resolver;
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var stateMachineTypes = StateMachines.OwnersByStateMachine(md).Keys.ToHashSet();
+            var unwrappedProxies = new HashSet<MethodDefinitionHandle>();
+            var proxies = new List<(string CallerType, MethodDefinitionHandle Method)>();
+
+            bool ScanMethod(string callerType, MethodDefinitionHandle methodHandle)
+            {
+                var references = ReadBodyReferences(pe, md, resolver, MetadataTokens.GetToken(methodHandle), unwrappedProxies);
+                if (references == null) return true;
+
+                var callerMethod = md.GetString(md.GetMethodDefinition(methodHandle).Name);
+                foreach (var (tokenRef, resolved) in references)
+                {
+                    if (!MetadataTypeNameMatcher.Matches(resolved.DeclaringType, typeName, options.CaseSensitive)) continue;
+
+                    var referenceKind = ReferenceKindName(tokenRef.Kind);
+                    if (!seen.Add($"{callerType}|{callerMethod}|{referenceKind}|{resolved.Display}")) continue;
+
+                    if (!tryAdd(new InboundCallHit(path, callerType, callerMethod, referenceKind, resolved.Display)))
+                        return false;
+                }
+                return true;
+            }
 
             foreach (var typeHandle in md.TypeDefinitions)
             {
@@ -246,21 +267,17 @@ public class IlAnalysisService : IIlAnalysisService
                     var methodDef = md.GetMethodDefinition(methodHandle);
                     if (!options.IncludeNonPublic && !IsMethodPublic(methodDef.Attributes)) continue;
 
-                    var references = ReadBodyReferences(pe, md, resolver, MetadataTokens.GetToken(methodHandle));
-                    if (references == null) continue;
-
-                    var callerMethod = md.GetString(methodDef.Name);
-                    foreach (var (tokenRef, resolved) in references)
-                    {
-                        if (!MetadataTypeNameMatcher.Matches(resolved.DeclaringType, typeName, options.CaseSensitive)) continue;
-
-                        var referenceKind = ReferenceKindName(tokenRef.Kind);
-                        if (!seen.Add($"{callerType}|{callerMethod}|{referenceKind}|{resolved.Display}")) continue;
-
-                        if (!tryAdd(new InboundCallHit(path, callerType, callerMethod, referenceKind, resolved.Display)))
-                            return;
-                    }
+                    if (md.GetString(methodDef.Name).StartsWith(BaseCallProxyPrefix, StringComparison.Ordinal))
+                        proxies.Add((callerType, methodHandle));
+                    else if (!ScanMethod(callerType, methodHandle))
+                        return;
                 }
+            }
+
+            foreach (var (callerType, proxy) in proxies)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!unwrappedProxies.Contains(proxy) && !ScanMethod(callerType, proxy)) return;
             }
         }
         catch (BadImageFormatException) { }
@@ -309,8 +326,11 @@ public class IlAnalysisService : IIlAnalysisService
         return (targetType, targets);
     }
 
+    private const string BaseCallProxyPrefix = "<>n__";
+
     private static List<(IlTokenRef Ref, ResolvedMember Member)>? ReadBodyReferences(
-        PEReader pe, MetadataReader md, MetadataTokenResolver resolver, int metadataToken)
+        PEReader pe, MetadataReader md, MetadataTokenResolver resolver, int metadataToken,
+        HashSet<MethodDefinitionHandle>? unwrappedProxies = null)
     {
         if (!TryGetMethodHandle(metadataToken, out MethodDefinitionHandle handle)) return null;
 
@@ -324,12 +344,23 @@ public class IlAnalysisService : IIlAnalysisService
             if (!hadBody) continue;
 
             references ??= [];
-            foreach (var tokenRef in IlInstructionReader.ReadTokenInstructions(il))
+            var promisePending = false;
+            foreach (var tokenRef in IlInstructionReader.ReadTokenInstructions(il, includeFieldAddresses: stateMachine != null))
             {
                 if (resolver.Resolve(tokenRef.Token) is not { } resolved) continue;
+                if (tokenRef.Kind == IlRefKind.LdFldA)
+                {
+                    promisePending = resolved.DeclaringType == stateMachine && MethodBodyKinds.IsIteratorPromiseField(resolved);
+                    continue;
+                }
                 if (resolved.DeclaringType == stateMachine) continue;
+                if (promisePending && !IsFieldAccess(tokenRef.Kind) && MethodBodyKinds.IsValueTaskSourceCore(resolved))
+                {
+                    promisePending = false;
+                    continue;
+                }
                 if (stateMachine != null && IsBaseCallProxy(resolved))
-                    references.AddRange(BaseCallProxyTargets(pe, md, resolver, tokenRef.Token));
+                    references.AddRange(BaseCallProxyTargets(pe, md, resolver, tokenRef.Token, unwrappedProxies));
                 else
                     references.Add((tokenRef, resolved));
             }
@@ -339,13 +370,15 @@ public class IlAnalysisService : IIlAnalysisService
     }
 
     private static bool IsBaseCallProxy(ResolvedMember member) =>
-        member.Kind == MemberRefKind.Method && member.MemberName.StartsWith("<>n__", StringComparison.Ordinal);
+        member.Kind == MemberRefKind.Method && member.MemberName.StartsWith(BaseCallProxyPrefix, StringComparison.Ordinal);
 
     private static IEnumerable<(IlTokenRef Ref, ResolvedMember Member)> BaseCallProxyTargets(
-        PEReader pe, MetadataReader md, MetadataTokenResolver resolver, int proxyToken)
+        PEReader pe, MetadataReader md, MetadataTokenResolver resolver, int proxyToken,
+        HashSet<MethodDefinitionHandle>? unwrappedProxies)
     {
         var proxy = resolver.LocalMethodDefinition(proxyToken);
         if (proxy.IsNil) yield break;
+        unwrappedProxies?.Add(proxy);
 
         var il = TryGetMethodBody(pe, md, MetadataTokens.GetToken(proxy), out var hadBody);
         if (!hadBody) yield break;
@@ -357,48 +390,44 @@ public class IlAnalysisService : IIlAnalysisService
 
     private static List<(IlTokenRef Ref, ResolvedMember Member)> WithoutAwaitPlumbing(List<(IlTokenRef Ref, ResolvedMember Member)> references)
     {
+        var generated = GeneratedAwaitCalls(references);
         var kept = new List<(IlTokenRef, ResolvedMember)>(references.Count);
-        var pendingResults = new Dictionary<string, int>(StringComparer.Ordinal);
-        var awaiterPending = false;
-
         for (var i = 0; i < references.Count; i++)
         {
             var (tokenRef, member) = references[i];
-            if (IsFieldAccess(tokenRef.Kind))
-            {
+            if (IsFieldAccess(tokenRef.Kind) || (!generated.Contains(i) && !MethodBodyKinds.IsAsyncInfrastructure(member)))
                 kept.Add((tokenRef, member));
-                continue;
-            }
-            if (MethodBodyKinds.IsAsyncInfrastructure(member)) continue;
-
-            if (member.MemberName == "GetAwaiter" && NextCall(references, i) is { MemberName: "get_IsCompleted" })
-            {
-                awaiterPending = true;
-                continue;
-            }
-            if (member.MemberName == "get_IsCompleted" && awaiterPending)
-            {
-                awaiterPending = false;
-                pendingResults[member.DeclaringType] = pendingResults.GetValueOrDefault(member.DeclaringType) + 1;
-                continue;
-            }
-            if (member.MemberName == "GetResult" && pendingResults.GetValueOrDefault(member.DeclaringType) > 0)
-            {
-                pendingResults[member.DeclaringType]--;
-                continue;
-            }
-
-            kept.Add((tokenRef, member));
         }
-
         return kept;
     }
 
-    private static ResolvedMember? NextCall(List<(IlTokenRef Ref, ResolvedMember Member)> references, int index)
+    private static HashSet<int> GeneratedAwaitCalls(List<(IlTokenRef Ref, ResolvedMember Member)> references)
+    {
+        var generated = new HashSet<int>();
+        for (var i = 0; i < references.Count; i++)
+        {
+            if (IsFieldAccess(references[i].Ref.Kind) || references[i].Member.MemberName != "GetAwaiter") continue;
+
+            var isCompleted = NextCallIndex(references, i);
+            if (isCompleted < 0 || references[isCompleted].Member.MemberName != "get_IsCompleted") continue;
+
+            var suspension = NextCallIndex(references, isCompleted);
+            if (suspension < 0 || !MethodBodyKinds.IsAwaitSuspension(references[suspension].Member)) continue;
+
+            var result = NextCallIndex(references, suspension);
+            if (result < 0 || references[result].Member is not { MemberName: "GetResult" } getResult
+                || getResult.DeclaringType != references[isCompleted].Member.DeclaringType) continue;
+
+            generated.UnionWith([i, isCompleted, result]);
+        }
+        return generated;
+    }
+
+    private static int NextCallIndex(List<(IlTokenRef Ref, ResolvedMember Member)> references, int index)
     {
         for (var i = index + 1; i < references.Count; i++)
-            if (!IsFieldAccess(references[i].Ref.Kind)) return references[i].Member;
-        return null;
+            if (!IsFieldAccess(references[i].Ref.Kind)) return i;
+        return -1;
     }
 
     private static bool TryGetMethodHandle(int metadataToken, out MethodDefinitionHandle handle)

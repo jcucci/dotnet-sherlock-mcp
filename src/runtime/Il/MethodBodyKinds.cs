@@ -54,13 +54,24 @@ public static class MethodBodyKinds
     internal static bool IsAsync(MethodBodyKind kind) =>
         kind is MethodBodyKind.RuntimeAsync or MethodBodyKind.AsyncStateMachine or MethodBodyKind.AsyncIterator;
 
-    internal static bool IsAsyncInfrastructure(ResolvedMember member)
+    internal static bool IsAsyncInfrastructure(ResolvedMember member) =>
+        member.DeclaringType == CompilerServices + "AsyncHelpers" || IsMethodBuilder(member.DeclaringType);
+
+    internal static bool IsAwaitSuspension(ResolvedMember member) => member switch
     {
-        var type = member.DeclaringType;
-        return type == CompilerServices + "AsyncHelpers"
-            || type.StartsWith("System.Threading.Tasks.Sources.ManualResetValueTaskSourceCore", StringComparison.Ordinal)
-            || (type.StartsWith(CompilerServices, StringComparison.Ordinal) && type.Contains("MethodBuilder", StringComparison.Ordinal));
-    }
+        { DeclaringType: CompilerServices + "AsyncHelpers", MemberName: "AwaitAwaiter" or "UnsafeAwaitAwaiter" } => true,
+        { MemberName: "AwaitOnCompleted" or "AwaitUnsafeOnCompleted" } => IsMethodBuilder(member.DeclaringType),
+        _ => false
+    };
+
+    internal static bool IsIteratorPromiseField(ResolvedMember member) =>
+        member.MemberName.StartsWith("<>v__promiseOfValueOrEnd", StringComparison.Ordinal);
+
+    internal static bool IsValueTaskSourceCore(ResolvedMember member) =>
+        member.DeclaringType.StartsWith("System.Threading.Tasks.Sources.ManualResetValueTaskSourceCore", StringComparison.Ordinal);
+
+    private static bool IsMethodBuilder(string type) =>
+        type.StartsWith(CompilerServices, StringComparison.Ordinal) && type.Contains("MethodBuilder", StringComparison.Ordinal);
 
     private static bool HasRuntimeAsyncFlag(MethodBase method)
     {
@@ -106,9 +117,9 @@ internal static class StateMachines
         var owners = new Dictionary<TypeDefinitionHandle, MethodDefinitionHandle>();
         foreach (var methodHandle in md.MethodDefinitions)
         {
-            var (kind, stateMachine) = Classify(md, md.GetMethodDefinition(methodHandle));
-            if (kind != MethodBodyKind.Plain && !stateMachine.IsNil)
-                owners.TryAdd(stateMachine, methodHandle);
+            var body = BodyOf(md, methodHandle);
+            if (!body.StateMachine.IsNil)
+                owners.TryAdd(body.StateMachine, methodHandle);
         }
         return owners;
     }

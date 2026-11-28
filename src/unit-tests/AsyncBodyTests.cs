@@ -11,6 +11,7 @@ public class AsyncBodyTests
     private const string Source = """
         using System.Collections.Generic;
         using System.Threading.Tasks;
+        using System.Threading.Tasks.Sources;
 
         namespace Acme.Async;
 
@@ -53,6 +54,14 @@ public class AsyncBodyTests
                 Normalize(_count).GetAwaiter().GetResult();
             }
 
+            public async Task<int> PollAsync(Task<int> task)
+            {
+                await Task.Yield();
+                var awaiter = task.GetAwaiter();
+                if (awaiter.IsCompleted) return awaiter.GetResult();
+                return 0;
+            }
+
             private static async Task<int> Normalize(int value)
             {
                 await Task.Yield();
@@ -68,6 +77,17 @@ public class AsyncBodyTests
         public class CachedRepository : Repository
         {
             public override async Task<int> LoadAsync() => await base.LoadAsync() + 1;
+        }
+
+        public class Signal
+        {
+            private ManualResetValueTaskSourceCore<int> _source;
+
+            public async Task CompleteAsync()
+            {
+                await Task.Yield();
+                _source.SetResult(42);
+            }
         }
 
         public class Client
@@ -110,6 +130,33 @@ public class AsyncBodyTests
         Assert.Contains("System.Threading.Tasks.Task`1.GetAwaiter", result.Calls.Select(c => c.Target));
         Assert.Contains("System.Runtime.CompilerServices.TaskAwaiter`1.GetResult", result.Calls.Select(c => c.Target));
         Assert.DoesNotContain(result.Calls, c => c.Target.EndsWith(".get_IsCompleted", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void StateMachineMethod_KeepsExplicitAwaiterPolling()
+    {
+        var targets = Calls(Classic.Value, "PollAsync").Calls.Select(c => c.Target).ToArray();
+
+        Assert.Equal(
+            ["System.Runtime.CompilerServices.TaskAwaiter`1.GetResult", "System.Runtime.CompilerServices.TaskAwaiter`1.get_IsCompleted", "System.Threading.Tasks.Task.Yield", "System.Threading.Tasks.Task`1.GetAwaiter"],
+            targets.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void StateMachineMethod_KeepsUserOwnedValueTaskSourceCalls()
+    {
+        var result = Il.GetMethodCalls(Classic.Value, "Acme.Async.Signal", "CompleteAsync", new IlAnalysisOptions(IncludeNonPublic: true))!;
+
+        Assert.Contains("System.Threading.Tasks.Sources.ManualResetValueTaskSourceCore`1.SetResult", result.Calls.Select(c => c.Target));
+    }
+
+    [Fact]
+    public void InboundCallers_OmitUnwrappedBaseCallProxies()
+    {
+        var hits = Il.FindInboundCallers([Classic.Value], "Acme.Async.Repository", new ReverseLookupOptions(IncludeNonPublic: true));
+
+        Assert.Contains(hits, h => h is { CallerTypeFullName: "Acme.Async.CachedRepository", CallerMethod: "LoadAsync" });
+        Assert.DoesNotContain(hits, h => h.CallerMethod.StartsWith("<>n__", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -204,7 +251,7 @@ public class AsyncBodyTests
     {
         if (RuntimeAsync.Value is not { } runtimeAsync) return;
 
-        foreach (var method in new[] { "SaveAsync", "YieldAsync", "BlockAsync", "Items", "StreamAsync" })
+        foreach (var method in new[] { "SaveAsync", "YieldAsync", "BlockAsync", "PollAsync", "Items", "StreamAsync" })
         {
             var classic = Calls(Classic.Value, method);
             var runtime = Calls(runtimeAsync, method);
@@ -237,7 +284,7 @@ public class AsyncBodyTests
                 .Select(h => $"{h.CallerTypeFullName}.{h.CallerMethod}->{h.TargetMember}")
                 .ToArray();
 
-        foreach (var typeName in new[] { "Acme.Async.Store", "System.Threading.Tasks.Task", "System.Threading.Tasks.Task`1", "System.Runtime.CompilerServices.TaskAwaiter`1" })
+        foreach (var typeName in new[] { "Acme.Async.Store", "Acme.Async.Repository", "System.Threading.Tasks.Sources.ManualResetValueTaskSourceCore`1", "System.Threading.Tasks.Task", "System.Threading.Tasks.Task`1", "System.Runtime.CompilerServices.TaskAwaiter`1" })
             Assert.Equal(Callers(Classic.Value, typeName), Callers(runtimeAsync, typeName));
     }
 
