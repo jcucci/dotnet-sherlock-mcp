@@ -241,7 +241,7 @@ public class ToolResponseGoldenTests
         ApiDiffTools.CompareApiSurface(new ApiDiffService(Contexts), new ProjectAnalysisService(), Middleware, Options, TestHandles.Registry, Fixture.ApiDiffLeftPath, Fixture.ApiDiffRightPath, projection: projection, noCache: true);
 
     private static string NextToken(CallToolResult result) =>
-        FindToken(JsonDocument.Parse(result.Text()).RootElement)
+        FindToken(JsonElement.Parse(result.Text()))
         ?? throw new InvalidOperationException($"No continuation token in: {result.Text()}");
 
     private static string? FindToken(JsonElement element) => element.ValueKind switch

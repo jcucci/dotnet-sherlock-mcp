@@ -38,7 +38,7 @@ public class IlAnalysisToolsTests
     [Fact]
     public void GetMethodCalls_DepthWithJson_ReturnsInvalidArgument()
     {
-        var error = JsonDocument.Parse(Call(depth: 2)).RootElement;
+        var error = JsonElement.Parse(Call(depth: 2));
 
         Assert.Equal("InvalidArgument", error.GetProperty("code").GetString());
         Assert.Equal("depth > 1 requires format='mermaid'", error.GetProperty("message").GetString());
@@ -72,5 +72,5 @@ public class IlAnalysisToolsTests
             typeName: Subject, methodName: nameof(CallChainSubject.Entry), assemblyPath: TestAssemblyPath,
             format: format, depth: depth).Text();
 
-    private static JsonElement Data(string json) => JsonDocument.Parse(json).RootElement.GetProperty("data").Clone();
+    private static JsonElement Data(string json) => JsonElement.Parse(json).GetProperty("data").Clone();
 }

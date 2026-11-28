@@ -26,7 +26,7 @@ public class TypeHierarchyToolTests
             typeName: "BaseSample");
 
         Assert.DoesNotContain("\"error\"", result);
-        var data = JsonDocument.Parse(result).RootElement.GetProperty("data");
+        var data = JsonElement.Parse(result).GetProperty("data");
         Assert.Equal(JsonValueKind.Null, data.GetProperty("DerivedTypes").ValueKind);
         Assert.False(string.IsNullOrWhiteSpace(data.GetProperty("Note").GetString()));
     }
@@ -45,7 +45,7 @@ public class TypeHierarchyToolTests
             additionalAssemblies: new[] { _testAssemblyPath });
 
         Assert.DoesNotContain("\"error\"", result);
-        var data = JsonDocument.Parse(result).RootElement.GetProperty("data");
+        var data = JsonElement.Parse(result).GetProperty("data");
         Assert.Equal(JsonValueKind.Null, data.GetProperty("Note").ValueKind);
 
         var derived = data.GetProperty("DerivedTypes");
@@ -106,7 +106,7 @@ public class TypeHierarchyToolTests
             additionalAssemblies: new[] { _testAssemblyPath },
             format: "mermaid");
 
-        var data = JsonDocument.Parse(result).RootElement.GetProperty("data");
+        var data = JsonElement.Parse(result).GetProperty("data");
         var diagram = data.GetProperty("diagram").GetString()!;
         Assert.Equal("mermaid", data.GetProperty("format").GetString());
         Assert.StartsWith("classDiagram", diagram);
@@ -132,7 +132,7 @@ public class TypeHierarchyToolTests
             typeName: "BaseSample",
             format: "mermaid");
 
-        var data = JsonDocument.Parse(result).RootElement.GetProperty("data");
+        var data = JsonElement.Parse(result).GetProperty("data");
         Assert.DoesNotContain("DerivedSample", data.GetProperty("diagram").GetString());
         Assert.Contains("additionalAssemblies", data.GetProperty("note").GetString());
     }
@@ -151,7 +151,7 @@ public class TypeHierarchyToolTests
             format: "mermaid",
             maxNodes: 1);
 
-        var data = JsonDocument.Parse(result).RootElement.GetProperty("data");
+        var data = JsonElement.Parse(result).GetProperty("data");
         Assert.Equal(1, data.GetProperty("nodeCount").GetInt32());
         Assert.Equal(0, data.GetProperty("edgeCount").GetInt32());
         Assert.True(data.GetProperty("truncated").GetBoolean());

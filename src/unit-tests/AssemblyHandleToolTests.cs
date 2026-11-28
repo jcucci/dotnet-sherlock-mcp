@@ -164,7 +164,7 @@ public sealed class AssemblyHandleToolTests : IDisposable
         return destination;
     }
 
-    private static JsonElement Data(string json) => JsonDocument.Parse(json).RootElement.GetProperty("data").Clone();
+    private static JsonElement Data(string json) => JsonElement.Parse(json).GetProperty("data").Clone();
 
-    private static string? Code(string json) => JsonDocument.Parse(json).RootElement.GetProperty("code").GetString();
+    private static string? Code(string json) => JsonElement.Parse(json).GetProperty("code").GetString();
 }

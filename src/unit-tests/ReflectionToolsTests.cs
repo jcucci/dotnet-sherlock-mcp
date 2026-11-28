@@ -36,7 +36,7 @@ public class ReflectionToolsTests : IDisposable
     {
         var result = ReflectionTools.GetAssemblyInfo(_contexts, TestMiddleware.Fresh, TestHandles.Registry, assemblyPath: _testAssemblyPath).Text();
 
-        var resolution = JsonDocument.Parse(result).RootElement.GetProperty("data").GetProperty("frameworkResolution");
+        var resolution = JsonElement.Parse(result).GetProperty("data").GetProperty("frameworkResolution");
         Assert.Equal("referencePack", resolution.GetProperty("kind").GetString());
         Assert.Equal("System.Runtime", resolution.GetProperty("coreAssembly").GetString());
         Assert.StartsWith("net", resolution.GetProperty("targetFramework").GetString());
@@ -52,7 +52,7 @@ public class ReflectionToolsTests : IDisposable
         var result = ReflectionTools.GetAssemblyInfo(_contexts, TestMiddleware.Fresh, TestHandles.Registry, assemblyPath: _testAssemblyPath, projection: "full").Text();
 
         Assert.DoesNotContain("\"error\"", result);
-        var data = JsonDocument.Parse(result).RootElement.GetProperty("data");
+        var data = JsonElement.Parse(result).GetProperty("data");
         Assert.Equal("full", data.GetProperty("projection").GetString());
         Assert.True(data.GetProperty("attributes").GetArrayLength() > 0);
     }
@@ -73,7 +73,7 @@ public class ReflectionToolsTests : IDisposable
         var result = ReflectionTools.GetAssemblyInfo(_contexts, TestMiddleware.Fresh, TestHandles.Registry, assemblyPath: _testAssemblyPath, projection: "  FULL  ").Text();
 
         Assert.DoesNotContain("\"error\"", result);
-        var data = JsonDocument.Parse(result).RootElement.GetProperty("data");
+        var data = JsonElement.Parse(result).GetProperty("data");
         Assert.Equal("full", data.GetProperty("projection").GetString());
         Assert.True(data.GetProperty("attributes").GetArrayLength() > 0);
     }

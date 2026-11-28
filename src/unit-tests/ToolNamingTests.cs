@@ -91,7 +91,7 @@ public class ToolNamingTests
             assemblyPath: TestAssemblyPath,
             typeName: "BaseSample");
 
-        var note = JsonDocument.Parse(result).RootElement.GetProperty("data").GetProperty("Note").GetString();
+        var note = JsonElement.Parse(result).GetProperty("data").GetProperty("Note").GetString();
         Assert.False(string.IsNullOrWhiteSpace(note));
         AssertNoPascalCaseToolNames([(nameof(TypeAnalysisTools.GetTypeHierarchy), note)]);
     }
@@ -109,7 +109,7 @@ public class ToolNamingTests
             typeName: nameof(ToolNamingTests),
             methodName: "NoSuchMethod").Text();
 
-        Assert.Equal("MethodNotFound", JsonDocument.Parse(result).RootElement.GetProperty("code").GetString());
+        Assert.Equal("MethodNotFound", JsonElement.Parse(result).GetProperty("code").GetString());
         AssertGuidanceUsesWireNames(nameof(IlAnalysisTools.GetMethodCalls), result);
     }
 
@@ -127,7 +127,7 @@ public class ToolNamingTests
 
     private static void AssertGuidanceUsesWireNames(string source, string errorJson)
     {
-        var root = JsonDocument.Parse(errorJson).RootElement;
+        var root = JsonElement.Parse(errorJson);
         var texts = new[] { "message", "suggestion" }
             .Where(property => root.TryGetProperty(property, out _))
             .Select(property => (Source: $"{source}.{property}", Text: root.GetProperty(property).GetString()));
