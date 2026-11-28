@@ -130,8 +130,7 @@ public sealed class ResponseCachingTests : IDisposable
     public void GetTypeInfo_HandleAndPath_ShareCacheEntry()
     {
         var (middleware, cache) = Recording();
-        var handle = JsonDocument.Parse(HandleTools.OpenAssembly(TestHandles.Registry, Contexts, TestAssemblyPath).Text())
-            .RootElement.GetProperty("data").GetProperty("handle").GetString();
+        var handle = JsonElement.Parse(HandleTools.OpenAssembly(TestHandles.Registry, Contexts, TestAssemblyPath).Text()).GetProperty("data").GetProperty("handle").GetString();
 
         var byHandle = TypeAnalysisTools.GetTypeInfo(new TypeAnalysisService(), Contexts, middleware, TestHandles.Registry, typeName: SampleType, assemblyHandle: handle).Text();
         var byPath = TypeAnalysisTools.GetTypeInfo(new TypeAnalysisService(), Contexts, middleware, TestHandles.Registry, typeName: SampleType, assemblyPath: TestAssemblyPath).Text();
@@ -334,9 +333,9 @@ public sealed class ResponseCachingTests : IDisposable
         return (new ToolMiddleware(cache, new NoopTelemetry(), Options), cache);
     }
 
-    private static string? Code(string json) => JsonDocument.Parse(json).RootElement.GetProperty("code").GetString();
+    private static string? Code(string json) => JsonElement.Parse(json).GetProperty("code").GetString();
 
-    private static string? Kind(string json) => JsonDocument.Parse(json).RootElement.GetProperty("kind").GetString();
+    private static string? Kind(string json) => JsonElement.Parse(json).GetProperty("kind").GetString();
 
     private sealed class RecordingCache : IToolResponseCache
     {

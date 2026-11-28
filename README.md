@@ -19,7 +19,7 @@ This tool is essential for developers who want to harness LLM capabilities for:
 *   **XML Documentation Integration**: Automatic extraction of summary, parameters, returns, and remarks
 *   **Performance Optimized**: Caching, pagination, and memory-efficient processing
 *   **Stable JSON API**: Consistent envelopes with versioning and structured error codes
-*   **Modern .NET**: Targets .NET 8, 9 and 10
+*   **Modern .NET**: Targets .NET 10 and 11
 *   **Project Integration**: Solution and project file analysis with dependency resolution
 *   **Workflow Prompts**: `explore_package`, `explain_type` and `who_calls` prompts give one-click entry points into common analysis workflows
 *   **Current MCP SDK**: Built on `ModelContextProtocol` 2.1.0 (GA)
@@ -47,7 +47,7 @@ dnx -v q --yes Sherlock.MCP.Server@2.15.0
 
 ### Install as a global tool
 
-On any supported SDK (.NET 8 or later), install the global tool from NuGet (adds `sherlock-mcp` to your PATH):
+On the .NET 10 SDK or later, install the global tool from NuGet (adds `sherlock-mcp` to your PATH):
 
 ```bash
 dotnet tool install -g Sherlock.MCP.Server

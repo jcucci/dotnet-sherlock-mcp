@@ -24,7 +24,7 @@ public class NuGetResourcesTests
         var tool = await ReflectionTools.FindAssemblyByNugetPackage(_projectAnalysis, "Sharp.Events", "41.0.1");
 
         Assert.Equal(tool, resource);
-        Assert.Equal("reflection.findByNugetPackage", JsonDocument.Parse(resource).RootElement.GetProperty("kind").GetString());
+        Assert.Equal("reflection.findByNugetPackage", JsonElement.Parse(resource).GetProperty("kind").GetString());
     }
 
     [Fact]

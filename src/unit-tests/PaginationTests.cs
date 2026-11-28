@@ -279,7 +279,7 @@ public class PaginationTests
 
         Assert.DoesNotContain("InvalidContinuationToken", page2);
         Assert.DoesNotContain("\"error\"", page2);
-        var page2Data = JsonDocument.Parse(page2).RootElement.GetProperty("data");
+        var page2Data = JsonElement.Parse(page2).GetProperty("data");
         Assert.Equal(1, page2Data.GetProperty("count").GetInt32());
     }
 
@@ -301,7 +301,7 @@ public class PaginationTests
             noCache: true);
 
         Assert.DoesNotContain("\"error\"", page1);
-        var page1Data = JsonDocument.Parse(page1).RootElement.GetProperty("data");
+        var page1Data = JsonElement.Parse(page1).GetProperty("data");
         Assert.True(page1Data.GetProperty("total").GetInt32() > 1, "Need >1 property on TestSampleClass for round-trip test");
 
         var nextToken = page1Data.GetProperty("nextToken").GetString();
@@ -322,7 +322,7 @@ public class PaginationTests
 
         Assert.DoesNotContain("InvalidContinuationToken", page2);
         Assert.DoesNotContain("\"error\"", page2);
-        var page2Data = JsonDocument.Parse(page2).RootElement.GetProperty("data");
+        var page2Data = JsonElement.Parse(page2).GetProperty("data");
         Assert.Equal(1, page2Data.GetProperty("count").GetInt32());
     }
 

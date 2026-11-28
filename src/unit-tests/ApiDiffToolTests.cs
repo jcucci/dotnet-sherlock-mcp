@@ -23,7 +23,7 @@ public class ApiDiffToolTests
             new ApiDiffService(Contexts), new ProjectAnalysisService(), middleware ?? TestMiddleware.Fresh, Options, TestHandles.Registry,
             left, right, tfm, namespaceFilter, breakingOnly, projection, maxItems, continuationToken, noCache, cancellationToken);
 
-    private static JsonElement Root(CallToolResult result) => JsonDocument.Parse(result.Text()).RootElement;
+    private static JsonElement Root(CallToolResult result) => JsonElement.Parse(result.Text());
 
     private static JsonElement Data(CallToolResult result)
     {
@@ -129,8 +129,7 @@ public class ApiDiffToolTests
     [Fact]
     public async Task Handle_IsAcceptedAsASide()
     {
-        var handle = JsonDocument.Parse(HandleTools.OpenAssembly(TestHandles.Registry, Contexts, Pair.LeftPath).Text())
-            .RootElement.GetProperty("data").GetProperty("handle").GetString()!;
+        var handle = JsonElement.Parse(HandleTools.OpenAssembly(TestHandles.Registry, Contexts, Pair.LeftPath).Text()).GetProperty("data").GetProperty("handle").GetString()!;
 
         var data = Data(await Compare(handle, Pair.RightPath));
 

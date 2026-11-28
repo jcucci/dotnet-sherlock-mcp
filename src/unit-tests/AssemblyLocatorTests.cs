@@ -121,8 +121,7 @@ public class AssemblyLocatorTests : IDisposable
         var newer = Place("a/bin/Debug/net10.0", new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc));
         var older = Place("b/bin/Debug/net10.0");
 
-        var data = JsonDocument.Parse(ReflectionTools.FindAssemblyByClassName("TestSampleClass", _root))
-            .RootElement.GetProperty("data");
+        var data = JsonElement.Parse(ReflectionTools.FindAssemblyByClassName("TestSampleClass", _root)).GetProperty("data");
 
         Assert.Equal(newer, data.GetProperty("foundAssembly").GetString());
         Assert.Equal(2, data.GetProperty("candidateCount").GetInt32());
@@ -132,8 +131,7 @@ public class AssemblyLocatorTests : IDisposable
     [Fact]
     public void FindAssemblyByFileName_Tool_ReturnsInvalidArgument_ForMissingDirectory()
     {
-        var root = JsonDocument.Parse(ReflectionTools.FindAssemblyByFileName(AssemblyFileName, Path.Combine(_root, "missing")))
-            .RootElement;
+        var root = JsonElement.Parse(ReflectionTools.FindAssemblyByFileName(AssemblyFileName, Path.Combine(_root, "missing")));
 
         Assert.Equal("error", root.GetProperty("kind").GetString());
         Assert.Equal("InvalidArgument", root.GetProperty("code").GetString());
@@ -142,8 +140,7 @@ public class AssemblyLocatorTests : IDisposable
     [Fact]
     public void FindAssemblyByClassName_Tool_ReturnsNotFoundWithGuidance()
     {
-        var root = JsonDocument.Parse(ReflectionTools.FindAssemblyByClassName("DefinitelyNotARealTypeName", _root))
-            .RootElement;
+        var root = JsonElement.Parse(ReflectionTools.FindAssemblyByClassName("DefinitelyNotARealTypeName", _root));
 
         Assert.Equal("AssemblyNotFound", root.GetProperty("code").GetString());
         Assert.True(root.GetProperty("alternativeTools").GetArrayLength() > 0);

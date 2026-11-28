@@ -45,7 +45,7 @@ public class AssemblyResourcesTests
     {
         var json = AssemblyResources.ReadType(_typeAnalysis, _testAssemblyPath, typeof(TestSampleClass).FullName!);
 
-        var root = JsonDocument.Parse(json).RootElement;
+        var root = JsonElement.Parse(json);
         Assert.Equal("type.info", root.GetProperty("kind").GetString());
     }
 
@@ -56,7 +56,7 @@ public class AssemblyResourcesTests
 
         var json = AssemblyResources.ReadType(_typeAnalysis, coreLib, "System.Collections.Generic.List<T>");
 
-        Assert.Equal("type.info", JsonDocument.Parse(json).RootElement.GetProperty("kind").GetString());
+        Assert.Equal("type.info", JsonElement.Parse(json).GetProperty("kind").GetString());
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public class AssemblyResourcesTests
     {
         var json = AssemblyResources.ReadDocs(_xmlDocs, _testAssemblyPath, $"T:{typeof(TestSampleClass).FullName}");
 
-        var data = JsonDocument.Parse(json).RootElement.GetProperty("data");
+        var data = JsonElement.Parse(json).GetProperty("data");
         Assert.Contains("Sample class", data.GetProperty("docs").GetProperty("Summary").GetString());
     }
 
@@ -137,7 +137,7 @@ public class AssemblyResourcesTests
             typeName: "ISampleEventReader",
             noCache: true);
 
-        var resultCount = JsonDocument.Parse(result.Text()).RootElement.GetProperty("data").GetProperty("results")
+        var resultCount = JsonElement.Parse(result.Text()).GetProperty("data").GetProperty("results")
             .GetArrayLength();
         var links = result.Links();
         Assert.Equal(resultCount, links.Length);
@@ -150,7 +150,7 @@ public class AssemblyResourcesTests
     {
         var result = TypeAnalysisTools.GetTypesFromAssembly(_typeAnalysis, TestMiddleware.Fresh, TestHandles.Registry, assemblyPath: _testAssemblyPath, maxItems: 5);
 
-        var data = JsonDocument.Parse(result.Text()).RootElement.GetProperty("data");
+        var data = JsonElement.Parse(result.Text()).GetProperty("data");
         Assert.Equal(data.GetProperty("returnedTypeCount").GetInt32(), result.Links().Length);
         AssertLinkResolves(result.Links()[0]);
     }
@@ -176,7 +176,7 @@ public class AssemblyResourcesTests
         var innerLink = result.Links().Single(l => l.Name == typeof(GenericOuter<>.LinkedInner).FullName);
         var (path, _, fullName) = ParseUri(innerLink.Uri);
         var json = AssemblyResources.ReadType(_typeAnalysis, path, fullName);
-        var data = JsonDocument.Parse(json).RootElement.GetProperty("data");
+        var data = JsonElement.Parse(json).GetProperty("data");
         Assert.Equal("LinkedInner", data.GetProperty("Name").GetString());
         Assert.Equal("Sherlock.MCP.Tests.ResourceLinkFixtures.GenericOuter<T>+LinkedInner", data.GetProperty("FullName").GetString());
     }
@@ -188,7 +188,7 @@ public class AssemblyResourcesTests
     {
         var json = AssemblyResources.ReadType(_typeAnalysis, _testAssemblyPath, friendlyName);
 
-        var data = JsonDocument.Parse(json).RootElement.GetProperty("data");
+        var data = JsonElement.Parse(json).GetProperty("data");
         Assert.Equal(expectedName, data.GetProperty("Name").GetString());
     }
 
@@ -216,7 +216,7 @@ public class AssemblyResourcesTests
             maxItems: 5,
             additionalAssemblies: [dependency]);
 
-        Assert.Equal("type.list", JsonDocument.Parse(result.Text()).RootElement.GetProperty("kind").GetString());
+        Assert.Equal("type.list", JsonElement.Parse(result.Text()).GetProperty("kind").GetString());
         Assert.Empty(result.Links());
     }
 
@@ -244,7 +244,7 @@ public class AssemblyResourcesTests
         Assert.Equal(link.Name, fullName);
 
         var json = AssemblyResources.ReadType(_typeAnalysis, path, fullName);
-        Assert.Equal("type.info", JsonDocument.Parse(json).RootElement.GetProperty("kind").GetString());
+        Assert.Equal("type.info", JsonElement.Parse(json).GetProperty("kind").GetString());
     }
 
     private static (string Path, string Kind, string Value) ParseUri(string uri)

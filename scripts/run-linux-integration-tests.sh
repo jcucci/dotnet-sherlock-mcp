@@ -15,11 +15,10 @@ fi
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-framework="${TEST_TFM:-net9.0}"
+framework="${TEST_TFM:-net10.0}"
 case "$framework" in
-    net8.0) image="mcr.microsoft.com/dotnet/sdk:8.0" ;;
-    net9.0) image="mcr.microsoft.com/dotnet/sdk:9.0" ;;
     net10.0) image="mcr.microsoft.com/dotnet/sdk:10.0" ;;
+    net11.0) image="mcr.microsoft.com/dotnet/sdk:11.0" ;;
     *) echo "error: unsupported TFM '$framework'." >&2; exit 1 ;;
 esac
 

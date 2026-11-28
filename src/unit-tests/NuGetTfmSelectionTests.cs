@@ -49,7 +49,7 @@ public class NuGetTfmSelectionTests
         return cache;
     }
 
-    private static JsonElement Data(string json) => JsonDocument.Parse(json).RootElement.GetProperty("data");
+    private static JsonElement Data(string json) => JsonElement.Parse(json).GetProperty("data");
 
     private static string[] Strings(JsonElement array) => array.EnumerateArray().Select(e => e.GetString()!).ToArray();
 }

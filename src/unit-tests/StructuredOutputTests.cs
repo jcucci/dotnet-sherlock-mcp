@@ -112,7 +112,7 @@ public class StructuredOutputTests
 
         var text = result.Content.OfType<TextContentBlock>().Single().Text;
         Assert.DoesNotContain("\n", text);
-        Assert.True(JsonElement.DeepEquals(JsonDocument.Parse(text).RootElement, result.StructuredContent!.Value));
+        Assert.True(JsonElement.DeepEquals(JsonElement.Parse(text), result.StructuredContent!.Value));
 
         ToolCatalog.AssertMatchesOutputSchema(methodName, result.StructuredContent!.Value, $"{methodName} ({projection})");
     }
