@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text;
 using Sherlock.MCP.Runtime.Contracts.Common;
 using Sherlock.MCP.Runtime.Contracts.MemberAnalysis;
+using Sherlock.MCP.Runtime.Il;
 using Sherlock.MCP.Runtime.Inspection;
 
 namespace Sherlock.MCP.Runtime;
@@ -181,7 +182,8 @@ public class MemberAnalysisService : IMemberAnalysisService
             IsOperator: isOperator,
             IsExtensionMethod: isExtensionMethod,
             CustomAttributes: customAttributes,
-            Signature: signature
+            Signature: signature,
+            BodyKind: MethodBodyKinds.WireName(MethodBodyKinds.Of(method))
         );
     }
 

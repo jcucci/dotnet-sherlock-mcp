@@ -52,23 +52,20 @@ public class IlAnalysisService : IIlAnalysisService
             foreach (var method in targets)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var il = TryGetMethodBody(pe, md, method.MetadataToken, out var hadBody);
-                if (!hadBody)
+                var references = ReadBodyReferences(pe, md, resolver, method.MetadataToken);
+                if (references == null)
                 {
                     anyBodyless = true;
                     continue;
                 }
 
                 var sourceMethod = FormatSignature(method);
-                foreach (var tokenRef in IlInstructionReader.ReadTokenInstructions(il))
+                foreach (var (tokenRef, resolved) in references)
                 {
-                    var resolved = resolver.Resolve(tokenRef.Token);
-                    if (resolved == null) continue;
-
                     if (IsFieldAccess(tokenRef.Kind))
-                        fieldAccesses.Add(new FieldAccessInfo(resolved.Value.Display, FieldAccessName(tokenRef.Kind), sourceMethod));
+                        fieldAccesses.Add(new FieldAccessInfo(resolved.Display, FieldAccessName(tokenRef.Kind), sourceMethod));
                     else
-                        calls.Add(new MethodCallInfo(resolved.Value.Display, CallKindName(tokenRef.Kind), sourceMethod));
+                        calls.Add(new MethodCallInfo(resolved.Display, CallKindName(tokenRef.Kind), sourceMethod));
                 }
             }
         }
@@ -130,21 +127,19 @@ public class IlAnalysisService : IIlAnalysisService
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var (handle, fromId, level) = queue.Dequeue();
-                var il = TryGetMethodBody(pe, md, MetadataTokens.GetToken(handle), out var hadBody);
-                if (!hadBody)
+                var references = ReadBodyReferences(pe, md, resolver, MetadataTokens.GetToken(handle));
+                if (references == null)
                 {
                     if (level == 0) anyBodyless = true;
                     continue;
                 }
 
-                foreach (var tokenRef in IlInstructionReader.ReadTokenInstructions(il))
+                foreach (var (tokenRef, resolved) in references)
                 {
                     if (IsFieldAccess(tokenRef.Kind)) continue;
-                    var resolved = resolver.Resolve(tokenRef.Token);
-                    if (resolved == null) continue;
 
                     var local = resolver.LocalMethodDefinition(tokenRef.Token);
-                    var display = resolved.Value.Display;
+                    var display = resolved.Display;
                     if (!nodes.TryGetValue(display, out var node))
                     {
                         if (nodes.Count >= maxNodes)
@@ -233,11 +228,13 @@ public class IlAnalysisService : IIlAnalysisService
             var md = metadata.Reader;
             var resolver = metadata.Resolver;
             var seen = new HashSet<string>(StringComparer.Ordinal);
+            var stateMachineTypes = StateMachines.OwnersByStateMachine(md).Keys.ToHashSet();
 
             foreach (var typeHandle in md.TypeDefinitions)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (isTruncated()) return;
+                if (stateMachineTypes.Contains(typeHandle)) continue;
                 var typeDef = md.GetTypeDefinition(typeHandle);
                 if (!options.IncludeNonPublic && !IsTypeVisible(typeDef.Attributes)) continue;
 
@@ -248,23 +245,19 @@ public class IlAnalysisService : IIlAnalysisService
                     cancellationToken.ThrowIfCancellationRequested();
                     var methodDef = md.GetMethodDefinition(methodHandle);
                     if (!options.IncludeNonPublic && !IsMethodPublic(methodDef.Attributes)) continue;
-                    if (methodDef.RelativeVirtualAddress == 0) continue;
 
-                    MethodBodyBlock body;
-                    try { body = pe.GetMethodBody(methodDef.RelativeVirtualAddress); }
-                    catch (BadImageFormatException) { continue; }
+                    var references = ReadBodyReferences(pe, md, resolver, MetadataTokens.GetToken(methodHandle));
+                    if (references == null) continue;
 
                     var callerMethod = md.GetString(methodDef.Name);
-                    foreach (var tokenRef in IlInstructionReader.ReadTokenInstructions(body.GetILBytes()))
+                    foreach (var (tokenRef, resolved) in references)
                     {
-                        var resolved = resolver.Resolve(tokenRef.Token);
-                        if (resolved == null) continue;
-                        if (!MetadataTypeNameMatcher.Matches(resolved.Value.DeclaringType, typeName, options.CaseSensitive)) continue;
+                        if (!MetadataTypeNameMatcher.Matches(resolved.DeclaringType, typeName, options.CaseSensitive)) continue;
 
                         var referenceKind = ReferenceKindName(tokenRef.Kind);
-                        if (!seen.Add($"{callerType}|{callerMethod}|{referenceKind}|{resolved.Value.Display}")) continue;
+                        if (!seen.Add($"{callerType}|{callerMethod}|{referenceKind}|{resolved.Display}")) continue;
 
-                        if (!tryAdd(new InboundCallHit(path, callerType, callerMethod, referenceKind, resolved.Value.Display)))
+                        if (!tryAdd(new InboundCallHit(path, callerType, callerMethod, referenceKind, resolved.Display)))
                             return;
                     }
                 }
@@ -314,6 +307,109 @@ public class IlAnalysisService : IIlAnalysisService
         }
 
         return (targetType, targets);
+    }
+
+    private static List<(IlTokenRef Ref, ResolvedMember Member)>? ReadBodyReferences(
+        PEReader pe, MetadataReader md, MetadataTokenResolver resolver, int metadataToken)
+    {
+        if (!TryGetMethodHandle(metadataToken, out MethodDefinitionHandle handle)) return null;
+
+        StateMachineBody body = StateMachines.BodyOf(md, handle);
+        string? stateMachine = body.StateMachine.IsNil ? null : resolver.TypeDefName(body.StateMachine);
+        List<(IlTokenRef, ResolvedMember)>? references = null;
+
+        foreach (var method in body.Methods)
+        {
+            var il = TryGetMethodBody(pe, md, MetadataTokens.GetToken(method), out var hadBody);
+            if (!hadBody) continue;
+
+            references ??= [];
+            foreach (var tokenRef in IlInstructionReader.ReadTokenInstructions(il))
+            {
+                if (resolver.Resolve(tokenRef.Token) is not { } resolved) continue;
+                if (resolved.DeclaringType == stateMachine) continue;
+                if (stateMachine != null && IsBaseCallProxy(resolved))
+                    references.AddRange(BaseCallProxyTargets(pe, md, resolver, tokenRef.Token));
+                else
+                    references.Add((tokenRef, resolved));
+            }
+        }
+
+        return references != null && MethodBodyKinds.IsAsync(body.Kind) ? WithoutAwaitPlumbing(references) : references;
+    }
+
+    private static bool IsBaseCallProxy(ResolvedMember member) =>
+        member.Kind == MemberRefKind.Method && member.MemberName.StartsWith("<>n__", StringComparison.Ordinal);
+
+    private static IEnumerable<(IlTokenRef Ref, ResolvedMember Member)> BaseCallProxyTargets(
+        PEReader pe, MetadataReader md, MetadataTokenResolver resolver, int proxyToken)
+    {
+        var proxy = resolver.LocalMethodDefinition(proxyToken);
+        if (proxy.IsNil) yield break;
+
+        var il = TryGetMethodBody(pe, md, MetadataTokens.GetToken(proxy), out var hadBody);
+        if (!hadBody) yield break;
+
+        foreach (var tokenRef in IlInstructionReader.ReadTokenInstructions(il))
+            if (!IsFieldAccess(tokenRef.Kind) && resolver.Resolve(tokenRef.Token) is { } target)
+                yield return (tokenRef, target);
+    }
+
+    private static List<(IlTokenRef Ref, ResolvedMember Member)> WithoutAwaitPlumbing(List<(IlTokenRef Ref, ResolvedMember Member)> references)
+    {
+        var kept = new List<(IlTokenRef, ResolvedMember)>(references.Count);
+        var pendingResults = new Dictionary<string, int>(StringComparer.Ordinal);
+        var awaiterPending = false;
+
+        for (var i = 0; i < references.Count; i++)
+        {
+            var (tokenRef, member) = references[i];
+            if (IsFieldAccess(tokenRef.Kind))
+            {
+                kept.Add((tokenRef, member));
+                continue;
+            }
+            if (MethodBodyKinds.IsAsyncInfrastructure(member)) continue;
+
+            if (member.MemberName == "GetAwaiter" && NextCall(references, i) is { MemberName: "get_IsCompleted" })
+            {
+                awaiterPending = true;
+                continue;
+            }
+            if (member.MemberName == "get_IsCompleted" && awaiterPending)
+            {
+                awaiterPending = false;
+                pendingResults[member.DeclaringType] = pendingResults.GetValueOrDefault(member.DeclaringType) + 1;
+                continue;
+            }
+            if (member.MemberName == "GetResult" && pendingResults.GetValueOrDefault(member.DeclaringType) > 0)
+            {
+                pendingResults[member.DeclaringType]--;
+                continue;
+            }
+
+            kept.Add((tokenRef, member));
+        }
+
+        return kept;
+    }
+
+    private static ResolvedMember? NextCall(List<(IlTokenRef Ref, ResolvedMember Member)> references, int index)
+    {
+        for (var i = index + 1; i < references.Count; i++)
+            if (!IsFieldAccess(references[i].Ref.Kind)) return references[i].Member;
+        return null;
+    }
+
+    private static bool TryGetMethodHandle(int metadataToken, out MethodDefinitionHandle handle)
+    {
+        handle = default;
+        EntityHandle entity;
+        try { entity = MetadataTokens.EntityHandle(metadataToken); }
+        catch (ArgumentException) { return false; }
+        if (entity.Kind != HandleKind.MethodDefinition) return false;
+        handle = (MethodDefinitionHandle)entity;
+        return true;
     }
 
     private static byte[]? TryGetMethodBody(PEReader pe, MetadataReader md, int metadataToken, out bool hadBody)

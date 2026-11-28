@@ -140,6 +140,7 @@ public static class MemberAnalysisTools
                         isOverride = m.IsOverride,
                         isOperator = m.IsOperator,
                         isExtensionMethod = m.IsExtensionMethod,
+                        bodyKind = m.BodyKind,
                         genericTypeParameters = m.GenericTypeParameters,
                         attributes = m.CustomAttributes,
                         parameters = m.Parameters.Select(p => new
@@ -360,6 +361,7 @@ public static class MemberAnalysisTools
             isOverride = m.IsOverride,
             isOperator = m.IsOperator,
             isExtensionMethod = m.IsExtensionMethod,
+            bodyKind = m.BodyKind,
             genericTypeParameters = m.GenericTypeParameters,
             attributes = m.CustomAttributes,
             parameters = m.Parameters.Select(FullParameter).ToArray()

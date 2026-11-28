@@ -32,6 +32,7 @@
           "isOverride": false,
           "isOperator": false,
           "isExtensionMethod": false,
+          "bodyKind": null,
           "genericTypeParameters": [],
           "attributes": [
             {
@@ -70,6 +71,7 @@
           "isOverride": false,
           "isOperator": false,
           "isExtensionMethod": false,
+          "bodyKind": null,
           "genericTypeParameters": [],
           "attributes": [],
           "parameters": [
@@ -119,6 +121,7 @@
           "isOverride": false,
           "isOperator": false,
           "isExtensionMethod": false,
+          "bodyKind": null,
           "genericTypeParameters": [],
           "attributes": [],
           "parameters": [
@@ -157,6 +160,7 @@
           "isOverride": false,
           "isOperator": false,
           "isExtensionMethod": false,
+          "bodyKind": "asyncStateMachine",
           "genericTypeParameters": [],
           "attributes": [
             {
@@ -193,6 +197,7 @@
           "isOverride": false,
           "isOperator": false,
           "isExtensionMethod": false,
+          "bodyKind": null,
           "genericTypeParameters": [],
           "attributes": [],
           "parameters": []

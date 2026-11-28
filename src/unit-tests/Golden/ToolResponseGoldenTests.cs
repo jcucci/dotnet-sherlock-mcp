@@ -109,6 +109,7 @@ public class ToolResponseGoldenTests
         ["GetMethodCalls|summary"] = () => Done(IlAnalysisTools.GetMethodCalls(IlAnalysis, Middleware, TestHandles.Registry, Processor, "Add", assemblyPath: Fixture.AssemblyPath, noCache: true)),
         ["GetMethodCalls|full"] = () => Done(IlAnalysisTools.GetMethodCalls(IlAnalysis, Middleware, TestHandles.Registry, Processor, "Add", assemblyPath: Fixture.AssemblyPath, projection: "full", noCache: true)),
         ["GetMethodCalls|mermaid"] = () => Done(IlAnalysisTools.GetMethodCalls(IlAnalysis, Middleware, TestHandles.Registry, Processor, "Add", assemblyPath: Fixture.AssemblyPath, format: "mermaid", noCache: true)),
+        ["GetMethodCalls|async"] = () => Done(IlAnalysisTools.GetMethodCalls(IlAnalysis, Middleware, TestHandles.Registry, Processor, "FlushAsync", assemblyPath: Fixture.AssemblyPath, noCache: true)),
         ["GetMethodCalls|mermaid-depth"] = () => Done(IlAnalysisTools.GetMethodCalls(IlAnalysis, Middleware, TestHandles.Registry, Processor, "Add", assemblyPath: Fixture.AssemblyPath, format: "mermaid", depth: 3, noCache: true)),
 
         ["DecompileMember|summary"] = () => Done(DecompilePage(maxLines: SourcePager.DefaultMaxLines, continuationToken: null)),

@@ -7,6 +7,7 @@ using System.Text.Json;
 using Sherlock.MCP.Runtime;
 using Sherlock.MCP.Runtime.Contracts.ProjectAnalysis;
 using Sherlock.MCP.Runtime.Handles;
+using Sherlock.MCP.Runtime.Il;
 using Sherlock.MCP.Runtime.Inspection;
 using Sherlock.MCP.Server.Middleware;
 using Sherlock.MCP.Server.Schemas;
@@ -646,6 +647,7 @@ public static class ReflectionTools
                         isAbstract = method.IsAbstract,
                         isVirtual = method.IsVirtual,
                         isGeneric = method.IsGenericMethod,
+                        bodyKind = MethodBodyKinds.WireName(MethodBodyKinds.Of(method)),
                         returnType = method.ReturnType.FullName,
                         parameters = method.GetParameters().Select(p => new
                         {

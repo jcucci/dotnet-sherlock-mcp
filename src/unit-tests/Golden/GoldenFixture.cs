@@ -241,7 +241,8 @@ internal sealed class GoldenFixture
         var text = SourceText.From(Source, Utf8, SourceHashAlgorithm.Sha256);
         var tree = CSharpSyntaxTree.ParseText(
             text,
-            new CSharpParseOptions(LanguageVersion.Latest, DocumentationMode.Diagnose),
+            new CSharpParseOptions(LanguageVersion.Latest, DocumentationMode.Diagnose)
+                .WithFeatures([new KeyValuePair<string, string>("runtime-async", "off")]),
             path: DocumentPath);
         var compilation = CSharpCompilation.Create(
             AssemblyName,
