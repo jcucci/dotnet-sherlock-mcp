@@ -16,7 +16,8 @@ internal enum IlRefKind
     StFld,
     StsFld,
     LdStr,
-    LdToken
+    LdToken,
+    LdFldA
 }
 
 internal readonly record struct IlTokenRef(IlRefKind Kind, int Token);
@@ -30,7 +31,7 @@ internal static class IlInstructionReader
 
     private static readonly Dictionary<int, int> OperandWidths = BuildOperandWidths();
 
-    internal static IEnumerable<IlTokenRef> ReadTokenInstructions(byte[]? il, bool includeOperandLoads = false)
+    internal static IEnumerable<IlTokenRef> ReadTokenInstructions(byte[]? il, bool includeOperandLoads = false, bool includeFieldAddresses = false)
     {
         if (il is null || il.Length == 0) yield break;
 
@@ -59,7 +60,7 @@ internal static class IlInstructionReader
                 continue;
             }
 
-            var kind = Classify(opcode, includeOperandLoads);
+            var kind = Classify(opcode, includeOperandLoads, includeFieldAddresses);
             if (kind != IlRefKind.None)
             {
                 if (ip + 4 > len) yield break;
@@ -71,8 +72,9 @@ internal static class IlInstructionReader
         }
     }
 
-    private static IlRefKind Classify(int opcode, bool includeOperandLoads) => opcode switch
+    private static IlRefKind Classify(int opcode, bool includeOperandLoads, bool includeFieldAddresses) => opcode switch
     {
+        0x7C when includeFieldAddresses => IlRefKind.LdFldA,
         0x72 when includeOperandLoads => IlRefKind.LdStr,
         0xD0 when includeOperandLoads => IlRefKind.LdToken,
         0x28 => IlRefKind.Call,

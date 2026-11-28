@@ -1,0 +1,23 @@
+﻿{
+  "isError": false,
+  "hasStructuredContent": true,
+  "resourceLinks": [],
+  "payload": {
+    "kind": "il.methodCalls",
+    "version": "1.0.0",
+    "data": {
+      "declaringType": "Golden.Shapes.OrderProcessor",
+      "methodName": "FlushAsync",
+      "matchedOverloads": 1,
+      "anyBodyless": false,
+      "format": "json",
+      "projection": "summary",
+      "calls": [
+        "System.Threading.Tasks.Task.Yield"
+      ],
+      "fieldAccesses": [
+        "Golden.Shapes.OrderProcessor._orders"
+      ]
+    }
+  }
+}

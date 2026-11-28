@@ -18,5 +18,6 @@ public record MethodDetails(
     bool IsOperator,
     bool IsExtensionMethod,
     AttributeInfo[] CustomAttributes,
-    string Signature
+    string Signature,
+    string? BodyKind = null
 );
