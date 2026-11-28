@@ -15,11 +15,10 @@ fi
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-framework="${TEST_TFM:-net9.0}"
+framework="${TEST_TFM:-net10.0}"
 case "$framework" in
-    net8.0) image="mcr.microsoft.com/dotnet/sdk:8.0" ;;
-    net9.0) image="mcr.microsoft.com/dotnet/sdk:9.0" ;;
     net10.0) image="mcr.microsoft.com/dotnet/sdk:10.0" ;;
+    net11.0) image="mcr.microsoft.com/dotnet/sdk:11.0" ;;
     *) echo "error: unsupported TFM '$framework'." >&2; exit 1 ;;
 esac
 
@@ -27,7 +26,9 @@ echo ">> $runtime ($image) :: integration tests on $framework"
 
 # /p:TargetFrameworks=$framework collapses the multi-TFM <TargetFrameworks>
 # list to a single entry so the SDK image (which only carries one runtime /
-# targeting pack) can restore and build the whole graph.
+# targeting pack) can restore and build the whole graph. global.json pins the
+# .NET 11 SDK, so it is removed from the scratch copy to let each TFM build with
+# the SDK in its own image.
 exec "$runtime" run --rm \
     -v "$repo_root":/src:ro \
     -e DOTNET_NOLOGO=1 \
@@ -38,6 +39,7 @@ exec "$runtime" run --rm \
         mkdir -p /work
         cp -R /src/. /work
         cd /work
+        rm -f global.json
         dotnet test src/integration-tests/Sherlock.MCP.IntegrationTests.csproj \
             --configuration Release \
             --framework $framework \

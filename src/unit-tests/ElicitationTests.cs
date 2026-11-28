@@ -128,7 +128,7 @@ public class ElicitationTests
 
     private static void AssertAmbiguousError(string json)
     {
-        var root = JsonDocument.Parse(json).RootElement;
+        var root = JsonElement.Parse(json);
         Assert.Equal("error", root.GetProperty("kind").GetString());
         Assert.Equal("AmbiguousTypeName", root.GetProperty("code").GetString());
         var candidates = root.GetProperty("recommendedParams").GetProperty("candidates").EnumerateArray().Select(e => e.GetString()!).ToArray();

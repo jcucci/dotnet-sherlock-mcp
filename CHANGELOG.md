@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the server now targets .NET 10 and .NET 11 (`net10.0` and `net11.0`) and needs the .NET 10 runtime or later. .NET 8 and .NET 9 reached end of support on 2026-11-10. Users on only those runtimes should stay on 2.15.0 or install the .NET 10 runtime. `dnx` already needed the .NET 10 SDK, so its launch command is unchanged. (#123)
+- `Microsoft.Extensions.Hosting`, `Microsoft.Extensions.Logging`, `Microsoft.Extensions.Logging.Console`, `Microsoft.Extensions.Logging.Abstractions` and `System.Reflection.MetadataLoadContext` go from 9.0.6 to 11.0.0. (#123)
+
+### Development
+
+- Building the repository needs the .NET 11 SDK, pinned to 11.0.100 in a new `global.json` (`rollForward: latestFeature`). CI installs the 10.0 and 11.0 SDKs, and `scripts/run-linux-integration-tests.sh` runs `TEST_TFM=net10.0` (the default) or `net11.0` in the matching SDK image, ignoring the `global.json` pin there. (#123)
+
+### Removed
+
+- The `net8.0` and `net9.0` builds of the tool package. (#123)
+
 ## [2.15.0] - 2026-10-05
 
 ### Added

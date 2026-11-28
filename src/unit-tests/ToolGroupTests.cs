@@ -206,7 +206,7 @@ public class ToolGroupTests
             generic ? [new GenericParameterInfo("T", 0, System.Reflection.GenericParameterAttributes.None, [], false, false, false)] : [],
             nested ? [new TypeInfo("N.T+I", "I", "N", TypeKind.Class, AccessibilityLevel.Public, false, false, false, false, true, "A", null, [], [], [], [])] : []);
 
-    private static JsonElement Root(string json) => JsonDocument.Parse(json).RootElement;
+    private static JsonElement Root(string json) => JsonElement.Parse(json);
 
     private static JsonElement Data(string json) => Root(json).GetProperty("data");
 }

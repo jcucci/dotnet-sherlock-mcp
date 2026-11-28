@@ -67,7 +67,7 @@ public class ReverseLookupToolsTests
             noCache: true).Text();
 
         Assert.DoesNotContain("\"error\"", result);
-        var data = JsonDocument.Parse(result).RootElement.GetProperty("data");
+        var data = JsonElement.Parse(result).GetProperty("data");
         Assert.Equal("full", data.GetProperty("projection").GetString());
         var first = data.GetProperty("results")[0];
         Assert.True(first.TryGetProperty("matchedInterfaces", out _));
@@ -137,7 +137,7 @@ public class ReverseLookupToolsTests
             noCache: true).Text();
 
         Assert.DoesNotContain("\"error\"", page1);
-        var page1Data = JsonDocument.Parse(page1).RootElement.GetProperty("data");
+        var page1Data = JsonElement.Parse(page1).GetProperty("data");
         if (page1Data.GetProperty("total").GetInt32() < 2) return;
 
         var nextToken = page1Data.GetProperty("nextToken").GetString();
@@ -156,7 +156,7 @@ public class ReverseLookupToolsTests
 
         Assert.DoesNotContain("InvalidContinuationToken", page2);
         Assert.DoesNotContain("\"error\"", page2);
-        Assert.Equal(1, JsonDocument.Parse(page2).RootElement.GetProperty("data").GetProperty("count").GetInt32());
+        Assert.Equal(1, JsonElement.Parse(page2).GetProperty("data").GetProperty("count").GetInt32());
     }
 
     [Fact]
@@ -197,7 +197,7 @@ public class ReverseLookupToolsTests
             projection: "full",
             noCache: true).Text();
 
-        var data = JsonDocument.Parse(result).RootElement.GetProperty("data");
+        var data = JsonElement.Parse(result).GetProperty("data");
         var first = data.GetProperty("results")[0];
         Assert.True(first.TryGetProperty("returnType", out _));
         Assert.True(first.TryGetProperty("isStatic", out _));
@@ -244,7 +244,7 @@ public class ReverseLookupToolsTests
             projection: "full",
             noCache: true).Text();
 
-        var data = JsonDocument.Parse(result).RootElement.GetProperty("data");
+        var data = JsonElement.Parse(result).GetProperty("data");
         Assert.Equal("full", data.GetProperty("projection").GetString());
         var first = data.GetProperty("results")[0];
         Assert.True(first.TryGetProperty("extendedType", out _));
@@ -280,7 +280,7 @@ public class ReverseLookupToolsTests
             maxItems: 1,
             noCache: true).Text();
 
-        var page1Data = JsonDocument.Parse(page1).RootElement.GetProperty("data");
+        var page1Data = JsonElement.Parse(page1).GetProperty("data");
         if (page1Data.GetProperty("total").GetInt32() < 2) return;
 
         var firstMethod = page1Data.GetProperty("results")[0].GetProperty("methodName").GetString();
@@ -299,7 +299,7 @@ public class ReverseLookupToolsTests
             noCache: true).Text();
 
         Assert.DoesNotContain("InvalidContinuationToken", page2);
-        var page2Data = JsonDocument.Parse(page2).RootElement.GetProperty("data");
+        var page2Data = JsonElement.Parse(page2).GetProperty("data");
         Assert.Equal(1, page2Data.GetProperty("count").GetInt32());
         var secondMethod = page2Data.GetProperty("results")[0].GetProperty("methodName").GetString();
         Assert.NotEqual(firstMethod, secondMethod);
@@ -341,7 +341,7 @@ public class ReverseLookupToolsTests
             maxItems: 1,
             noCache: true).Text();
 
-        var data = JsonDocument.Parse(result).RootElement.GetProperty("data");
+        var data = JsonElement.Parse(result).GetProperty("data");
         var hardCap = data.GetProperty("hardCap").GetInt32();
         Assert.Equal(500, hardCap);
         Assert.False(data.GetProperty("truncated").GetBoolean(),
@@ -362,7 +362,7 @@ public class ReverseLookupToolsTests
             maxItems: 200,
             noCache: true).Text();
 
-        var data = JsonDocument.Parse(result).RootElement.GetProperty("data");
+        var data = JsonElement.Parse(result).GetProperty("data");
         Assert.Equal(800, data.GetProperty("hardCap").GetInt32());
     }
 
@@ -380,7 +380,7 @@ public class ReverseLookupToolsTests
             maxItems: 1,
             noCache: true).Text();
 
-        var page1Data = JsonDocument.Parse(page1).RootElement.GetProperty("data");
+        var page1Data = JsonElement.Parse(page1).GetProperty("data");
         if (page1Data.GetProperty("total").GetInt32() < 2) return;
 
         var nextToken = page1Data.GetProperty("nextToken").GetString();
@@ -399,6 +399,6 @@ public class ReverseLookupToolsTests
             noCache: true).Text();
 
         Assert.DoesNotContain("InvalidContinuationToken", page2);
-        Assert.Equal(1, JsonDocument.Parse(page2).RootElement.GetProperty("data").GetProperty("count").GetInt32());
+        Assert.Equal(1, JsonElement.Parse(page2).GetProperty("data").GetProperty("count").GetInt32());
     }
 }

@@ -66,7 +66,7 @@ public class SearchToolsTests
             noCache: true).Text();
 
         Assert.DoesNotContain("\"error\"", result);
-        var results = JsonDocument.Parse(result).RootElement.GetProperty("data").GetProperty("results");
+        var results = JsonElement.Parse(result).GetProperty("data").GetProperty("results");
         Assert.True(results.GetArrayLength() > 0);
         foreach (var hit in results.EnumerateArray())
             Assert.Equal("property", hit.GetProperty("memberKind").GetString());
@@ -133,7 +133,7 @@ public class SearchToolsTests
             noCache: true).Text();
 
         Assert.DoesNotContain("\"error\"", page1);
-        var page1Data = JsonDocument.Parse(page1).RootElement.GetProperty("data");
+        var page1Data = JsonElement.Parse(page1).GetProperty("data");
         if (page1Data.GetProperty("total").GetInt32() < 2) return;
 
         var nextToken = page1Data.GetProperty("nextToken").GetString();
@@ -152,7 +152,7 @@ public class SearchToolsTests
 
         Assert.DoesNotContain("InvalidContinuationToken", page2);
         Assert.DoesNotContain("\"error\"", page2);
-        Assert.Equal(1, JsonDocument.Parse(page2).RootElement.GetProperty("data").GetProperty("count").GetInt32());
+        Assert.Equal(1, JsonElement.Parse(page2).GetProperty("data").GetProperty("count").GetInt32());
     }
 
     [Fact]

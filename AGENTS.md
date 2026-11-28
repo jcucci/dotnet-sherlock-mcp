@@ -11,14 +11,14 @@
 - `src/docs`: Roadmap and supporting docs.
 
 ## Build, Test, and Development Commands
-- `dotnet restore && dotnet build src/Sherlock.MCP.slnx`: Restore and build (net8.0, net9.0 and net10.0).
+- `dotnet restore && dotnet build src/Sherlock.MCP.slnx`: Restore and build (net10.0 and net11.0).
 - `dotnet run --project src/server/Sherlock.MCP.Server.csproj`: Run MCP server over stdio.
 - `dotnet test src/unit-tests/Sherlock.MCP.Tests.csproj`: Run unit tests.
 - `dotnet test --collect:"XPlat Code Coverage"`: Run tests with coverage (coverlet).
 - `./tool-install.sh` / `./tool-uninstall.sh`: Pack and install/uninstall the global tool (`sherlock-mcp`).
 
 ## Coding Style & Naming Conventions
-- Multi-targets .NET 8, 9 and 10; nullable enabled, implicit usings on; prefer file‑scoped namespaces.
+- Multi-targets .NET 10 and 11; nullable enabled, implicit usings on; prefer file‑scoped namespaces.
 - Indentation: 4 spaces; wrap at ~120 chars where practical.
 - Naming: PascalCase for types/methods/properties; camelCase for locals/parameters; interfaces start with `I`.
 - Prefer expression-bodied members when clear; use named parameters when argument meaning isn’t obvious.
@@ -48,4 +48,4 @@ AI contributors: when generating or editing code, please preserve and improve wh
 
 ## Security & Configuration Tips
 - Assembly loading analyzes paths supplied by users; avoid pointing at untrusted binaries.
-- Requires the .NET 10 SDK to build (it targets net8.0–net10.0). Use the global tool (`sherlock-mcp`) or `dotnet run` during development.
+- Requires the .NET 11 SDK to build (pinned in `global.json`; it targets net10.0 and net11.0). Use the global tool (`sherlock-mcp`) or `dotnet run` during development.

@@ -67,8 +67,7 @@ public class FrameworkPatternToolsTests
     public void FindHandlers_ViaHandle_MatchesViaPath()
     {
         var handles = TestHandles.Create();
-        var handle = JsonDocument.Parse(HandleTools.OpenAssembly(handles, Contexts, _testAssemblyPath).Text())
-            .RootElement.GetProperty("data").GetProperty("handle").GetString();
+        var handle = JsonElement.Parse(HandleTools.OpenAssembly(handles, Contexts, _testAssemblyPath).Text()).GetProperty("data").GetProperty("handle").GetString();
 
         var viaPath = FrameworkPatternTools.FindHandlers(
             _svc, TestMiddleware.Fresh, _runtimeOptions, handles, assemblyPath: _testAssemblyPath, noCache: true).Text();
@@ -114,11 +113,11 @@ public class FrameworkPatternToolsTests
 
     private static JsonElement Data(string text)
     {
-        var root = JsonDocument.Parse(text).RootElement;
+        var root = JsonElement.Parse(text);
         Assert.NotEqual("error", root.GetProperty("kind").GetString());
         return root.GetProperty("data");
     }
 
     private static string? ErrorCode(string text) =>
-        JsonDocument.Parse(text).RootElement.GetProperty("code").GetString();
+        JsonElement.Parse(text).GetProperty("code").GetString();
 }

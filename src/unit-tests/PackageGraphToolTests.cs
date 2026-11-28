@@ -212,7 +212,7 @@ public sealed class PackageGraphToolTests : IDisposable
 
     private static JsonElement Data(string json)
     {
-        var root = JsonDocument.Parse(json).RootElement;
+        var root = JsonElement.Parse(json);
         Assert.Equal("project.packageGraph", root.GetProperty("kind").GetString());
         return root.GetProperty("data");
     }
