@@ -144,6 +144,45 @@ public class UnionAndClosedTypeTests
         Assert.False(change.Breaking);
     }
 
+    [Fact]
+    public void ApiDiff_ClosedTypeWithOpenDescendant_KeepsProtectedApi()
+    {
+        var removed = MemberChange("Acme.Shapes.Layer", "Paint");
+
+        Assert.Equal(ApiChangeKind.Removed, removed.Change);
+        Assert.True(removed.Breaking);
+        var nested = TypeChange("Acme.Shapes.Layer+Brush");
+        Assert.Equal(ApiChangeKind.Removed, nested.Change);
+    }
+
+    [Fact]
+    public void ApiDiff_BecameClosedWithOpenDescendant_StillReportsProtectedRemovals()
+    {
+        AssertReason(TypeChange("Acme.Shapes.Mount"), "became closed", breaking: true);
+        Assert.True(MemberChange("Acme.Shapes.Mount", "Saddle").Breaking);
+        Assert.DoesNotContain(Diff.Changes, c => c.TypeName == "Acme.Shapes.Mount" && c.MemberKind == "constructor");
+    }
+
+    [Theory]
+    [InlineData("Option")]
+    [InlineData("Expr")]
+    public void ApiDiff_GenericParameterRename_IsNotAShapeChange(string type) =>
+        Assert.DoesNotContain(Diff.Changes, c => c.TypeName.StartsWith($"Acme.Shapes.{type}<", StringComparison.Ordinal) && c.Scope == ApiChangeScope.Type);
+
+    [Fact]
+    public void Hierarchy_TypeOverloadReportsRegisteredAssemblyPath()
+    {
+        using var lease = Contexts.Acquire(AssemblyPath);
+        var type = lease.Context.Assembly.GetType("Acme.Shapes.Animal")!;
+
+        var hierarchy = TypeAnalysis.GetTypeHierarchy(type);
+
+        Assert.All(hierarchy.DerivedTypes!, d => Assert.Equal(AssemblyPath, d.AssemblyPath));
+    }
+
+    private static ApiChange MemberChange(string type, string member) =>
+        Assert.Single(Diff.Changes, c => c.Scope == ApiChangeScope.Member && c.TypeName == type && c.MemberName == member);
+
     private static ApiChange TypeChange(string type) =>
         Assert.Single(Diff.Changes, c => c.Scope == ApiChangeScope.Type && c.TypeName == type);
 

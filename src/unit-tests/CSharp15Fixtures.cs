@@ -60,6 +60,25 @@ internal static class CSharp15Fixtures
 
             public closed class Token { }
             public sealed class Word : Token { }
+            public closed class Layer
+            {
+                protected void Paint() { }
+                protected class Brush { }
+            }
+            public class Canvas : Layer { }
+
+            public class Mount
+            {
+                protected void Saddle() { }
+            }
+            public class Horse : Mount { }
+
+            public record Some<T>(T Value);
+            public record None;
+            public union Option<T>(Some<T>, None);
+
+            public closed class Expr<T> { }
+            public sealed class Lit<T> : Expr<T> { }
         }
         """;
 
@@ -85,6 +104,18 @@ internal static class CSharp15Fixtures
 
             public abstract class Token { }
             public sealed class Word : Token { }
+            public closed class Layer { }
+            public class Canvas : Layer { }
+
+            public closed class Mount { }
+            public class Horse : Mount { }
+
+            public record Some<TValue>(TValue Value);
+            public record None;
+            public union Option<TValue>(Some<TValue>, None);
+
+            public closed class Expr<TValue> { }
+            public sealed class Lit<TValue> : Expr<TValue> { }
         }
         """;
 

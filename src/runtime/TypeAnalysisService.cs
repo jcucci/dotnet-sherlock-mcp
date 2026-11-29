@@ -60,11 +60,7 @@ public class TypeAnalysisService : ITypeAnalysisService
     {
         using var lease = _contexts.Acquire(assemblyPath);
         var type = ResolveType(lease.Context, typeName);
-        if (type == null) return null;
-        var hierarchy = GetTypeHierarchy(type);
-        return hierarchy.DerivedTypes == null
-            ? hierarchy
-            : hierarchy with { DerivedTypes = [.. hierarchy.DerivedTypes.Select(d => d with { AssemblyPath = assemblyPath })] };
+        return type != null ? GetTypeHierarchy(type) : null;
     }
 
     public TypeAnalysisGenericTypeInfo? GetGenericTypeInfo(string assemblyPath, string typeName)
@@ -114,7 +110,7 @@ public class TypeAnalysisService : ITypeAnalysisService
             InheritanceChain: inheritanceChain.ToArray(),
             AllInterfaces: allInterfaces,
             BaseTypes: baseTypes.ToArray(),
-            DerivedTypes: closedDerived?.Select(d => new DerivedTypeRef(TypeNameFormatter.FriendlyFullName(d), d.Assembly.Location, "baseType")).ToArray(),
+            DerivedTypes: closedDerived?.Select(d => new DerivedTypeRef(TypeNameFormatter.FriendlyFullName(d), AssemblyLocations.Of(d.Assembly), "baseType")).ToArray(),
             Note: closedDerived == null ? null : ClosedHierarchyNote(closedDerived)
         );
     }

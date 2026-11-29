@@ -100,17 +100,22 @@ internal static class ApiSurfaceComparer
             reasons.Add(right.IsAbstract ? new("became abstract", Breaking: true) : new("no longer abstract", Breaking: false));
     }
 
-    private static void AddUnionCaseReasons(List<ApiChangeReason> reasons, IReadOnlyList<string> left, IReadOnlyList<string> right)
+    private static void AddUnionCaseReasons(
+        List<ApiChangeReason> reasons, IReadOnlyList<ApiTypeReference> left, IReadOnlyList<ApiTypeReference> right)
     {
-        reasons.AddRange(right.Except(left).Select(c => new ApiChangeReason($"union case {c} added; exhaustive switches no longer cover it", Breaking: true)));
-        reasons.AddRange(left.Except(right).Select(c => new ApiChangeReason($"union case {c} removed", Breaking: true)));
+        reasons.AddRange(Missing(right, left).Select(c => new ApiChangeReason($"union case {c.Display} added; exhaustive switches no longer cover it", Breaking: true)));
+        reasons.AddRange(Missing(left, right).Select(c => new ApiChangeReason($"union case {c.Display} removed", Breaking: true)));
     }
 
-    private static void AddClosedDerivedTypeReasons(List<ApiChangeReason> reasons, IReadOnlyList<string> left, IReadOnlyList<string> right)
+    private static void AddClosedDerivedTypeReasons(
+        List<ApiChangeReason> reasons, IReadOnlyList<ApiTypeReference> left, IReadOnlyList<ApiTypeReference> right)
     {
-        reasons.AddRange(right.Except(left).Select(d => new ApiChangeReason($"derived type {d} added to the closed hierarchy; exhaustive switches no longer cover it", Breaking: true)));
-        reasons.AddRange(left.Except(right).Select(d => new ApiChangeReason($"derived type {d} removed from the closed hierarchy", Breaking: true)));
+        reasons.AddRange(Missing(right, left).Select(d => new ApiChangeReason($"derived type {d.Display} added to the closed hierarchy; exhaustive switches no longer cover it", Breaking: true)));
+        reasons.AddRange(Missing(left, right).Select(d => new ApiChangeReason($"derived type {d.Display} removed from the closed hierarchy", Breaking: true)));
     }
+
+    private static IEnumerable<ApiTypeReference> Missing(IReadOnlyList<ApiTypeReference> source, IReadOnlyList<ApiTypeReference> other) =>
+        source.ExceptBy(other.Select(o => o.Identity), s => s.Identity, StringComparer.Ordinal);
 
     private static void AddVisibilityReason(List<ApiChangeReason> reasons, int left, int right)
     {
@@ -146,7 +151,8 @@ internal static class ApiSurfaceComparer
     }
 
     private static bool IsSubsumedByClosing(ApiTypeSurface leftType, ApiTypeSurface rightType, ApiMemberSurface member) =>
-        !leftType.IsClosed && rightType.IsClosed && (member.Kind == "constructor" || member.Visibility == ApiVisibility.Protected);
+        !leftType.IsClosed && rightType.IsClosed
+        && (member.Kind == "constructor" || (member.Visibility == ApiVisibility.Protected && !rightType.ExposesProtected));
 
     private static ApiChangeReason RemovedMemberReason(ApiTypeSurface type, ApiMemberSurface member) =>
         type.InheritedMembers?.GetValueOrDefault(member.Identity) is { } inherited && IsCompatibleReplacement(inherited, member)

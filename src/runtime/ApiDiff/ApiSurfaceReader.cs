@@ -72,16 +72,18 @@ internal static class ApiSurfaceReader
 
     private static ApiTypeSurface ReadType(Type type, int visibility, Dictionary<Type, Dictionary<string, ApiInheritedMember>> declaredIdentities)
     {
-        var unionCases = Safe(() => DisplayNames(CompilerTypeShapes.UnionCases(type)), null);
-        var closedDerived = Safe(() => DisplayNames(CompilerTypeShapes.ClosedDerivedTypes(type)), null);
+        var unionCases = Safe(() => References(CompilerTypeShapes.UnionCases(type)), null);
+        var closedDerived = Safe(() => References(CompilerTypeShapes.ClosedDerivedTypes(type)), null);
         var kind = unionCases != null ? "union" : Safe(() => KindOf(type), "class");
         var isClass = kind == "class";
         var isClosed = isClass && closedDerived != null;
         var isStatic = isClass && type.IsAbstract && type.IsSealed;
         var isSealed = isClass && type.IsSealed && !isStatic;
         var isAbstract = isClass && type.IsAbstract && !isStatic;
-        var isExtensible = isClass && !isSealed && !isStatic && !isClosed && Safe(() => HasAccessibleConstructor(type), false);
-        var members = Safe<IReadOnlyDictionary<string, ApiMemberSurface>?>(() => ReadMembers(type, hidesProtected: !isExtensible), null);
+        var exposesProtected = isClass && !isStatic && IsExternallyExtensible(type);
+        var isExtensible = exposesProtected && !isClosed;
+        var members = Safe<IReadOnlyDictionary<string, ApiMemberSurface>?>(
+            () => ReadMembers(type, hidesProtected: !exposesProtected, hidesConstructors: isClosed), null);
         var displayName = TypeNameFormatter.FriendlyFullName(type);
 
         return new ApiTypeSurface(
@@ -93,6 +95,7 @@ internal static class ApiSurfaceReader
             IsAbstract: isAbstract,
             IsStatic: isStatic,
             IsExtensible: isExtensible,
+            ExposesProtected: exposesProtected,
             UnionCases: unionCases,
             ClosedDerivedTypes: isClosed ? closedDerived : null,
             BaseTypes: Safe<IReadOnlyList<string>?>(() => BaseChain(type), null),
@@ -115,14 +118,16 @@ internal static class ApiSurfaceReader
     private static string TypeModifiers(bool isStatic, bool isSealed, bool isAbstract, bool isClosed) =>
         isStatic ? "static " : isSealed ? "sealed " : isClosed ? "closed " : isAbstract ? "abstract " : string.Empty;
 
-    private static string CaseList(IReadOnlyList<string>? unionCases) =>
-        unionCases == null ? string.Empty : $"({string.Join(", ", unionCases)})";
+    private static string CaseList(IReadOnlyList<ApiTypeReference>? unionCases) =>
+        unionCases == null ? string.Empty : $"({string.Join(", ", unionCases.Select(c => c.Display))})";
 
-    private static List<string>? DisplayNames(Type[]? types) =>
-        types?.Select(TypeNameFormatter.FriendlyFullName).ToList();
+    private static List<ApiTypeReference>? References(Type[]? types) =>
+        types?.Select(t => new ApiTypeReference(IdentityName(t), TypeNameFormatter.FriendlyFullName(t))).ToList();
 
     private static bool IsExternallyExtensible(Type type) =>
-        type.IsClass && !type.IsSealed && CompilerTypeShapes.ClosedDerivedTypes(type) == null && Safe(() => HasAccessibleConstructor(type), false);
+        type.IsClass && !type.IsSealed && Safe(() => CompilerTypeShapes.ClosedDerivedTypes(type) is { } derived
+            ? derived.Any(IsExternallyExtensible)
+            : HasAccessibleConstructor(type), false);
 
     private static bool HasAccessibleConstructor(Type type) =>
         type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
@@ -221,13 +226,14 @@ internal static class ApiSurfaceReader
                 yield return (IdentityName(constraint), TypeNameFormatter.FriendlyFullName(constraint));
     }
 
-    private static Dictionary<string, ApiMemberSurface> ReadMembers(Type type, bool hidesProtected)
+    private static Dictionary<string, ApiMemberSurface> ReadMembers(Type type, bool hidesProtected, bool hidesConstructors)
     {
         var members = new Dictionary<string, ApiMemberSurface>(StringComparer.Ordinal);
         foreach (var member in type.GetMembers(DeclaredMembers))
         {
             var surface = member switch
             {
+                ConstructorInfo when hidesConstructors => null,
                 ConstructorInfo constructor => ReadConstructor(constructor, hidesProtected),
                 MethodInfo method => ReadMethod(method, hidesProtected),
                 PropertyInfo property => ReadProperty(property, hidesProtected),
