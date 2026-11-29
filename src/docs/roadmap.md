@@ -42,6 +42,7 @@ This roadmap summarizes what has shipped and what is planned. The live, ordered 
 - **Framework pattern detectors**: `find_endpoints`, `find_service_registrations`, `find_ef_entities`, `find_handlers` ([#76](https://github.com/jcucci/dotnet-sherlock-mcp/issues/76)).
 - **Mermaid output** for type hierarchies and call graphs ([#77](https://github.com/jcucci/dotnet-sherlock-mcp/issues/77)).
 - **On-demand tool groups** and discovery hints for the `core` profile ([#118](https://github.com/jcucci/dotnet-sherlock-mcp/issues/118)).
+- **.NET 11 and C# 14/15 assemblies**: async and iterator bodies (including runtime async), unions, closed hierarchies and extension blocks across the type, member, IL and API-diff tools, plus net11 framework resolution ([#124](https://github.com/jcucci/dotnet-sherlock-mcp/issues/124)).
 - **Performance & quality**: memoized NuGet cache enumeration ([#79](https://github.com/jcucci/dotnet-sherlock-mcp/issues/79)), reused IL metadata readers ([#80](https://github.com/jcucci/dotnet-sherlock-mcp/issues/80)), BenchmarkDotNet benchmarks ([#81](https://github.com/jcucci/dotnet-sherlock-mcp/issues/81)), response caching for every assembly and project tool ([#82](https://github.com/jcucci/dotnet-sherlock-mcp/issues/82)), dead-code removal ([#83](https://github.com/jcucci/dotnet-sherlock-mcp/issues/83)), CI on Windows and macOS ([#84](https://github.com/jcucci/dotnet-sherlock-mcp/issues/84)) and golden-file tests for tool response shapes ([#85](https://github.com/jcucci/dotnet-sherlock-mcp/issues/85)).
 
 ## Planned
