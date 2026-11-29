@@ -664,8 +664,8 @@ public class McpStdioProtocolTests
     public async Task Long_scan_streams_progress_notifications_when_client_sends_progress_token()
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        await using var client = await ConnectAsync(cts.Token);
         var progress = new CollectingProgress();
+        await using var client = await ConnectAsync(cts.Token, notificationHandlers: [progress.SessionHandler]);
 
         var result = await client.CallToolAsync(
             "find_assembly_by_class_name",
@@ -703,6 +703,14 @@ public class McpStdioProtocolTests
             get { lock (_gate) return _reports[^1]; }
         }
 
+        public KeyValuePair<string, Func<JsonRpcNotification, CancellationToken, ValueTask>> SessionHandler =>
+            new(NotificationMethods.ProgressNotification, (notification, _) =>
+            {
+                if (notification.Params.Deserialize<ProgressNotificationParams>(ModelContextProtocol.McpJsonUtilities.DefaultOptions) is { } parameters)
+                    Report(parameters.Progress);
+                return ValueTask.CompletedTask;
+            });
+
         public void Report(ModelContextProtocol.ProgressNotificationValue value)
         {
             lock (_gate) _reports.Add(value);
@@ -713,7 +721,8 @@ public class McpStdioProtocolTests
         CancellationToken cancellationToken,
         Func<ElicitRequestParams?, CancellationToken, ValueTask<ElicitResult>>? elicitationHandler = null,
         IDictionary<string, string?>? environment = null,
-        IReadOnlyList<string>? arguments = null)
+        IReadOnlyList<string>? arguments = null,
+        IEnumerable<KeyValuePair<string, Func<JsonRpcNotification, CancellationToken, ValueTask>>>? notificationHandlers = null)
     {
         Assert.True(File.Exists(ServerDll), $"Expected server DLL at {ServerDll}");
 
@@ -730,7 +739,8 @@ public class McpStdioProtocolTests
         var options = new McpClientOptions
         {
             ClientInfo = new Implementation { Name = "sherlock-e2e-tests", Version = "1.0.0" },
-            Handlers = new McpClientHandlers { ElicitationHandler = elicitationHandler }
+            DiscoverProbeTimeout = TimeSpan.FromSeconds(30),
+            Handlers = new McpClientHandlers { ElicitationHandler = elicitationHandler, NotificationHandlers = notificationHandlers }
         };
 
         return await McpClient.CreateAsync(transport, options, NullLoggerFactory.Instance, cancellationToken);
