@@ -27,6 +27,7 @@ internal static class ExtensionBlockFixtures
                 extension(string)
                 {
                     public static string Blank => "";
+                    [Obsolete("use Join")]
                     public static string Pair(string a, string b) => a + b;
                 }
 
@@ -45,6 +46,19 @@ internal static class ExtensionBlockFixtures
                 public static int Classic(this string s) => s.Length;
                 public static int Shout(this int value) => value;
             }
+
+            public static class RefExtensions
+            {
+                extension(ref int value)
+                {
+                    public void Bump() => value++;
+                }
+
+                extension(in DateTime when)
+                {
+                    public int Decade => when.Year / 10;
+                }
+            }
         }
         """;
 
@@ -56,6 +70,8 @@ internal static class ExtensionBlockFixtures
             public static class TextExtensions
             {
                 public static int Count(this string s) => s.Length;
+                public static int Total<T>(this List<T> list) where T : class => list.Count;
+                public static T Pick<T>(this T[] items) => items[0];
 
                 extension<T>(List<T> list)
                 {
@@ -82,7 +98,10 @@ internal static class ExtensionBlockFixtures
                 extension<T>(List<T> list) where T : class
                 {
                     public int Size => list.Count;
+                    public int Total() => list.Count;
                 }
+
+                public static T Pick<T>(this T[] items) where T : struct => items[0];
                 extension(string s)
                 {
                     public int Count() => s.Length;

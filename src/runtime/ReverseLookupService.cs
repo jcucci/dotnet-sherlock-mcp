@@ -121,7 +121,7 @@ public class ReverseLookupService : IReverseLookupService
                         Signature: extension.Qualify(extension.Skeleton is MethodInfo skeleton
                             ? FormatMethodSignature(skeleton)
                             : FormatPropertySignature((PropertyInfo)extension.Skeleton)),
-                        ExtendedTypeFriendlyName: FriendlyTypeName(extension.Receiver.Type),
+                        ExtendedTypeFriendlyName: FriendlyTypeName(extension.Receiver.DisplayType),
                         TypeMetadataName: candidate.FullName,
                         MemberKind: extension.Kind));
                 }

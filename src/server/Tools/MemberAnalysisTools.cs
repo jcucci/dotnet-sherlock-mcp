@@ -501,6 +501,8 @@ public static class MemberAnalysisTools
                 };
                 if (member == null)
                     return ToolErrors.MemberNotFound(type, memberName, memberKind, message: $"Member '{memberName}' of kind '{memberKind}' not found");
+                if (member is MethodInfo implementation && ExtensionMemberReader.Read(type).ForImplementation(implementation) is { Skeleton: MethodInfo skeleton })
+                    member = skeleton;
                 var attrs = Sherlock.MCP.Runtime.AttributeUtils.FromMember(member)
                     .Where(a => a.AttributeType != ExtensionMemberReader.MarkerAttribute)
                     .ToArray();

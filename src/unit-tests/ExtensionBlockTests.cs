@@ -27,8 +27,8 @@ public class ExtensionBlockTests
     {
         var types = new TypeAnalysisService(Contexts).GetTypesFromAssembly(AssemblyPath);
 
-        Assert.Equal([Container], types.Select(t => t.FullName));
-        Assert.Empty(types.Single().NestedTypes);
+        Assert.Equal(["Acme.Text.RefExtensions", Container], types.Select(t => t.FullName).Order(StringComparer.Ordinal));
+        Assert.All(types, t => Assert.Empty(t.NestedTypes));
     }
 
     [Fact]
@@ -227,6 +227,46 @@ public class ExtensionBlockTests
 
         Assert.Contains(change.Reasons, r => r.Description == "extension receiver constraint added: T : class" && r.Breaking);
         Assert.Equal("extension<T>(List<T> list) where T : class public int Size { get; }", change.RightSignature);
+    }
+
+    [Fact]
+    public void Members_FormatByRefReceiversAsDeclared()
+    {
+        var members = new MemberAnalysisService(Contexts).GetMembersPage(AssemblyPath, "Acme.Text.RefExtensions", kinds: null, options: null, offset: 0, pageSize: 10).Items;
+
+        Assert.Equal("extension(ref int value) public void Bump()", Assert.Single(members, m => m.Name == "Bump").Signature);
+        Assert.Equal("in DateTime when", Assert.Single(members, m => m.Name == "Decade").Receiver);
+    }
+
+    [Fact]
+    public void ExtensionLookup_ByRefReceiver_ReportsElementType()
+    {
+        var hit = Assert.Single(new ReverseLookupService(Contexts).FindExtensionMethodsFor([AssemblyPath], "System.Int32", new ReverseLookupOptions()), h => h.MethodName == "Bump");
+
+        Assert.Equal("int", hit.ExtendedTypeFriendlyName);
+    }
+
+    [Fact]
+    public void MemberAttributes_FindAttributesOnExtensionBlockMethods()
+    {
+        var result = MemberAnalysisTools.GetMemberAttributes(
+            Contexts, TestMiddleware.Fresh, TestHandles.Registry, Container, "method", "Pair", assemblyPath: AssemblyPath, noCache: true);
+        var attributes = JsonElement.Parse(result).GetProperty("data").GetProperty("attributes").EnumerateArray()
+            .Select(a => a.GetProperty("AttributeType").GetString()!).ToArray();
+
+        Assert.Equal(["System.ObsoleteAttribute"], attributes);
+    }
+
+    [Fact]
+    public void ApiDiff_ConstrainedClassicMethodMovedIntoConstrainedBlock_IsNotAChange() =>
+        Assert.DoesNotContain(Diff.Changes, c => c.MemberName == "Total");
+
+    [Fact]
+    public void ApiDiff_GenericMethodConstraintAdded_IsBreaking()
+    {
+        var change = Assert.Single(Diff.Changes, c => c.MemberName == "Pick");
+
+        Assert.Contains(change.Reasons, r => r.Description == "generic constraint added: T : struct" && r.Breaking);
     }
 
     private static MemberSearchHit[] Search(string name) =>

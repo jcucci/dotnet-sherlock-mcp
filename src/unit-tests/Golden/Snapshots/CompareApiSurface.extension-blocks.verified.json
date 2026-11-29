@@ -33,21 +33,39 @@
         "typesChanged": 0,
         "membersAdded": 1,
         "membersRemoved": 1,
-        "membersChanged": 2,
-        "breaking": 3
+        "membersChanged": 3,
+        "breaking": 4
       },
-      "total": 4,
-      "count": 4,
+      "total": 5,
+      "count": 5,
       "nextToken": null,
       "pagination": {
         "hasMore": false,
-        "recommendedPageSize": 4,
+        "recommendedPageSize": 5,
         "estimatedTotalChars": "{Chars}",
         "currentPageChars": "{Chars}",
         "paginationAdvised": false
       },
       "warnings": [],
       "changes": [
+        {
+          "change": "changed",
+          "scope": "member",
+          "type": "Acme.Text.TextExtensions",
+          "memberKind": "method",
+          "member": "Pick",
+          "breaking": true,
+          "signature": "public static T Pick<T>(T[] items)",
+          "reason": "generic constraint added: T : struct",
+          "leftSignature": "public static T Pick<T>(T[] items)",
+          "rightSignature": "public static T Pick<T>(T[] items)",
+          "reasons": [
+            {
+              "description": "generic constraint added: T : struct",
+              "breaking": true
+            }
+          ]
+        },
         {
           "change": "removed",
           "scope": "member",

@@ -3,11 +3,11 @@ using System.Text.RegularExpressions;
 
 namespace Sherlock.MCP.Runtime.ExtensionMembers;
 
-public sealed record ExtensionReceiver(Type Type, string? Name, IReadOnlyList<Type> TypeParameters)
+public sealed record ExtensionReceiver(Type Type, string? Name, IReadOnlyList<Type> TypeParameters, string? Modifier = null)
 {
-    public string Label => string.IsNullOrEmpty(Name)
-        ? TypeNameFormatter.FriendlyName(Type)
-        : $"{TypeNameFormatter.FriendlyName(Type)} {Name}";
+    public Type DisplayType => Type.IsByRef ? Type.GetElementType()! : Type;
+
+    public string Label => string.Join(" ", new[] { Modifier, TypeNameFormatter.FriendlyName(DisplayType), Name }.Where(part => !string.IsNullOrEmpty(part)));
 
     public string Declaration => TypeParameters.Count == 0
         ? $"extension({Label})"
@@ -96,6 +96,7 @@ public static class ExtensionMemberReader
     private const string GroupingPrefix = "<G>$";
     private const string MarkerPrefix = "<M>$";
     private const string MarkerMethod = "<Extension>$";
+    private const string RequiresLocationAttribute = "System.Runtime.CompilerServices.RequiresLocationAttribute";
 
     private const BindingFlags Declared =
         BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
@@ -156,7 +157,15 @@ public static class ExtensionMemberReader
         var parameter = marker.GetMethod(MarkerMethod, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetParameters().FirstOrDefault();
         if (parameter == null) return null;
         Type[] typeParameters = marker.IsGenericTypeDefinition ? marker.GetGenericArguments() : [];
-        return new ExtensionReceiver(parameter.ParameterType, string.IsNullOrEmpty(parameter.Name) ? null : parameter.Name, typeParameters);
+        return new ExtensionReceiver(
+            parameter.ParameterType, string.IsNullOrEmpty(parameter.Name) ? null : parameter.Name, typeParameters, ReceiverModifier(parameter));
+    }
+
+    private static string? ReceiverModifier(ParameterInfo parameter)
+    {
+        if (!parameter.ParameterType.IsByRef) return null;
+        if (parameter.GetCustomAttributesData().Any(a => a.AttributeType.FullName == RequiresLocationAttribute)) return "ref readonly";
+        return parameter.IsIn ? "in" : "ref";
     }
 
     private static string? MarkerName(MemberInfo member) =>

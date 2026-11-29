@@ -258,8 +258,7 @@ internal static class ApiSurfaceReader
         var surface = ReadMethod(implementation, hidesProtected);
         return surface == null ? null : surface with
         {
-            Signature = extension.Qualify(MemberAnalysisService.BuildMethodDetails(skeleton).Signature),
-            ReceiverConstraints = ReceiverConstraints(extension)
+            Signature = extension.Qualify(MemberAnalysisService.BuildMethodDetails(skeleton).Signature)
         };
     }
 
@@ -271,16 +270,19 @@ internal static class ApiSurfaceReader
             Identity = $"extension({IdentityName(extension.Receiver.Type)}):{surface.Identity}",
             Signature = extension.Qualify(surface.Signature),
             ValueTypeDisplay = surface.ValueTypeDisplay is { } display ? extension.Normalize(display) : null,
-            ReceiverConstraints = ReceiverConstraints(extension)
+            Constraints = ParameterConstraints(extension.Receiver.TypeParameters, "!")
         };
     }
 
-    private static Dictionary<string, string> ReceiverConstraints(ExtensionMember extension)
+    private static Dictionary<string, string> MethodConstraints(MethodInfo method) =>
+        method.IsGenericMethodDefinition ? ParameterConstraints(method.GetGenericArguments(), "!!") : [];
+
+    private static Dictionary<string, string> ParameterConstraints(IEnumerable<Type> parameters, string prefix)
     {
         var constraints = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var parameter in extension.Receiver.TypeParameters)
+        foreach (var parameter in parameters)
             foreach (var (key, display) in ConstraintTokens(parameter))
-                constraints[$"!{parameter.GenericParameterPosition}:{key}"] = $"{parameter.Name} : {display}";
+                constraints[$"{prefix}{parameter.GenericParameterPosition}:{key}"] = $"{parameter.Name} : {display}";
         return constraints;
     }
 
@@ -353,7 +355,8 @@ internal static class ApiSurfaceReader
             GetterVisibility: ApiVisibility.None,
             SetterVisibility: ApiVisibility.None,
             IsInitOnly: false,
-            Parameters: Parameters(details.Parameters));
+            Parameters: Parameters(details.Parameters),
+            Constraints: Safe(() => MethodConstraints(method), new Dictionary<string, string>()));
     }
 
     private static ApiMemberSurface? ReadProperty(PropertyInfo property, bool hidesProtected)
