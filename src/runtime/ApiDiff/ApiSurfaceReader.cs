@@ -72,12 +72,15 @@ internal static class ApiSurfaceReader
 
     private static ApiTypeSurface ReadType(Type type, int visibility, Dictionary<Type, Dictionary<string, ApiInheritedMember>> declaredIdentities)
     {
-        var kind = Safe(() => KindOf(type), "class");
+        var unionCases = Safe(() => DisplayNames(CompilerTypeShapes.UnionCases(type)), null);
+        var closedDerived = Safe(() => DisplayNames(CompilerTypeShapes.ClosedDerivedTypes(type)), null);
+        var kind = unionCases != null ? "union" : Safe(() => KindOf(type), "class");
         var isClass = kind == "class";
+        var isClosed = isClass && closedDerived != null;
         var isStatic = isClass && type.IsAbstract && type.IsSealed;
         var isSealed = isClass && type.IsSealed && !isStatic;
         var isAbstract = isClass && type.IsAbstract && !isStatic;
-        var isExtensible = isClass && !isSealed && !isStatic && Safe(() => HasAccessibleConstructor(type), false);
+        var isExtensible = isClass && !isSealed && !isStatic && !isClosed && Safe(() => HasAccessibleConstructor(type), false);
         var members = Safe<IReadOnlyDictionary<string, ApiMemberSurface>?>(() => ReadMembers(type, hidesProtected: !isExtensible), null);
         var displayName = TypeNameFormatter.FriendlyFullName(type);
 
@@ -90,10 +93,12 @@ internal static class ApiSurfaceReader
             IsAbstract: isAbstract,
             IsStatic: isStatic,
             IsExtensible: isExtensible,
+            UnionCases: unionCases,
+            ClosedDerivedTypes: isClosed ? closedDerived : null,
             BaseTypes: Safe<IReadOnlyList<string>?>(() => BaseChain(type), null),
             Interfaces: Safe<IReadOnlyList<string>?>(() => Interfaces(type), null),
             Constraints: Safe<IReadOnlyDictionary<string, string>>(() => Constraints(type), new Dictionary<string, string>()),
-            Signature: $"{ApiVisibility.Name(visibility)} {TypeModifiers(isStatic, isSealed, isAbstract)}{kind} {displayName}",
+            Signature: $"{ApiVisibility.Name(visibility)} {TypeModifiers(isStatic, isSealed, isAbstract, isClosed)}{kind} {displayName}{CaseList(unionCases)}",
             Members: members,
             InheritedMembers: Safe<IReadOnlyDictionary<string, ApiInheritedMember>?>(() => InheritedMembers(type, declaredIdentities), null));
     }
@@ -107,11 +112,17 @@ internal static class ApiSurfaceReader
         return "class";
     }
 
-    private static string TypeModifiers(bool isStatic, bool isSealed, bool isAbstract) =>
-        isStatic ? "static " : isSealed ? "sealed " : isAbstract ? "abstract " : string.Empty;
+    private static string TypeModifiers(bool isStatic, bool isSealed, bool isAbstract, bool isClosed) =>
+        isStatic ? "static " : isSealed ? "sealed " : isClosed ? "closed " : isAbstract ? "abstract " : string.Empty;
+
+    private static string CaseList(IReadOnlyList<string>? unionCases) =>
+        unionCases == null ? string.Empty : $"({string.Join(", ", unionCases)})";
+
+    private static List<string>? DisplayNames(Type[]? types) =>
+        types?.Select(TypeNameFormatter.FriendlyFullName).ToList();
 
     private static bool IsExternallyExtensible(Type type) =>
-        type.IsClass && !type.IsSealed && Safe(() => HasAccessibleConstructor(type), false);
+        type.IsClass && !type.IsSealed && CompilerTypeShapes.ClosedDerivedTypes(type) == null && Safe(() => HasAccessibleConstructor(type), false);
 
     private static bool HasAccessibleConstructor(Type type) =>
         type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)

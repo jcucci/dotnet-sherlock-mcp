@@ -76,6 +76,12 @@ internal static class AssemblyScanner
         catch { return Array.Empty<MethodInfo>(); }
     }
 
+    internal static ConstructorInfo[] GetConstructorsSafe(Type t, BindingFlags flags)
+    {
+        try { return t.GetConstructors(flags & ~BindingFlags.Static); }
+        catch { return Array.Empty<ConstructorInfo>(); }
+    }
+
     internal static PropertyInfo[] GetPropertiesSafe(Type t, BindingFlags flags)
     {
         try { return t.GetProperties(flags); }

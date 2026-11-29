@@ -1,0 +1,201 @@
+﻿{
+  "isError": false,
+  "hasStructuredContent": true,
+  "resourceLinks": [],
+  "payload": {
+    "kind": "api.compare",
+    "version": "1.0.0",
+    "data": {
+      "left": {
+        "source": "path",
+        "assemblyPath": "{Fixture}/csharp15-left/Acme.Shapes.dll",
+        "assemblyName": "Acme.Shapes",
+        "assemblyVersion": "0.0.0.0",
+        "packageId": null,
+        "packageVersion": null,
+        "tfm": null
+      },
+      "right": {
+        "source": "path",
+        "assemblyPath": "{Fixture}/csharp15-right/Acme.Shapes.dll",
+        "assemblyName": "Acme.Shapes",
+        "assemblyVersion": "0.0.0.0",
+        "packageId": null,
+        "packageVersion": null,
+        "tfm": null
+      },
+      "projection": "full",
+      "breakingOnly": false,
+      "namespaceFilter": null,
+      "counts": {
+        "typesAdded": 1,
+        "typesRemoved": 0,
+        "typesChanged": 5,
+        "membersAdded": 2,
+        "membersRemoved": 1,
+        "membersChanged": 0,
+        "breaking": 5
+      },
+      "total": 9,
+      "count": 9,
+      "nextToken": null,
+      "pagination": {
+        "hasMore": false,
+        "recommendedPageSize": 9,
+        "estimatedTotalChars": "{Chars}",
+        "currentPageChars": "{Chars}",
+        "paginationAdvised": false
+      },
+      "warnings": [],
+      "changes": [
+        {
+          "change": "changed",
+          "scope": "type",
+          "type": "Acme.Shapes.Animal",
+          "memberKind": null,
+          "member": null,
+          "breaking": true,
+          "signature": "public closed class Acme.Shapes.Animal",
+          "reason": "derived type Acme.Shapes.Cat added to the closed hierarchy; exhaustive switches no longer cover it",
+          "leftSignature": "public closed class Acme.Shapes.Animal",
+          "rightSignature": "public closed class Acme.Shapes.Animal",
+          "reasons": [
+            {
+              "description": "derived type Acme.Shapes.Cat added to the closed hierarchy; exhaustive switches no longer cover it",
+              "breaking": true
+            }
+          ]
+        },
+        {
+          "change": "added",
+          "scope": "type",
+          "type": "Acme.Shapes.Cat",
+          "memberKind": null,
+          "member": null,
+          "breaking": false,
+          "signature": "public sealed class Acme.Shapes.Cat",
+          "reason": null,
+          "leftSignature": null,
+          "rightSignature": "public sealed class Acme.Shapes.Cat",
+          "reasons": []
+        },
+        {
+          "change": "changed",
+          "scope": "type",
+          "type": "Acme.Shapes.Pet",
+          "memberKind": null,
+          "member": null,
+          "breaking": true,
+          "signature": "public union Acme.Shapes.Pet(Acme.Shapes.Circle, Acme.Shapes.Square)",
+          "reason": "union case Acme.Shapes.Triangle removed",
+          "leftSignature": "public union Acme.Shapes.Pet(Acme.Shapes.Circle, Acme.Shapes.Square, Acme.Shapes.Triangle)",
+          "rightSignature": "public union Acme.Shapes.Pet(Acme.Shapes.Circle, Acme.Shapes.Square)",
+          "reasons": [
+            {
+              "description": "union case Acme.Shapes.Triangle removed",
+              "breaking": true
+            }
+          ]
+        },
+        {
+          "change": "removed",
+          "scope": "member",
+          "type": "Acme.Shapes.Pet",
+          "memberKind": "constructor",
+          "member": ".ctor",
+          "breaking": true,
+          "signature": "public Pet(Triangle value)",
+          "reason": "member removed or no longer visible",
+          "leftSignature": "public Pet(Triangle value)",
+          "rightSignature": null,
+          "reasons": [
+            {
+              "description": "member removed or no longer visible",
+              "breaking": true
+            }
+          ]
+        },
+        {
+          "change": "changed",
+          "scope": "type",
+          "type": "Acme.Shapes.Shape",
+          "memberKind": null,
+          "member": null,
+          "breaking": true,
+          "signature": "public union Acme.Shapes.Shape(Acme.Shapes.Circle, Acme.Shapes.Square, Acme.Shapes.Triangle)",
+          "reason": "union case Acme.Shapes.Triangle added; exhaustive switches no longer cover it",
+          "leftSignature": "public union Acme.Shapes.Shape(Acme.Shapes.Circle, Acme.Shapes.Square)",
+          "rightSignature": "public union Acme.Shapes.Shape(Acme.Shapes.Circle, Acme.Shapes.Square, Acme.Shapes.Triangle)",
+          "reasons": [
+            {
+              "description": "union case Acme.Shapes.Triangle added; exhaustive switches no longer cover it",
+              "breaking": true
+            }
+          ]
+        },
+        {
+          "change": "added",
+          "scope": "member",
+          "type": "Acme.Shapes.Shape",
+          "memberKind": "constructor",
+          "member": ".ctor",
+          "breaking": false,
+          "signature": "public Shape(Triangle value)",
+          "reason": null,
+          "leftSignature": null,
+          "rightSignature": "public Shape(Triangle value)",
+          "reasons": []
+        },
+        {
+          "change": "changed",
+          "scope": "type",
+          "type": "Acme.Shapes.Token",
+          "memberKind": null,
+          "member": null,
+          "breaking": false,
+          "signature": "public abstract class Acme.Shapes.Token",
+          "reason": "no longer closed; switches over it are no longer exhaustive without a default arm",
+          "leftSignature": "public closed class Acme.Shapes.Token",
+          "rightSignature": "public abstract class Acme.Shapes.Token",
+          "reasons": [
+            {
+              "description": "no longer closed; switches over it are no longer exhaustive without a default arm",
+              "breaking": false
+            }
+          ]
+        },
+        {
+          "change": "added",
+          "scope": "member",
+          "type": "Acme.Shapes.Token",
+          "memberKind": "constructor",
+          "member": ".ctor",
+          "breaking": false,
+          "signature": "protected Token()",
+          "reason": null,
+          "leftSignature": null,
+          "rightSignature": "protected Token()",
+          "reasons": []
+        },
+        {
+          "change": "changed",
+          "scope": "type",
+          "type": "Acme.Shapes.Vehicle",
+          "memberKind": null,
+          "member": null,
+          "breaking": true,
+          "signature": "public closed class Acme.Shapes.Vehicle",
+          "reason": "became closed; only the derived types it lists can inherit from it, and it can no longer be instantiated",
+          "leftSignature": "public class Acme.Shapes.Vehicle",
+          "rightSignature": "public closed class Acme.Shapes.Vehicle",
+          "reasons": [
+            {
+              "description": "became closed; only the derived types it lists can inherit from it, and it can no longer be instantiated",
+              "breaking": true
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

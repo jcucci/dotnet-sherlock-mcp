@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `bodyKind` on methods in `get_type_members`/`get_type_methods` with `projection='full'`, and on `analyze_method` overloads. It is `runtimeAsync` for .NET 11 runtime-async methods (`MethodImplAttributes.Async`, no state machine), `asyncStateMachine`, `iterator` or `asyncIterator` for compiler state machines, and `null` otherwise. (#124)
+- C# 15 unions and closed hierarchies in the type tools. `get_type_info` (and `get_types_from_assembly` with `projection='full'`) reports a union's `UnionCases` (the type of each public single-parameter constructor of a `[Union]` type) and a closed type's `ClosedDerivedTypes` (from `[IsClosedType]`), and the summary type list marks them `IsUnion`/`IsClosed`. The fields are omitted on other types. `get_type_info` on a closed type hints at `get_type_hierarchy`. (#124)
+- `get_type_hierarchy` fills `derivedTypes` for a closed type from the subclasses it permits, without `additionalAssemblies`. The note says when some of them are not sealed and could have further descendants; passing `additionalAssemblies` still scans for every descendant. (#124)
+- `compare_api_surface` reports unions as kind `union` with their cases in the signature (`public union Shape(Circle, Square)`) and closed classes with the `closed` modifier. A union case added or removed, a class that became closed and a derived type added to or removed from a closed hierarchy are breaking; a class that is no longer closed is not. A class that became closed is reported as that alone, not as "became abstract" plus the removal of its constructors and protected members, and since only its own assembly can derive from a closed class, its protected members are not part of its surface. (#124)
 
 ### Changed
 
@@ -18,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `find_references_to` with `analysisDepth='il'` reports callers inside async methods and iterators as the method itself, not as `<Method>d__N.MoveNext` on the compiler-generated type. Callers inside public async methods and iterators are now found without `includeNonPublic`; they used to be missed because their state machines are private nested types. The state machine's own scaffolding (`GetEnumerator`, `Reset`, `SetStateMachine`, builders, awaiters and the `<>n__N` base-call proxies) is no longer reported as a caller. (#124)
 - `Microsoft.CodeAnalysis.CSharp` goes from 4.14.0 to 5.12.0, so `get_member_source` parses source using C# 14 and C# 15 syntax. `ICSharpCode.Decompiler` goes from 11.1.0.9782 to 11.2.0.10050. (#124)
 - `Microsoft.Extensions.Hosting`, `Microsoft.Extensions.Logging`, `Microsoft.Extensions.Logging.Console`, `Microsoft.Extensions.Logging.Abstractions` and `System.Reflection.MetadataLoadContext` go from 9.0.6 to 11.0.0. (#123)
+
+- `find_references_to` now checks constructor parameters, so it finds a union's case types (`Shape(Circle value)`) and any other type taken by a constructor. These hits have `memberKind` `constructor`. (#124)
 
 ### Development
 

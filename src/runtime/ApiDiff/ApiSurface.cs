@@ -18,12 +18,17 @@ internal sealed record ApiTypeSurface(
     bool IsAbstract,
     bool IsStatic,
     bool IsExtensible,
+    IReadOnlyList<string>? UnionCases,
+    IReadOnlyList<string>? ClosedDerivedTypes,
     IReadOnlyList<string>? BaseTypes,
     IReadOnlyList<string>? Interfaces,
     IReadOnlyDictionary<string, string> Constraints,
     string Signature,
     IReadOnlyDictionary<string, ApiMemberSurface>? Members,
-    IReadOnlyDictionary<string, ApiInheritedMember>? InheritedMembers);
+    IReadOnlyDictionary<string, ApiInheritedMember>? InheritedMembers)
+{
+    public bool IsClosed => ClosedDerivedTypes != null;
+}
 
 internal sealed record ApiInheritedMember(int Visibility, string? ValueType, bool IsStatic, int GetterVisibility, int SetterVisibility);
 

@@ -1,0 +1,84 @@
+﻿{
+  "isError": false,
+  "hasStructuredContent": true,
+  "resourceLinks": [
+    {
+      "name": "Acme.Shapes.Circle",
+      "uri": "sherlock://assembly/{Fixture}%2Fcsharp15%2FAcme.Shapes.dll/type/Acme.Shapes.Circle"
+    },
+    {
+      "name": "Acme.Shapes.Square",
+      "uri": "sherlock://assembly/{Fixture}%2Fcsharp15%2FAcme.Shapes.dll/type/Acme.Shapes.Square"
+    },
+    {
+      "name": "Acme.Shapes.Shape",
+      "uri": "sherlock://assembly/{Fixture}%2Fcsharp15%2FAcme.Shapes.dll/type/Acme.Shapes.Shape"
+    },
+    {
+      "name": "Acme.Shapes.Animal",
+      "uri": "sherlock://assembly/{Fixture}%2Fcsharp15%2FAcme.Shapes.dll/type/Acme.Shapes.Animal"
+    },
+    {
+      "name": "Acme.Shapes.Dog",
+      "uri": "sherlock://assembly/{Fixture}%2Fcsharp15%2FAcme.Shapes.dll/type/Acme.Shapes.Dog"
+    },
+    {
+      "name": "Acme.Shapes.Cat",
+      "uri": "sherlock://assembly/{Fixture}%2Fcsharp15%2FAcme.Shapes.dll/type/Acme.Shapes.Cat"
+    },
+    {
+      "name": "Acme.Shapes.Lion",
+      "uri": "sherlock://assembly/{Fixture}%2Fcsharp15%2FAcme.Shapes.dll/type/Acme.Shapes.Lion"
+    }
+  ],
+  "payload": {
+    "kind": "type.list",
+    "version": "1.0.0",
+    "data": {
+      "assemblyPath": "{Fixture}/csharp15/Acme.Shapes.dll",
+      "projection": "summary",
+      "totalTypeCount": 7,
+      "returnedTypeCount": 7,
+      "nextToken": null,
+      "types": [
+        {
+          "FullName": "Acme.Shapes.Circle",
+          "Namespace": "Acme.Shapes",
+          "Kind": 0
+        },
+        {
+          "FullName": "Acme.Shapes.Square",
+          "Namespace": "Acme.Shapes",
+          "Kind": 0
+        },
+        {
+          "FullName": "Acme.Shapes.Shape",
+          "Namespace": "Acme.Shapes",
+          "Kind": 3,
+          "IsUnion": true
+        },
+        {
+          "FullName": "Acme.Shapes.Animal",
+          "Namespace": "Acme.Shapes",
+          "Kind": 0,
+          "IsClosed": true
+        },
+        {
+          "FullName": "Acme.Shapes.Dog",
+          "Namespace": "Acme.Shapes",
+          "Kind": 0
+        },
+        {
+          "FullName": "Acme.Shapes.Cat",
+          "Namespace": "Acme.Shapes",
+          "Kind": 0
+        },
+        {
+          "FullName": "Acme.Shapes.Lion",
+          "Namespace": "Acme.Shapes",
+          "Kind": 0
+        }
+      ]
+    }
+  }
+}

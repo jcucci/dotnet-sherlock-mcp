@@ -46,14 +46,18 @@ public class ToolResponseGoldenTests
 
         ["GetTypesFromAssembly|summary"] = () => Done(TypeAnalysisTools.GetTypesFromAssembly(new TypeAnalysisService(Contexts), Middleware, TestHandles.Registry, assemblyPath: Fixture.AssemblyPath, noCache: true)),
         ["GetTypesFromAssembly|full"] = () => Done(TypeAnalysisTools.GetTypesFromAssembly(new TypeAnalysisService(Contexts), Middleware, TestHandles.Registry, assemblyPath: Fixture.AssemblyPath, projection: "full", noCache: true)),
+        ["GetTypesFromAssembly|csharp15"] = () => Done(TypeAnalysisTools.GetTypesFromAssembly(new TypeAnalysisService(Contexts), Middleware, TestHandles.Registry, assemblyPath: Fixture.CSharp15Path, noCache: true)),
         ["GetTypesFromAssembly|page-1"] = () => Done(TypesPage(continuationToken: null)),
         ["GetTypesFromAssembly|page-2"] = () => Done(TypesPage(NextToken(TypesPage(continuationToken: null)))),
         ["GetTypesFromAssembly|error-invalid-token"] = () => Done(TypesPage(continuationToken: "not-a-token")),
         ["GetTypeInfo|summary"] = () => Done(TypeAnalysisTools.GetTypeInfo(new TypeAnalysisService(Contexts), Contexts, Middleware, TestHandles.Registry, Processor, assemblyPath: Fixture.AssemblyPath, noCache: true)),
+        ["GetTypeInfo|union"] = () => Done(TypeAnalysisTools.GetTypeInfo(new TypeAnalysisService(Contexts), Contexts, Middleware, TestHandles.Registry, "Acme.Shapes.Shape", assemblyPath: Fixture.CSharp15Path, noCache: true)),
+        ["GetTypeInfo|closed"] = () => Done(TypeAnalysisTools.GetTypeInfo(new TypeAnalysisService(Contexts), Contexts, Middleware, TestHandles.Registry, "Acme.Shapes.Animal", assemblyPath: Fixture.CSharp15Path, noCache: true)),
         ["GetTypeInfo|error-type-not-found"] = () => Done(TypeAnalysisTools.GetTypeInfo(new TypeAnalysisService(Contexts), Contexts, Middleware, TestHandles.Registry, "Golden.Shapes.OrderProcesor", assemblyPath: Fixture.AssemblyPath, noCache: true)),
         ["GetTypeInfo|error-ambiguous-type-name"] = () => Done(TypeAnalysisTools.GetTypeInfo(new TypeAnalysisService(Contexts), Contexts, Middleware, TestHandles.Registry, "Order", assemblyPath: Fixture.AssemblyPath, noCache: true)),
         ["GetTypeHierarchy|summary"] = () => Text(TypeAnalysisTools.GetTypeHierarchy(new TypeAnalysisService(Contexts), Contexts, new ReverseLookupService(), Middleware, TestHandles.Registry, Processor, assemblyPath: Fixture.AssemblyPath, noCache: true)),
         ["GetTypeHierarchy|derived-types"] = () => Text(TypeAnalysisTools.GetTypeHierarchy(new TypeAnalysisService(Contexts), Contexts, new ReverseLookupService(), Middleware, TestHandles.Registry, Processor, assemblyPath: Fixture.AssemblyPath, additionalAssemblies: [Fixture.ApiDiffLeftPath], noCache: true)),
+        ["GetTypeHierarchy|closed"] = () => Text(TypeAnalysisTools.GetTypeHierarchy(new TypeAnalysisService(Contexts), Contexts, new ReverseLookupService(), Middleware, TestHandles.Registry, "Acme.Shapes.Animal", assemblyPath: Fixture.CSharp15Path, noCache: true)),
         ["GetTypeHierarchy|mermaid"] = () => Text(TypeAnalysisTools.GetTypeHierarchy(new TypeAnalysisService(Contexts), Contexts, new ReverseLookupService(), Middleware, TestHandles.Registry, Processor, assemblyPath: Fixture.AssemblyPath, additionalAssemblies: [Fixture.ApiDiffLeftPath], format: "mermaid", noCache: true)),
         ["GetGenericTypeInfo|summary"] = () => Text(TypeAnalysisTools.GetGenericTypeInfo(new TypeAnalysisService(Contexts), Contexts, Middleware, TestHandles.Registry, "Golden.Shapes.Repository`1", assemblyPath: Fixture.AssemblyPath, noCache: true)),
         ["GetTypeAttributes|summary"] = () => Text(TypeAnalysisTools.GetTypeAttributes(new TypeAnalysisService(Contexts), Contexts, Middleware, TestHandles.Registry, Processor, assemblyPath: Fixture.AssemblyPath, noCache: true)),
@@ -122,6 +126,7 @@ public class ToolResponseGoldenTests
 
         ["CompareApiSurface|summary"] = () => CompareApiSurface("summary"),
         ["CompareApiSurface|full"] = () => CompareApiSurface("full"),
+        ["CompareApiSurface|csharp15"] = () => ApiDiffTools.CompareApiSurface(new ApiDiffService(Contexts), new ProjectAnalysisService(), Middleware, Options, TestHandles.Registry, Fixture.CSharp15LeftPath, Fixture.CSharp15RightPath, projection: "full", noCache: true),
 
         ["AnalyzeSolution|summary"] = async () => ToolResponse.Result(await ProjectAnalysisTools.AnalyzeSolution(new ProjectAnalysisService(), Middleware, Fixture.Project.SolutionPath, noCache: true)),
         ["AnalyzeProject|summary"] = async () => ToolResponse.Result(await ProjectAnalysisTools.AnalyzeProject(new ProjectAnalysisService(), Middleware, Fixture.Project.ProjectFile, noCache: true)),
