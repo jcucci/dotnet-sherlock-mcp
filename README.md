@@ -31,7 +31,7 @@ This tool is essential for developers who want to harness LLM capabilities for:
 - **Async methods read through their bodies**: `get_method_calls` and IL callers in `find_references_to` follow compiler state machines and understand .NET 11 runtime async, so classic and runtime-async builds give the same answer; `bodyKind` says which a method is.
 - **Unions and closed hierarchies**: `get_type_info` reports a union's cases and a closed type's permitted subclasses, `get_type_hierarchy` lists them without a scan, and `compare_api_surface` flags added cases and subclasses as breaking.
 - **Extension blocks**: extension properties, indexers and methods appear once, as declared and grouped by receiver, in `get_type_members`, `search_members`, `find_extension_methods_for` and the API diff, instead of as compiler-generated types and accessor methods.
-- **net11 apps**: the nine `Microsoft.Extensions.*` assemblies that moved into the .NET 11 shared framework resolve even when the targeting pack is missing.
+- **net11 apps**: when the .NET 11 targeting pack is missing, the nine `Microsoft.Extensions.*` assemblies that moved into the shared framework resolve from the local NuGet cache; if the cache doesn't have them either, the error says to install the .NET 11 SDK or targeting pack.
 - **Breaking**: the server now needs the .NET 10 runtime or later (it ships `net10.0` and `net11.0` builds). See `CHANGELOG.md` for full details.
 
 ## Installation
