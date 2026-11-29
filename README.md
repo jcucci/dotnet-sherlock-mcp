@@ -299,10 +299,10 @@ On /abs/path/MyLib.dll: FindImplementationsOf MyNamespace.IMyService. Then FindR
 - **`FindAssemblyByNugetPackage`**: Resolve a DLL from the local NuGet cache by package id (optional `version`/`tfm`)
 
 ### Type Introspection
-- **`GetTypesFromAssembly`**: List all public types with metadata (paginated)
+- **`GetTypesFromAssembly`**: List all public types with metadata (paginated); C# 15 unions and closed types are flagged `IsUnion` / `IsClosed`
 - **`AnalyzeType`** _(deprecated)_: Type metadata plus all members; use `GetTypeInfo` + `GetTypeMembers projection=full`
-- **`GetTypeInfo`**: Detailed type metadata (accessibility, generics, nested types)
-- **`GetTypeHierarchy`**: Inheritance chain and interface implementations; `format='mermaid'` returns a Mermaid `classDiagram`
+- **`GetTypeInfo`**: Detailed type metadata (accessibility, generics, nested types), plus `UnionCases` for C# 15 unions and `ClosedDerivedTypes` for closed types
+- **`GetTypeHierarchy`**: Inheritance chain and interface implementations; `format='mermaid'` returns a Mermaid `classDiagram`. A closed type lists the subclasses it permits in `derivedTypes` without `additionalAssemblies`
 - **`GetGenericTypeInfo`**: Generic parameters, arguments, and variance information
 - **`GetTypeAttributes`**: Custom attributes declared on types
 - **`GetNestedTypes`**: Nested type declarations
@@ -411,7 +411,7 @@ Most enumerating tools default to a lean **`summary`** projection and let you op
 * `projection` (`summary` | `full`): supported by `GetTypesFromAssembly`, `GetTypeMembers`, `GetTypeMethods`, `GetAssemblyInfo`, `GetMethodCalls`, `FindImplementationsOf`, `FindMethodsReturning`, `FindExtensionMethodsFor`, `FindReferencesTo`, `FindEndpoints`, `FindServiceRegistrations`, `FindEfEntities`, and `FindHandlers`. `summary` returns just enough to browse (e.g. `{ kind, name, signature }` for members); `full` adds structured fields (parameters, attributes, return type, modifiers, etc.). _Note: the deprecated `GetTypeProperties/Fields/Events/Constructors` have a single fixed shape and take no `projection`._
 * `analysisDepth` (`signatures` | `il`): `FindReferencesTo` only. `signatures` (default) scans member declarations; `il` additionally scans method bodies for inbound callers (slower).
 * `format` (`json` | `mermaid`): supported by `GetTypeHierarchy` (`classDiagram`) and `GetMethodCalls` (`flowchart`, with `depth` for transitive calls). Mermaid results return `{ diagram, nodeCount, edgeCount, truncated, note }`, bounded by `maxNodes` (default 50, max 200).
-* `additionalAssemblies` (string[]): widen the search scope for `GetTypeHierarchy` and the reverse-lookup tools. `GetTypeHierarchy.derivedTypes` stays `null` until you pass this.
+* `additionalAssemblies` (string[]): widen the search scope for `GetTypeHierarchy` and the reverse-lookup tools. `GetTypeHierarchy.derivedTypes` stays `null` until you pass this, except for a C# 15 closed type.
 * `noCache` (bool): bypass the response cache for a single call when you suspect stale results. Every tool that reads an assembly or project caches its response, keyed by the file stamps of its inputs (the assembly and any `additionalAssemblies`, the `project.assets.json` of the project whose `bin` output holds the assembly, the app's `runtimeconfig.json`, the XML doc file beside it, or the project file, `obj/project.assets.json` and any `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props` or `global.json` above it), so a rebuild or restore invalidates it automatically. The `find_assembly_by_*` lookups and `resolve_package_references` (which read the shared NuGet package cache), configuration and handle tools are not cached. Two cases the stamps don't catch, where `noCache=true` is the fix: a dependency DLL dropped in beside an assembly that previously resolved only partially (keys stamp the assembly, not its siblings), and a restore for a project whose `project.assets.json` lives outside `obj/` or `artifacts/obj/<project>/` (e.g. a custom `BaseIntermediateOutputPath`), and a targeting pack installed after an assembly was first resolved against the host runtime (a `noCache` call notices the new pack and rebuilds the assembly's inspection context).
 * `assemblyHandle` (string): accepted by every tool that takes `assemblyPath`, as an alternative to it (pass one, not both). Get one from `open_assembly`; it also supplies the `additionalAssemblies` it was opened with, and any you pass explicitly are added to them.
 

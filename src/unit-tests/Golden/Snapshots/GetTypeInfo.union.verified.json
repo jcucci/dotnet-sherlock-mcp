@@ -1,0 +1,59 @@
+﻿{
+  "isError": false,
+  "hasStructuredContent": true,
+  "resourceLinks": [],
+  "payload": {
+    "kind": "type.info",
+    "version": "1.0.0",
+    "data": {
+      "FullName": "Acme.Shapes.Shape",
+      "Name": "Shape",
+      "Namespace": "Acme.Shapes",
+      "Kind": 3,
+      "Accessibility": 0,
+      "IsAbstract": false,
+      "IsSealed": true,
+      "IsStatic": false,
+      "IsGeneric": false,
+      "IsNested": false,
+      "AssemblyName": "Acme.Shapes",
+      "BaseType": "System.ValueType",
+      "Interfaces": [
+        "System.Runtime.CompilerServices.IUnion"
+      ],
+      "Attributes": [
+        {
+          "AttributeType": "System.Runtime.CompilerServices.NullableContextAttribute",
+          "ConstructorArguments": [
+            2
+          ],
+          "NamedArguments": {},
+          "AllowMultiple": false,
+          "ValidOn": 5196
+        },
+        {
+          "AttributeType": "System.Runtime.CompilerServices.NullableAttribute",
+          "ConstructorArguments": [
+            0
+          ],
+          "NamedArguments": {},
+          "AllowMultiple": false,
+          "ValidOn": 27524
+        },
+        {
+          "AttributeType": "System.Runtime.CompilerServices.UnionAttribute",
+          "ConstructorArguments": [],
+          "NamedArguments": {},
+          "AllowMultiple": false,
+          "ValidOn": 12
+        }
+      ],
+      "GenericParameters": [],
+      "NestedTypes": [],
+      "UnionCases": [
+        "Acme.Shapes.Circle",
+        "Acme.Shapes.Square"
+      ]
+    }
+  }
+}

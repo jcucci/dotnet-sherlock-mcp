@@ -57,6 +57,10 @@ internal static class ApiSurfaceComparer
 
         if (left.Kind == "class" && right.Kind == "class")
             AddClassModifierReasons(reasons, left, right);
+        if (left.UnionCases != null && right.UnionCases != null)
+            AddUnionCaseReasons(reasons, left.UnionCases, right.UnionCases);
+        if (left.ClosedDerivedTypes != null && right.ClosedDerivedTypes != null)
+            AddClosedDerivedTypeReasons(reasons, left.ClosedDerivedTypes, right.ClosedDerivedTypes);
 
         if (left.BaseTypes != null && right.BaseTypes != null)
         {
@@ -83,11 +87,35 @@ internal static class ApiSurfaceComparer
             return;
         }
         if (left.IsStatic) return;
+        if (!left.IsClosed && right.IsClosed)
+        {
+            reasons.Add(new("became closed; only the derived types it lists can inherit from it, and it can no longer be instantiated", Breaking: true));
+            return;
+        }
+        if (left.IsClosed && !right.IsClosed)
+            reasons.Add(new("no longer closed; switches over it are no longer exhaustive without a default arm", Breaking: false));
         if (left.IsSealed != right.IsSealed)
             reasons.Add(right.IsSealed ? new("became sealed", Breaking: true) : new("no longer sealed", Breaking: false));
         if (left.IsAbstract != right.IsAbstract)
             reasons.Add(right.IsAbstract ? new("became abstract", Breaking: true) : new("no longer abstract", Breaking: false));
     }
+
+    private static void AddUnionCaseReasons(
+        List<ApiChangeReason> reasons, IReadOnlyList<ApiTypeReference> left, IReadOnlyList<ApiTypeReference> right)
+    {
+        reasons.AddRange(Missing(right, left).Select(c => new ApiChangeReason($"union case {c.Display} added; exhaustive switches no longer cover it", Breaking: true)));
+        reasons.AddRange(Missing(left, right).Select(c => new ApiChangeReason($"union case {c.Display} removed", Breaking: true)));
+    }
+
+    private static void AddClosedDerivedTypeReasons(
+        List<ApiChangeReason> reasons, IReadOnlyList<ApiTypeReference> left, IReadOnlyList<ApiTypeReference> right)
+    {
+        reasons.AddRange(Missing(right, left).Select(d => new ApiChangeReason($"derived type {d.Display} added to the closed hierarchy; exhaustive switches no longer cover it", Breaking: true)));
+        reasons.AddRange(Missing(left, right).Select(d => new ApiChangeReason($"derived type {d.Display} removed from the closed hierarchy", Breaking: true)));
+    }
+
+    private static IEnumerable<ApiTypeReference> Missing(IReadOnlyList<ApiTypeReference> source, IReadOnlyList<ApiTypeReference> other) =>
+        source.ExceptBy(other.Select(o => o.Identity), s => s.Identity, StringComparer.Ordinal);
 
     private static void AddVisibilityReason(List<ApiChangeReason> reasons, int left, int right)
     {
@@ -105,6 +133,7 @@ internal static class ApiSurfaceComparer
             cancellationToken.ThrowIfCancellationRequested();
             if (!rightType.Members!.TryGetValue(identity, out var right))
             {
+                if (IsSubsumedByClosing(leftType, rightType, left)) continue;
                 changes.Add(MemberChange(ApiChangeKind.Removed, rightType, left, left.Signature, null, [RemovedMemberReason(rightType, left)]));
                 continue;
             }
@@ -120,6 +149,10 @@ internal static class ApiSurfaceComparer
                 changes.Add(MemberChange(ApiChangeKind.Added, rightType, right, null, right.Signature, AddedMemberReasons(rightType, right)));
         }
     }
+
+    private static bool IsSubsumedByClosing(ApiTypeSurface leftType, ApiTypeSurface rightType, ApiMemberSurface member) =>
+        !leftType.IsClosed && rightType.IsClosed
+        && (member.Kind == "constructor" || (member.Visibility == ApiVisibility.Protected && !rightType.ExposesProtected));
 
     private static ApiChangeReason RemovedMemberReason(ApiTypeSurface type, ApiMemberSurface member) =>
         type.InheritedMembers?.GetValueOrDefault(member.Identity) is { } inherited && IsCompatibleReplacement(inherited, member)

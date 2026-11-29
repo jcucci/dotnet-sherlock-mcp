@@ -1,4 +1,5 @@
 using System.Reflection;
+using DerivedTypeRef = Sherlock.MCP.Runtime.Contracts.TypeAnalysis.DerivedTypeRef;
 using Sherlock.MCP.Runtime.Inspection;
 using TypeAnalysisInfo = Sherlock.MCP.Runtime.Contracts.TypeAnalysis.TypeInfo;
 using TypeAnalysisHierarchy = Sherlock.MCP.Runtime.Contracts.TypeAnalysis.TypeHierarchy;
@@ -40,9 +41,13 @@ public class TypeAnalysisService : ITypeAnalysisService
             Interfaces: [.. type.GetInterfaces().Select(TypeNameFormatter.FriendlyFullName)],
             Attributes: GetTypeAttributes(type),
             GenericParameters: type.IsGenericType ? GetGenericParameters(type) : [],
-            NestedTypes: GetNestedTypes(type)
+            NestedTypes: GetNestedTypes(type),
+            UnionCases: FriendlyNames(CompilerTypeShapes.UnionCases(type)),
+            ClosedDerivedTypes: FriendlyNames(CompilerTypeShapes.ClosedDerivedTypes(type))
         );
     }
+
+    private static string[]? FriendlyNames(Type[]? types) => types?.Select(TypeNameFormatter.FriendlyFullName).ToArray();
 
     public TypeAnalysisInfo? GetTypeInfo(string assemblyPath, string typeName)
     {
@@ -99,15 +104,21 @@ public class TypeAnalysisService : ITypeAnalysisService
             .Select(TypeNameFormatter.FriendlyFullName)
             .ToArray();
 
+        var closedDerived = CompilerTypeShapes.ClosedDerivedTypes(type);
         return new TypeAnalysisHierarchy(
             TypeName: TypeNameFormatter.FriendlyFullName(type),
             InheritanceChain: inheritanceChain.ToArray(),
             AllInterfaces: allInterfaces,
             BaseTypes: baseTypes.ToArray(),
-            DerivedTypes: null,
-            Note: null
+            DerivedTypes: closedDerived?.Select(d => new DerivedTypeRef(TypeNameFormatter.FriendlyFullName(d), AssemblyLocations.Of(d.Assembly), "baseType")).ToArray(),
+            Note: closedDerived == null ? null : ClosedHierarchyNote(closedDerived)
         );
     }
+
+    private static string ClosedHierarchyNote(Type[] derived) =>
+        derived.Any(d => !d.IsSealed)
+            ? "derivedTypes lists the direct subclasses this closed type permits; some are not sealed, so pass additionalAssemblies to find their descendants"
+            : "derivedTypes lists every subclass this closed type permits";
 
     public TypeAnalysisGenericTypeInfo GetGenericTypeInfo(Type type)
     {

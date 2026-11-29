@@ -225,6 +225,21 @@ public class ReverseLookupService : IReverseLookupService
                     }
                 }
 
+                foreach (var constructor in AssemblyScanner.GetConstructorsSafe(candidate, flags))
+                {
+                    ParameterInfo[] parameters;
+                    try { parameters = constructor.GetParameters(); } catch { continue; }
+                    foreach (var p in parameters)
+                    {
+                        Type? pt;
+                        try { pt = p.ParameterType; } catch { continue; }
+                        if (FindMatchingType(pt, typeName, options.CaseSensitive) == null) continue;
+                        if (!TryAdd(MakeRefHit(path, candidate, "constructor", constructor.Name, "parameter",
+                            $"{FriendlyTypeName(candidate)}({FormatParameters(parameters)})",
+                            disambiguator: p.Name ?? p.Position.ToString(System.Globalization.CultureInfo.InvariantCulture)))) return;
+                    }
+                }
+
                 foreach (var prop in AssemblyScanner.GetPropertiesSafe(candidate, flags))
                 {
                     Type? pt;
@@ -325,16 +340,17 @@ public class ReverseLookupService : IReverseLookupService
         try { parameters = m.GetParameters(); }
         catch { parameters = Array.Empty<ParameterInfo>(); }
 
-        var ps = string.Join(", ", parameters.Select(p =>
+        return $"{ret} {m.Name}({FormatParameters(parameters)})";
+    }
+
+    private static string FormatParameters(ParameterInfo[] parameters) =>
+        string.Join(", ", parameters.Select(p =>
         {
             string pt;
             try { pt = FriendlyTypeName(p.ParameterType); }
             catch { pt = "?"; }
             return $"{pt} {p.Name}";
         }));
-
-        return $"{ret} {m.Name}({ps})";
-    }
 
     private static string FriendlyTypeName(Type t) => TypeNameFormatter.FriendlyName(t);
 

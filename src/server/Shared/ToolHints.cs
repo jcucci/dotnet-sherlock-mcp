@@ -41,6 +41,8 @@ public static class ToolHints
             hints.Add(Hint("get_nested_types", "lists this type's nested types with their kinds and accessibility"));
         if (info.GenericParameters.Length > 0)
             hints.Add(Hint("get_generic_type_info", "details the generic parameters, their constraints and variance"));
+        if (info.ClosedDerivedTypes != null)
+            hints.Add(Hint("get_type_hierarchy", "draws this closed type's hierarchy from the derived types it permits"));
 
         var related = new[] { info.BaseType }.Concat(info.Interfaces).OfType<string>();
         hints.AddRange(related.SelectMany(name => ForTypeName(name)));

@@ -20,5 +20,7 @@ public record TypeInfo(
     AttributeInfo[] Attributes,
     GenericParameterInfo[] GenericParameters,
     TypeInfo[] NestedTypes,
-    [property: JsonIgnore] string? MetadataName = null
+    [property: JsonIgnore] string? MetadataName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? UnionCases = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? ClosedDerivedTypes = null
 );

@@ -183,6 +183,9 @@ internal sealed class GoldenFixture
         ApiDiffRightPath = ApiDiffFixtures.Emit(ApiDiffFixtures.Version2, Path.Combine(Root, "right"));
         Project = GoldenProject.Create(Path.Combine(Root, "project"));
         FrameworkPatternsPath = FrameworkPatternsGoldenSource.Emit(Path.Combine(Root, "framework"));
+        CSharp15Path = CSharp15Fixtures.Emit(directory: Path.Combine(Root, "csharp15"));
+        CSharp15LeftPath = CSharp15Fixtures.Emit(CSharp15Fixtures.Version1, Path.Combine(Root, "csharp15-left"));
+        CSharp15RightPath = CSharp15Fixtures.Emit(CSharp15Fixtures.Version2, Path.Combine(Root, "csharp15-right"));
     }
 
     public static GoldenFixture Shared => Instance.Value;
@@ -202,6 +205,12 @@ internal sealed class GoldenFixture
     public GoldenProject Project { get; }
 
     public string FrameworkPatternsPath { get; }
+
+    public string CSharp15Path { get; }
+
+    public string CSharp15LeftPath { get; }
+
+    public string CSharp15RightPath { get; }
 
     public IReadOnlyList<(string Value, string Placeholder)> Scrubs =>
     [

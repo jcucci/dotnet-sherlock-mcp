@@ -12,6 +12,8 @@ using Sherlock.MCP.Server.Shared;
 using System.ComponentModel;
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using TypeInfo = Sherlock.MCP.Runtime.Contracts.TypeAnalysis.TypeInfo;
 
 namespace Sherlock.MCP.Server.Tools;
 
@@ -19,7 +21,7 @@ namespace Sherlock.MCP.Server.Tools;
 public static class TypeAnalysisTools
 {
     [McpServerTool(Title = "Get Types from Assembly", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<TypeListData>))]
-    [Description("Lists public types from an assembly. Returns a lean summary ({ FullName, Namespace, Kind }) by default - use this to browse or search large assemblies. Pass projection='full' when you need attributes, inheritance, interfaces, generic params, and nested types; prefer get_type_info for a single type instead. Returns totalTypeCount for pagination planning; use maxItems=25 for very large assemblies.")]
+    [Description("Lists public types from an assembly. Returns a lean summary ({ FullName, Namespace, Kind }, plus IsUnion/IsClosed on C# 15 unions and closed types) by default - use this to browse or search large assemblies. Pass projection='full' when you need attributes, inheritance, interfaces, generic params, and nested types; prefer get_type_info for a single type instead. Returns totalTypeCount for pagination planning; use maxItems=25 for very large assemblies.")]
     public static CallToolResult GetTypesFromAssembly(
         ITypeAnalysisService typeAnalysis,
         ToolMiddleware middleware,
@@ -94,7 +96,7 @@ public static class TypeAnalysisTools
                     nextToken = TokenHelper.Make(nextOffset, salt);
 
                 object types = normalizedProjection == "summary"
-                    ? pageTypes.Select(t => new { t.FullName, t.Namespace, t.Kind }).ToArray()
+                    ? pageTypes.Select(TypeSummary.From).ToArray()
                     : pageTypes;
 
                 var result = new
@@ -119,7 +121,7 @@ public static class TypeAnalysisTools
     }
 
     [McpServerTool(Title = "Get Type Info", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<TypeInfoData>))]
-    [Description("Gets detailed metadata for a single type including accessibility, inheritance, interfaces, and member counts. Lightweight response - use as entry point before exploring members with get_type_members.")]
+    [Description("Gets detailed metadata for a single type including accessibility, inheritance, interfaces, and member counts. C# 15 unions add UnionCases and closed types add ClosedDerivedTypes. Lightweight response - use as entry point before exploring members with get_type_members.")]
     public static CallToolResult GetTypeInfo(
         ITypeAnalysisService typeAnalysis,
         IInspectionContextProvider contexts,
@@ -160,7 +162,7 @@ public static class TypeAnalysisTools
     }
 
     [McpServerTool(Title = "Get Type Hierarchy", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Gets full inheritance chain and implemented interfaces for a type. Use to understand type relationships and find inherited members. Lightweight response. By default derivedTypes is null with a note - pass additionalAssemblies to compute derived/implementing types via the same scan as find_implementations_of. format='mermaid' returns a Mermaid classDiagram instead of JSON fields.")]
+    [Description("Gets full inheritance chain and implemented interfaces for a type. Use to understand type relationships and find inherited members. Lightweight response. By default derivedTypes is null with a note, except for a C# 15 closed type, whose derivedTypes come from the subclasses it permits - pass additionalAssemblies to compute derived/implementing types via the same scan as find_implementations_of. format='mermaid' returns a Mermaid classDiagram instead of JSON fields.")]
     public static string GetTypeHierarchy(
         ITypeAnalysisService typeAnalysis,
         IInspectionContextProvider contexts,
@@ -212,9 +214,9 @@ public static class TypeAnalysisTools
                 if (hierarchy == null) return ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
 
                 IReadOnlyDictionary<string, string[]>? derivedBaseChains = null;
-                if (scopePaths == null)
+                if (scopePaths == null && hierarchy.DerivedTypes == null)
                     hierarchy = hierarchy with { Note = "derivedTypes not computed; pass additionalAssemblies to compute, or use find_implementations_of" };
-                else
+                else if (scopePaths != null)
                 {
                     var hits = reverseLookup.FindImplementations(
                         scopePaths, hierarchy.TypeName, new ReverseLookupOptions(), ProgressAdapter.ForPhase(progress), cancellationToken);
@@ -380,5 +382,20 @@ public static class TypeAnalysisTools
         {
             return ToolErrors.FromException(ex, "get nested types");
         }
+    }
+
+    private sealed record TypeSummary(
+        string FullName,
+        string? Namespace,
+        TypeKind Kind,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? IsUnion,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? IsClosed)
+    {
+        public static TypeSummary From(TypeInfo type) => new(
+            type.FullName,
+            type.Namespace,
+            type.Kind,
+            IsUnion: type.UnionCases != null ? true : null,
+            IsClosed: type.ClosedDerivedTypes != null ? true : null);
     }
 }

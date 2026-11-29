@@ -18,6 +18,8 @@ public sealed record TypeSummaryItem
     [JsonPropertyName("FullName")] public required string FullName { get; init; }
     [JsonPropertyName("Namespace")] public required string? Namespace { get; init; }
     [JsonPropertyName("Kind")] public required int Kind { get; init; }
+    [JsonPropertyName("IsUnion")] public bool? IsUnion { get; init; }
+    [JsonPropertyName("IsClosed")] public bool? IsClosed { get; init; }
 }
 
 public sealed record TypeInfoData
@@ -38,4 +40,6 @@ public sealed record TypeInfoData
     [JsonPropertyName("Attributes")] public required IReadOnlyList<JsonElement> Attributes { get; init; }
     [JsonPropertyName("GenericParameters")] public required IReadOnlyList<JsonElement> GenericParameters { get; init; }
     [JsonPropertyName("NestedTypes")] public required IReadOnlyList<JsonElement> NestedTypes { get; init; }
+    [JsonPropertyName("UnionCases")] public IReadOnlyList<string>? UnionCases { get; init; }
+    [JsonPropertyName("ClosedDerivedTypes")] public IReadOnlyList<string>? ClosedDerivedTypes { get; init; }
 }
