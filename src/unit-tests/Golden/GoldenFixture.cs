@@ -186,6 +186,9 @@ internal sealed class GoldenFixture
         CSharp15Path = CSharp15Fixtures.Emit(directory: Path.Combine(Root, "csharp15"));
         CSharp15LeftPath = CSharp15Fixtures.Emit(CSharp15Fixtures.Version1, Path.Combine(Root, "csharp15-left"));
         CSharp15RightPath = CSharp15Fixtures.Emit(CSharp15Fixtures.Version2, Path.Combine(Root, "csharp15-right"));
+        ExtensionBlocksPath = ExtensionBlockFixtures.Emit(directory: Path.Combine(Root, "extensions"));
+        ExtensionBlocksLeftPath = ExtensionBlockFixtures.Emit(ExtensionBlockFixtures.Version1, Path.Combine(Root, "extensions-left"));
+        ExtensionBlocksRightPath = ExtensionBlockFixtures.Emit(ExtensionBlockFixtures.Version2, Path.Combine(Root, "extensions-right"));
     }
 
     public static GoldenFixture Shared => Instance.Value;
@@ -211,6 +214,12 @@ internal sealed class GoldenFixture
     public string CSharp15LeftPath { get; }
 
     public string CSharp15RightPath { get; }
+
+    public string ExtensionBlocksPath { get; }
+
+    public string ExtensionBlocksLeftPath { get; }
+
+    public string ExtensionBlocksRightPath { get; }
 
     public IReadOnlyList<(string Value, string Placeholder)> Scrubs =>
     [

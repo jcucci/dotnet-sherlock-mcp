@@ -39,4 +39,5 @@ public sealed record MemberSummaryItem
     [JsonPropertyName("kind")] public required string Kind { get; init; }
     [JsonPropertyName("name")] public required string Name { get; init; }
     [JsonPropertyName("signature")] public required string Signature { get; init; }
+    [JsonPropertyName("receiver")] public string? Receiver { get; init; }
 }

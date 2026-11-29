@@ -2,6 +2,7 @@ using System.Reflection;
 using Sherlock.MCP.Runtime;
 using Sherlock.MCP.Runtime.Handles;
 using Sherlock.MCP.Runtime.Inspection;
+using Sherlock.MCP.Runtime.ExtensionMembers;
 
 namespace Sherlock.MCP.Server.Shared;
 
@@ -209,7 +210,7 @@ public static class ToolErrors
     {
         try
         {
-            return context.GetTypes().ToArray();
+            return context.GetTypes().Where(t => !ExtensionMemberReader.IsSkeletonType(t)).ToArray();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

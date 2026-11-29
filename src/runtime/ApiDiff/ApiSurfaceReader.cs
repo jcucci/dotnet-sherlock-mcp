@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using Sherlock.MCP.Runtime.Contracts.MemberAnalysis;
+using Sherlock.MCP.Runtime.ExtensionMembers;
 
 namespace Sherlock.MCP.Runtime.ApiDiff;
 
@@ -229,12 +230,14 @@ internal static class ApiSurfaceReader
     private static Dictionary<string, ApiMemberSurface> ReadMembers(Type type, bool hidesProtected, bool hidesConstructors)
     {
         var members = new Dictionary<string, ApiMemberSurface>(StringComparer.Ordinal);
+        var extensions = ExtensionMemberReader.Read(type);
         foreach (var member in type.GetMembers(DeclaredMembers))
         {
             var surface = member switch
             {
                 ConstructorInfo when hidesConstructors => null,
                 ConstructorInfo constructor => ReadConstructor(constructor, hidesProtected),
+                MethodInfo method when extensions.ForImplementation(method) is { } extension => ReadExtensionMethod(method, extension, hidesProtected),
                 MethodInfo method => ReadMethod(method, hidesProtected),
                 PropertyInfo property => ReadProperty(property, hidesProtected),
                 FieldInfo field => ReadField(field, hidesProtected),
@@ -243,7 +246,42 @@ internal static class ApiSurfaceReader
             };
             if (surface != null) members[surface.Identity] = surface;
         }
+        foreach (var extension in extensions.Members)
+            if (extension.Skeleton is PropertyInfo property && ReadExtensionProperty(property, extension, hidesProtected) is { } surface)
+                members[surface.Identity] = surface;
         return members;
+    }
+
+    private static ApiMemberSurface? ReadExtensionMethod(MethodInfo implementation, ExtensionMember extension, bool hidesProtected)
+    {
+        if (extension.Skeleton is not MethodInfo skeleton) return null;
+        var surface = ReadMethod(implementation, hidesProtected);
+        return surface == null ? null : surface with
+        {
+            Signature = extension.Qualify(MemberAnalysisService.BuildMethodDetails(skeleton).Signature),
+            ReceiverConstraints = ReceiverConstraints(extension)
+        };
+    }
+
+    private static ApiMemberSurface? ReadExtensionProperty(PropertyInfo skeleton, ExtensionMember extension, bool hidesProtected)
+    {
+        var surface = ReadProperty(skeleton, hidesProtected);
+        return surface == null ? null : surface with
+        {
+            Identity = $"extension({IdentityName(extension.Receiver.Type)}):{surface.Identity}",
+            Signature = extension.Qualify(surface.Signature),
+            ValueTypeDisplay = surface.ValueTypeDisplay is { } display ? extension.Normalize(display) : null,
+            ReceiverConstraints = ReceiverConstraints(extension)
+        };
+    }
+
+    private static Dictionary<string, string> ReceiverConstraints(ExtensionMember extension)
+    {
+        var constraints = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var parameter in extension.Receiver.TypeParameters)
+            foreach (var (key, display) in ConstraintTokens(parameter))
+                constraints[$"!{parameter.GenericParameterPosition}:{key}"] = $"{parameter.Name} : {display}";
+        return constraints;
     }
 
     private static int MemberVisibility(MethodBase? method, bool hidesProtected) => method switch

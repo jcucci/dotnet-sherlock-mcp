@@ -9,6 +9,7 @@ using Sherlock.MCP.Server.Schemas;
 using Sherlock.MCP.Server.Shared;
 using System.ComponentModel;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Sherlock.MCP.Server.Tools;
 
@@ -224,7 +225,7 @@ public static class ReverseLookupTools
     }
 
     [McpServerTool(Title = "Find Extension Methods For", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<ReverseLookupData<MethodHitItem>>))]
-    [Description("Finds extension methods that extend the given type, across one or more assemblies. Scans static classes for methods whose first ('this') parameter matches the target type. Returns a lean summary ({ declaringType, methodName, signature }) by default. Pass projection='full' for assemblyPath and extendedType. Open-generic match supported (e.g., 'IEnumerable<>' matches extensions on 'IEnumerable<T>').")]
+    [Description("Finds extension members that extend the given type, across one or more assemblies: classic extension methods whose first ('this') parameter matches the target type, plus C# 14 extension-block methods, properties and indexers whose receiver matches (memberKind is 'property' for properties and indexers, omitted for methods; the signature starts with the extension(...) receiver). Returns a lean summary ({ declaringType, methodName, signature }) by default. Pass projection='full' for assemblyPath and extendedType. Open-generic match supported (e.g., 'IEnumerable<>' matches extensions on 'IEnumerable<T>').")]
     public static CallToolResult FindExtensionMethodsFor(
         IReverseLookupService reverseLookup,
         ToolMiddleware middleware,
@@ -293,20 +294,8 @@ public static class ReverseLookupTools
                 if (nextOffset < allHits.Length) nextToken = TokenHelper.Make(nextOffset, salt);
 
                 object results = normalizedProjection == "summary"
-                    ? page.Select(h => new
-                    {
-                        declaringType = h.DeclaringTypeFullName,
-                        methodName = h.MethodName,
-                        signature = h.Signature
-                    }).ToArray()
-                    : page.Select(h => new
-                    {
-                        declaringType = h.DeclaringTypeFullName,
-                        methodName = h.MethodName,
-                        signature = h.Signature,
-                        assemblyPath = h.AssemblyPath,
-                        extendedType = h.ExtendedTypeFriendlyName
-                    }).ToArray();
+                    ? page.Select(ExtensionHitSummary.From).ToArray()
+                    : page.Select(ExtensionHitFull.From).ToArray();
 
                 var resultsJson = JsonSerializer.Serialize(results, JsonHelpers.DefaultOptions);
                 var result = new
@@ -487,4 +476,28 @@ public static class ReverseLookupTools
             return ToolResponse.Result(ToolErrors.FromException(ex, "find references"));
         }
     }
+
+    private sealed record ExtensionHitSummary(
+        [property: JsonPropertyName("declaringType")] string DeclaringType,
+        [property: JsonPropertyName("methodName")] string MethodName,
+        [property: JsonPropertyName("signature")] string Signature,
+        [property: JsonPropertyName("memberKind"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MemberKind)
+    {
+        public static ExtensionHitSummary From(ExtensionMethodHit hit) =>
+            new(hit.DeclaringTypeFullName, hit.MethodName, hit.Signature, KindOrNull(hit));
+    }
+
+    private sealed record ExtensionHitFull(
+        [property: JsonPropertyName("declaringType")] string DeclaringType,
+        [property: JsonPropertyName("methodName")] string MethodName,
+        [property: JsonPropertyName("signature")] string Signature,
+        [property: JsonPropertyName("memberKind"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MemberKind,
+        [property: JsonPropertyName("assemblyPath")] string AssemblyPath,
+        [property: JsonPropertyName("extendedType")] string ExtendedType)
+    {
+        public static ExtensionHitFull From(ExtensionMethodHit hit) =>
+            new(hit.DeclaringTypeFullName, hit.MethodName, hit.Signature, KindOrNull(hit), hit.AssemblyPath, hit.ExtendedTypeFriendlyName);
+    }
+
+    private static string? KindOrNull(ExtensionMethodHit hit) => hit.MemberKind == "method" ? null : hit.MemberKind;
 }

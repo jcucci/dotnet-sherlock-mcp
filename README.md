@@ -308,17 +308,17 @@ On /abs/path/MyLib.dll: FindImplementationsOf MyNamespace.IMyService. Then FindR
 - **`GetNestedTypes`**: Nested type declarations
 
 ### Member Analysis (Filterable & Paginated)
-- **`GetTypeMembers`**: Methods, properties, fields, events and constructors of a type in one paginated list. Narrow with `kinds` (`method|property|field|event|constructor`), `nameContains` and `hasAttributeContains`; `summary` items are `{ kind, name, signature }`, `projection=full` adds each kind's structured fields
+- **`GetTypeMembers`**: Methods, properties, fields, events and constructors of a type in one paginated list. Narrow with `kinds` (`method|property|field|event|constructor`), `nameContains` and `hasAttributeContains`; `summary` items are `{ kind, name, signature }`, `projection=full` adds each kind's structured fields On a static class with C# 14 extension blocks, extension methods, properties and indexers are listed as declared, after the kind's other members and grouped by `receiver`, instead of as their static implementation methods.
 - **`AnalyzeMethod`**: Deep method analysis with overloads and attributes, and `bodyKind` (`runtimeAsync`, `asyncStateMachine`, `iterator`, `asyncIterator`)
 - _Deprecated, kept for a release or two:_ `GetTypeMethods`, `GetTypeProperties`, `GetTypeFields`, `GetTypeEvents`, `GetTypeConstructors` (use `GetTypeMembers` with `kinds`) and `GetAllTypeMembers` (use `GetTypeMembers projection=full`)
 
 ### Member Search
-- **`SearchMembers`**: Search a whole assembly for members whose name contains a fragment — the entry point when you know a member name but not its declaring type. Filter by `memberKinds` (`method|property|field|event|type`).
+- **`SearchMembers`**: Search a whole assembly for members whose name contains a fragment — the entry point when you know a member name but not its declaring type. Filter by `memberKinds` (`method|property|field|event|type`). Extension-block members are reported once, as declared, with their `extension(...)` receiver in the signature.
 
 ### Reverse Lookup
 - **`FindImplementationsOf`**: Types implementing an interface or deriving from a base class (open-generic match supported)
 - **`FindMethodsReturning`**: Methods whose return type matches a given type (open-generic match supported)
-- **`FindExtensionMethodsFor`**: Extension methods that extend a given type (scans static classes by `this`-parameter)
+- **`FindExtensionMethodsFor`**: Extension members that extend a given type: classic extension methods (by `this` parameter) and C# 14 extension-block methods, properties and indexers (by receiver; `memberKind` is `property` for properties and indexers)
 - **`FindReferencesTo`**: Broader sweep across parameters, fields, properties, events, and generic arguments; pass `analysisDepth='il'` to also resolve inbound callers from method bodies
 
 ### Framework Patterns

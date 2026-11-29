@@ -4,6 +4,7 @@ using Sherlock.MCP.Runtime.Contracts.Common;
 using Sherlock.MCP.Runtime.Contracts.MemberAnalysis;
 using Sherlock.MCP.Runtime.Il;
 using Sherlock.MCP.Runtime.Inspection;
+using Sherlock.MCP.Runtime.ExtensionMembers;
 
 namespace Sherlock.MCP.Runtime;
 
@@ -45,14 +46,16 @@ public class MemberAnalysisService : IMemberAnalysisService
     {
         using var lease = _contexts.Acquire(assemblyPath);
         var type = LoadTypeFromAssembly(lease.Assembly, typeName, options);
-        return BuildPage(FilteredMethods(type, options), offset, pageSize, BuildMethodDetails);
+        var extensions = ExtensionMemberReader.Read(type);
+        return BuildPage(FilteredMethods(type, options, extensions), offset, pageSize, m => DescribeMethod(m, extensions));
     }
 
     public PagedResult<PropertyDetails> GetPropertiesPage(string assemblyPath, string typeName, MemberFilterOptions? options, int offset, int pageSize)
     {
         using var lease = _contexts.Acquire(assemblyPath);
         var type = LoadTypeFromAssembly(lease.Assembly, typeName, options);
-        return BuildPage(FilteredProperties(type, options), offset, pageSize, BuildPropertyDetails);
+        var extensions = ExtensionMemberReader.Read(type);
+        return BuildPage(FilteredProperties(type, options, extensions), offset, pageSize, p => DescribeProperty(p, extensions));
     }
 
     public PagedResult<FieldDetails> GetFieldsPage(string assemblyPath, string typeName, MemberFilterOptions? options, int offset, int pageSize)
@@ -82,9 +85,10 @@ public class MemberAnalysisService : IMemberAnalysisService
     {
         using var lease = _contexts.Acquire(assemblyPath);
         var type = LoadTypeFromAssembly(lease.Assembly, typeName, options);
+        var extensions = ExtensionMemberReader.Read(type);
         var segments = Enum.GetValues<MemberKind>()
             .Where(kind => kinds is null || kinds.Count == 0 || kinds.Contains(kind))
-            .Select(kind => BuildSegment(type, kind, options))
+            .Select(kind => BuildSegment(type, kind, options, extensions))
             .ToArray();
 
         var remainingSkip = Math.Max(0, offset);
@@ -112,23 +116,71 @@ public class MemberAnalysisService : IMemberAnalysisService
 
     private sealed record MemberSegment(MemberKind Kind, int Count, Func<int, int, TypeMemberDetails[]> Slice);
 
-    private static MemberSegment BuildSegment(Type type, MemberKind kind, MemberFilterOptions? options) => kind switch
+    private static MemberSegment BuildSegment(Type type, MemberKind kind, MemberFilterOptions? options, ExtensionMemberSet extensions) => kind switch
     {
         MemberKind.Constructor => Segment(kind, FilteredConstructors(type, options), TypeMemberDetails.FromConstructor),
-        MemberKind.Property => Segment(kind, FilteredProperties(type, options), p => TypeMemberDetails.FromProperty(BuildPropertyDetails(p))),
+        MemberKind.Property => Segment(kind, FilteredProperties(type, options, extensions),
+            p => TypeMemberDetails.FromProperty(DescribeProperty(p, extensions), extensions.ForSkeleton(p)?.Receiver.Label)),
         MemberKind.Field => Segment(kind, FilteredFields(type, options), f => TypeMemberDetails.FromField(BuildFieldDetails(f))),
         MemberKind.Event => Segment(kind, FilteredEvents(type, options), e => TypeMemberDetails.FromEvent(BuildEventDetails(e))),
-        _ => Segment(kind, FilteredMethods(type, options), m => TypeMemberDetails.FromMethod(BuildMethodDetails(m)))
+        _ => Segment(kind, FilteredMethods(type, options, extensions),
+            m => TypeMemberDetails.FromMethod(DescribeMethod(m, extensions), extensions.ForSkeleton(m)?.Receiver.Label))
     };
 
     private static MemberSegment Segment<T>(MemberKind kind, IReadOnlyList<T> source, Func<T, TypeMemberDetails> build) =>
         new(kind, source.Count, (skip, take) => source.Skip(skip).Take(take).Select(build).ToArray());
 
-    private static List<MethodInfo> FilteredMethods(Type type, MemberFilterOptions? options) =>
-        FilterAndSortMembers(type.GetMethods(GetBindingFlags(options)).Where(m => !IsAccessorMethod(m)), options);
+    private static List<MethodInfo> FilteredMethods(Type type, MemberFilterOptions? options, ExtensionMemberSet extensions)
+    {
+        var flags = GetBindingFlags(options);
+        var declared = type.GetMethods(flags).Where(m => !IsAccessorMethod(m) && !extensions.IsImplementation(m));
+        var skeletons = extensions.Groupings.SelectMany(g => g.GetMethods(flags)).Where(m => !m.IsSpecialName && extensions.ForSkeleton(m) != null);
+        return [.. FilterAndSortMembers(declared, options), .. GroupByReceiver(FilterAndSortMembers(skeletons, options), extensions)];
+    }
 
-    private static List<PropertyInfo> FilteredProperties(Type type, MemberFilterOptions? options) =>
-        FilterAndSortMembers(type.GetProperties(GetBindingFlags(options)), options);
+    private static List<PropertyInfo> FilteredProperties(Type type, MemberFilterOptions? options, ExtensionMemberSet extensions)
+    {
+        var flags = GetBindingFlags(options);
+        var skeletons = extensions.Groupings.SelectMany(g => g.GetProperties(flags)).Where(p => extensions.ForSkeleton(p) != null);
+        return [.. FilterAndSortMembers(type.GetProperties(flags), options), .. GroupByReceiver(FilterAndSortMembers(skeletons, options), extensions)];
+    }
+
+    private static IEnumerable<T> GroupByReceiver<T>(IEnumerable<T> skeletons, ExtensionMemberSet extensions) where T : MemberInfo =>
+        skeletons.OrderBy(m => extensions.ForSkeleton(m)!.Receiver.Declaration, StringComparer.Ordinal);
+
+    private static MethodDetails DescribeMethod(MethodInfo method, ExtensionMemberSet extensions)
+    {
+        var details = BuildMethodDetails(method);
+        if (extensions.ForSkeleton(method) is not { } extension) return details;
+        return details with
+        {
+            ReturnTypeName = extension.Normalize(details.ReturnTypeName),
+            Parameters = Normalize(details.Parameters, extension),
+            Signature = extension.Qualify(details.Signature),
+            IsExtensionMethod = true,
+            CustomAttributes = WithoutMarker(details.CustomAttributes),
+            BodyKind = extension.Implementations is [var implementation, ..] ? MethodBodyKinds.WireName(MethodBodyKinds.Of(implementation)) : null
+        };
+    }
+
+    private static PropertyDetails DescribeProperty(PropertyInfo property, ExtensionMemberSet extensions)
+    {
+        var details = BuildPropertyDetails(property);
+        if (extensions.ForSkeleton(property) is not { } extension) return details;
+        return details with
+        {
+            TypeName = extension.Normalize(details.TypeName),
+            IndexerParameters = Normalize(details.IndexerParameters, extension),
+            CustomAttributes = WithoutMarker(details.CustomAttributes),
+            Signature = extension.Qualify(details.Signature)
+        };
+    }
+
+    private static Contracts.TypeAnalysis.AttributeInfo[] WithoutMarker(Contracts.TypeAnalysis.AttributeInfo[] attributes) =>
+        [.. attributes.Where(a => a.AttributeType != ExtensionMemberReader.MarkerAttribute)];
+
+    private static ParameterDetails[] Normalize(ParameterDetails[] parameters, ExtensionMember extension) =>
+        [.. parameters.Select(p => p with { TypeName = extension.Normalize(p.TypeName) })];
 
     private static List<FieldInfo> FilteredFields(Type type, MemberFilterOptions? options) =>
         FilterAndSortMembers(type.GetFields(GetBindingFlags(options)), options);

@@ -1,0 +1,121 @@
+﻿{
+  "isError": false,
+  "hasStructuredContent": true,
+  "resourceLinks": [],
+  "payload": {
+    "kind": "api.compare",
+    "version": "1.0.0",
+    "data": {
+      "left": {
+        "source": "path",
+        "assemblyPath": "{Fixture}/extensions-left/Acme.Text.dll",
+        "assemblyName": "Acme.Text",
+        "assemblyVersion": "0.0.0.0",
+        "packageId": null,
+        "packageVersion": null,
+        "tfm": null
+      },
+      "right": {
+        "source": "path",
+        "assemblyPath": "{Fixture}/extensions-right/Acme.Text.dll",
+        "assemblyName": "Acme.Text",
+        "assemblyVersion": "0.0.0.0",
+        "packageId": null,
+        "packageVersion": null,
+        "tfm": null
+      },
+      "projection": "full",
+      "breakingOnly": false,
+      "namespaceFilter": null,
+      "counts": {
+        "typesAdded": 0,
+        "typesRemoved": 0,
+        "typesChanged": 0,
+        "membersAdded": 1,
+        "membersRemoved": 1,
+        "membersChanged": 2,
+        "breaking": 3
+      },
+      "total": 4,
+      "count": 4,
+      "nextToken": null,
+      "pagination": {
+        "hasMore": false,
+        "recommendedPageSize": 4,
+        "estimatedTotalChars": "{Chars}",
+        "currentPageChars": "{Chars}",
+        "paginationAdvised": false
+      },
+      "warnings": [],
+      "changes": [
+        {
+          "change": "removed",
+          "scope": "member",
+          "type": "Acme.Text.TextExtensions",
+          "memberKind": "property",
+          "member": "IsBlank",
+          "breaking": true,
+          "signature": "extension(string s) public bool IsBlank { get; }",
+          "reason": "member removed or no longer visible",
+          "leftSignature": "extension(string s) public bool IsBlank { get; }",
+          "rightSignature": null,
+          "reasons": [
+            {
+              "description": "member removed or no longer visible",
+              "breaking": true
+            }
+          ]
+        },
+        {
+          "change": "added",
+          "scope": "member",
+          "type": "Acme.Text.TextExtensions",
+          "memberKind": "property",
+          "member": "IsEmpty",
+          "breaking": false,
+          "signature": "extension(string s) public bool IsEmpty { get; }",
+          "reason": null,
+          "leftSignature": null,
+          "rightSignature": "extension(string s) public bool IsEmpty { get; }",
+          "reasons": []
+        },
+        {
+          "change": "changed",
+          "scope": "member",
+          "type": "Acme.Text.TextExtensions",
+          "memberKind": "property",
+          "member": "Size",
+          "breaking": true,
+          "signature": "extension<T>(List<T> list) where T : class public int Size { get; }",
+          "reason": "extension receiver constraint added: T : class",
+          "leftSignature": "extension<T>(List<T> list) public int Size { get; }",
+          "rightSignature": "extension<T>(List<T> list) where T : class public int Size { get; }",
+          "reasons": [
+            {
+              "description": "extension receiver constraint added: T : class",
+              "breaking": true
+            }
+          ]
+        },
+        {
+          "change": "changed",
+          "scope": "member",
+          "type": "Acme.Text.TextExtensions",
+          "memberKind": "property",
+          "member": "Width",
+          "breaking": true,
+          "signature": "extension(string s) public long Width { get; }",
+          "reason": "property type changed from int to long",
+          "leftSignature": "extension(string s) public int Width { get; }",
+          "rightSignature": "extension(string s) public long Width { get; }",
+          "reasons": [
+            {
+              "description": "property type changed from int to long",
+              "breaking": true
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

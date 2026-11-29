@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Reflection;
 using Sherlock.MCP.Runtime.Contracts.ReverseLookup;
 using Sherlock.MCP.Runtime.Inspection;
+using Sherlock.MCP.Runtime.ExtensionMembers;
 
 namespace Sherlock.MCP.Runtime;
 
@@ -106,10 +107,28 @@ public class ReverseLookupService : IReverseLookupService
             foreach (var candidate in AssemblyScanner.GetScannableTypes(ctx, options, cancellationToken))
             {
                 if (!IsStaticClass(candidate)) continue;
+                var extensions = ExtensionMemberReader.Read(candidate);
+
+                foreach (var extension in extensions.Members)
+                {
+                    if (!options.IncludeNonPublic && !IsPublicExtension(extension)) continue;
+                    if (!TypeNameMatcher.Matches(extension.Receiver.Type, typeName, options.CaseSensitive)) continue;
+
+                    hits.Add(new ExtensionMethodHit(
+                        AssemblyPath: path,
+                        DeclaringTypeFullName: TypeNameFormatter.FriendlyFullName(candidate),
+                        MethodName: extension.Skeleton.Name,
+                        Signature: extension.Qualify(extension.Skeleton is MethodInfo skeleton
+                            ? FormatMethodSignature(skeleton)
+                            : FormatPropertySignature((PropertyInfo)extension.Skeleton)),
+                        ExtendedTypeFriendlyName: FriendlyTypeName(extension.Receiver.Type),
+                        TypeMetadataName: candidate.FullName,
+                        MemberKind: extension.Kind));
+                }
 
                 foreach (var method in AssemblyScanner.GetMethodsSafe(candidate, flags))
                 {
-                    if (!IsExtensionMethod(method)) continue;
+                    if (!IsExtensionMethod(method) || extensions.IsImplementation(method)) continue;
 
                     ParameterInfo[] parameters;
                     try { parameters = method.GetParameters(); }
@@ -353,6 +372,24 @@ public class ReverseLookupService : IReverseLookupService
         }));
 
     private static string FriendlyTypeName(Type t) => TypeNameFormatter.FriendlyName(t);
+
+    private static bool IsPublicExtension(ExtensionMember extension) => extension.Skeleton switch
+    {
+        MethodInfo method => method.IsPublic,
+        PropertyInfo property => property.GetAccessors(nonPublic: true).Any(a => a.IsPublic),
+        _ => false
+    };
+
+    private static string FormatPropertySignature(PropertyInfo property)
+    {
+        string type;
+        try { type = FriendlyTypeName(property.PropertyType); }
+        catch { type = "?"; }
+        var indexParameters = property.GetIndexParameters();
+        return indexParameters.Length == 0
+            ? $"{type} {property.Name}"
+            : $"{type} this[{FormatParameters(indexParameters)}]";
+    }
 
     private static bool IsStaticClass(Type t) => t.IsAbstract && t.IsSealed && !t.IsGenericType;
 

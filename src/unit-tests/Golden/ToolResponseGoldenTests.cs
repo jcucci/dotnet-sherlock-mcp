@@ -63,6 +63,7 @@ public class ToolResponseGoldenTests
         ["GetTypeAttributes|summary"] = () => Text(TypeAnalysisTools.GetTypeAttributes(new TypeAnalysisService(Contexts), Contexts, Middleware, TestHandles.Registry, Processor, assemblyPath: Fixture.AssemblyPath, noCache: true)),
         ["GetNestedTypes|summary"] = () => Text(TypeAnalysisTools.GetNestedTypes(new TypeAnalysisService(Contexts), Contexts, Middleware, TestHandles.Registry, Processor, assemblyPath: Fixture.AssemblyPath, noCache: true)),
 
+        ["GetTypeMembers|extension-blocks"] = () => Done(MemberAnalysisTools.GetTypeMembers(new MemberAnalysisService(Contexts), Contexts, Middleware, Options, TestHandles.Registry, "Acme.Text.TextExtensions", assemblyPath: Fixture.ExtensionBlocksPath, noCache: true)),
         ["GetTypeMembers|summary"] = () => Done(MembersPage(maxItems: null, continuationToken: null)),
         ["GetTypeMembers|full"] = () => Done(MemberAnalysisTools.GetTypeMembers(new MemberAnalysisService(), Contexts, Middleware, Options, TestHandles.Registry, Processor, assemblyPath: Fixture.AssemblyPath, projection: "full", noCache: true)),
         ["GetTypeMembers|page-1"] = () => Done(MembersPage(maxItems: 2, continuationToken: null)),
@@ -77,6 +78,7 @@ public class ToolResponseGoldenTests
         ["GetMemberAttributes|summary"] = () => Text(MemberAnalysisTools.GetMemberAttributes(Contexts, Middleware, TestHandles.Registry, Processor, "method", "Add", assemblyPath: Fixture.AssemblyPath, noCache: true)),
         ["GetParameterAttributes|summary"] = () => Text(MemberAnalysisTools.GetParameterAttributes(Contexts, Middleware, TestHandles.Registry, Processor, "Discount", parameterIndex: 0, assemblyPath: Fixture.AssemblyPath, noCache: true)),
 
+        ["SearchMembers|extension-blocks"] = () => Done(SearchTools.SearchMembers(new SearchService(Contexts), Middleware, Options, TestHandles.Registry, "Blank", assemblyPath: Fixture.ExtensionBlocksPath, noCache: true)),
         ["SearchMembers|summary"] = () => Done(SearchPage(maxItems: null, continuationToken: null)),
         ["SearchMembers|page-1"] = () => Done(SearchPage(maxItems: 2, continuationToken: null)),
         ["SearchMembers|page-2"] = () => Done(SearchPage(maxItems: 2, NextToken(SearchPage(maxItems: 2, continuationToken: null)))),
@@ -88,6 +90,7 @@ public class ToolResponseGoldenTests
         ["FindImplementationsOf|full"] = () => Done(ReverseLookupTools.FindImplementationsOf(new ReverseLookupService(), Middleware, Options, TestHandles.Registry, "Golden.Shapes.IOrderSource", assemblyPath: Fixture.AssemblyPath, projection: "full", noCache: true)),
         ["FindMethodsReturning|summary"] = () => Done(ReverseLookupTools.FindMethodsReturning(new ReverseLookupService(), Middleware, Options, TestHandles.Registry, Order, assemblyPath: Fixture.AssemblyPath, noCache: true)),
         ["FindMethodsReturning|full"] = () => Done(ReverseLookupTools.FindMethodsReturning(new ReverseLookupService(), Middleware, Options, TestHandles.Registry, Order, assemblyPath: Fixture.AssemblyPath, projection: "full", noCache: true)),
+        ["FindExtensionMethodsFor|extension-blocks"] = () => Done(ReverseLookupTools.FindExtensionMethodsFor(new ReverseLookupService(Contexts), Middleware, Options, TestHandles.Registry, "System.String", assemblyPath: Fixture.ExtensionBlocksPath, projection: "full", noCache: true)),
         ["FindExtensionMethodsFor|summary"] = () => Done(ReverseLookupTools.FindExtensionMethodsFor(new ReverseLookupService(), Middleware, Options, TestHandles.Registry, Order, assemblyPath: Fixture.AssemblyPath, noCache: true)),
         ["FindExtensionMethodsFor|full"] = () => Done(ReverseLookupTools.FindExtensionMethodsFor(new ReverseLookupService(), Middleware, Options, TestHandles.Registry, Order, assemblyPath: Fixture.AssemblyPath, projection: "full", noCache: true)),
         ["FindReferencesTo|summary"] = () => Done(ReverseLookupTools.FindReferencesTo(new ReverseLookupService(), IlAnalysis, Middleware, Options, TestHandles.Registry, Order, assemblyPath: Fixture.AssemblyPath, noCache: true)),
@@ -126,6 +129,7 @@ public class ToolResponseGoldenTests
 
         ["CompareApiSurface|summary"] = () => CompareApiSurface("summary"),
         ["CompareApiSurface|full"] = () => CompareApiSurface("full"),
+        ["CompareApiSurface|extension-blocks"] = () => ApiDiffTools.CompareApiSurface(new ApiDiffService(Contexts), new ProjectAnalysisService(), Middleware, Options, TestHandles.Registry, Fixture.ExtensionBlocksLeftPath, Fixture.ExtensionBlocksRightPath, projection: "full", noCache: true),
         ["CompareApiSurface|csharp15"] = () => ApiDiffTools.CompareApiSurface(new ApiDiffService(Contexts), new ProjectAnalysisService(), Middleware, Options, TestHandles.Registry, Fixture.CSharp15LeftPath, Fixture.CSharp15RightPath, projection: "full", noCache: true),
 
         ["AnalyzeSolution|summary"] = async () => ToolResponse.Result(await ProjectAnalysisTools.AnalyzeSolution(new ProjectAnalysisService(), Middleware, Fixture.Project.SolutionPath, noCache: true)),

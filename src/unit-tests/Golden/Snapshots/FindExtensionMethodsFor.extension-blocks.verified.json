@@ -1,0 +1,78 @@
+﻿{
+  "isError": false,
+  "hasStructuredContent": true,
+  "resourceLinks": [
+    {
+      "name": "Acme.Text.TextExtensions",
+      "uri": "sherlock://assembly/{Fixture}%2Fextensions%2FAcme.Text.dll/type/Acme.Text.TextExtensions"
+    }
+  ],
+  "payload": {
+    "kind": "reverselookup.extensions",
+    "version": "1.0.0",
+    "data": {
+      "typeName": "System.String",
+      "scope": [
+        "{Fixture}/extensions/Acme.Text.dll"
+      ],
+      "projection": "full",
+      "total": 6,
+      "count": 6,
+      "nextToken": null,
+      "pagination": {
+        "hasMore": false,
+        "recommendedPageSize": 6,
+        "estimatedTotalChars": "{Chars}",
+        "currentPageChars": "{Chars}",
+        "paginationAdvised": false
+      },
+      "results": [
+        {
+          "declaringType": "Acme.Text.TextExtensions",
+          "methodName": "Blank",
+          "signature": "extension(string) string Blank",
+          "memberKind": "property",
+          "assemblyPath": "{Fixture}/extensions/Acme.Text.dll",
+          "extendedType": "string"
+        },
+        {
+          "declaringType": "Acme.Text.TextExtensions",
+          "methodName": "Classic",
+          "signature": "int Classic(string s)",
+          "assemblyPath": "{Fixture}/extensions/Acme.Text.dll",
+          "extendedType": "string"
+        },
+        {
+          "declaringType": "Acme.Text.TextExtensions",
+          "methodName": "IsBlank",
+          "signature": "extension(string s) bool IsBlank",
+          "memberKind": "property",
+          "assemblyPath": "{Fixture}/extensions/Acme.Text.dll",
+          "extendedType": "string"
+        },
+        {
+          "declaringType": "Acme.Text.TextExtensions",
+          "methodName": "Item",
+          "signature": "extension(string s) char this[int index, bool fromEnd]",
+          "memberKind": "property",
+          "assemblyPath": "{Fixture}/extensions/Acme.Text.dll",
+          "extendedType": "string"
+        },
+        {
+          "declaringType": "Acme.Text.TextExtensions",
+          "methodName": "Pair",
+          "signature": "extension(string) string Pair(string a, string b)",
+          "assemblyPath": "{Fixture}/extensions/Acme.Text.dll",
+          "extendedType": "string"
+        },
+        {
+          "declaringType": "Acme.Text.TextExtensions",
+          "methodName": "Shout",
+          "signature": "extension(string s) string Shout()",
+          "assemblyPath": "{Fixture}/extensions/Acme.Text.dll",
+          "extendedType": "string"
+        }
+      ]
+    }
+  }
+}

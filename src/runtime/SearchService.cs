@@ -2,6 +2,7 @@ using System.Reflection;
 using Sherlock.MCP.Runtime.Contracts.Common;
 using Sherlock.MCP.Runtime.Contracts.Search;
 using Sherlock.MCP.Runtime.Inspection;
+using Sherlock.MCP.Runtime.ExtensionMembers;
 
 namespace Sherlock.MCP.Runtime;
 
@@ -37,6 +38,7 @@ public class SearchService : ISearchService
                 cancellationToken.ThrowIfCancellationRequested();
                 var declaringName = TypeNameFormatter.FriendlyFullName(type);
                 var metadataName = type.FullName ?? declaringName;
+                var extensions = ExtensionMemberReader.Read(type);
 
                 if (WantsKind("type") && NameMatches(type.Name))
                     candidates.Add(new Candidate(DeclaringTypeOf(type), "type", FriendlyTypeName(type), TokenOf(type), type, metadataName));
@@ -44,13 +46,20 @@ public class SearchService : ISearchService
 
                 if (WantsKind("method"))
                     foreach (var method in GetMethodsSafe(type, flags))
-                        if (NameMatches(method.Name))
+                        if (NameMatches(method.Name) && !extensions.IsImplementation(method))
                             candidates.Add(new Candidate(declaringName, "method", method.Name, TokenOf(method), method, metadataName));
 
                 if (WantsKind("property"))
                     foreach (var prop in GetPropertiesSafe(type, flags))
                         if (NameMatches(prop.Name))
                             candidates.Add(new Candidate(declaringName, "property", prop.Name, TokenOf(prop), prop, metadataName));
+
+                foreach (var extension in extensions.Members)
+                {
+                    var kind = extension.Skeleton is MethodInfo ? "method" : "property";
+                    if (WantsKind(kind) && NameMatches(extension.Skeleton.Name) && IsVisible(extension, options))
+                        candidates.Add(new Candidate(declaringName, kind, extension.Skeleton.Name, TokenOf(extension.Skeleton), extension, metadataName));
+                }
 
                 if (WantsKind("field"))
                     foreach (var field in GetFieldsSafe(type, flags))
@@ -99,10 +108,19 @@ public class SearchService : ISearchService
             FieldInfo f => FormatFieldSignature(f),
             EventInfo e => FormatEventSignature(e),
             Type t => FormatTypeSignature(t),
+            ExtensionMember e => e.Qualify(e.Skeleton is MethodInfo method ? FormatMethodSignature(method) : FormatPropertySignature((PropertyInfo)e.Skeleton)),
             _ => c.Name
         };
         return new MemberSearchHit(c.DeclaringType, c.MemberKind, c.Name, signature, c.TypeMetadataName);
     }
+
+    private static bool IsVisible(ExtensionMember extension, SearchOptions options) =>
+        options.IncludeNonPublic || extension.Skeleton switch
+        {
+            MethodInfo method => method.IsPublic,
+            PropertyInfo property => property.GetAccessors(nonPublic: true).Any(a => a.IsPublic),
+            _ => false
+        };
 
     private static string DeclaringTypeOf(Type type)
     {
@@ -167,6 +185,7 @@ public class SearchService : ISearchService
         {
             if (t == null) continue;
             if (t.IsGenericParameter) continue;
+            if (ExtensionMemberReader.IsSkeletonType(t)) continue;
             if (!options.IncludeNonPublic && !t.IsPublic && !t.IsNestedPublic) continue;
             yield return t;
         }
