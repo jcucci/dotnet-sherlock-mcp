@@ -10,6 +10,8 @@ namespace Sherlock.MCP.Runtime;
 
 public class ProjectAnalysisService : IProjectAnalysisService
 {
+    private const string DefaultTargetFramework = "net10.0";
+
     private static readonly Regex SolutionProjectRegex = new(
         @"Project\(""\{(?<TypeGuid>[A-F0-9\-]+)\}""\)\s*=\s*""(?<Name>[^""]+)""\s*,\s*""(?<Path>[^""]+)""\s*,\s*""\{(?<Guid>[A-F0-9\-]+)\}""",
         RegexOptions.IgnoreCase | RegexOptions.Compiled
@@ -279,8 +281,8 @@ public class ProjectAnalysisService : IProjectAnalysisService
         var content = await File.ReadAllTextAsync(projectFilePath, cancellationToken);
         var doc = XDocument.Parse(content);
         var propertyGroups = doc.Descendants("PropertyGroup");
-        var targetFramework = GetPropertyValue(propertyGroups, "TargetFramework") ?? "net9.0";
-        var targetFrameworks = GetPropertyValue(propertyGroups, "TargetFrameworks")?.Split(';') ?? new[] { targetFramework };
+        var targetFrameworks = TargetFrameworksOf(doc, projectDirectory);
+        var targetFramework = targetFrameworks[0];
         var outputType = GetPropertyValue(propertyGroups, "OutputType") ?? "Library";
         var assemblyName = GetPropertyValue(propertyGroups, "AssemblyName") ?? Path.GetFileNameWithoutExtension(projectFilePath);
         var rootNamespace = GetPropertyValue(propertyGroups, "RootNamespace") ?? assemblyName;
@@ -327,9 +329,7 @@ public class ProjectAnalysisService : IProjectAnalysisService
     {
         var outputPaths = new List<string>();
         var propertyGroups = doc.Descendants("PropertyGroup");
-        var targetFramework = GetPropertyValue(propertyGroups, "TargetFramework");
-        var targetFrameworks = GetPropertyValue(propertyGroups, "TargetFrameworks")?.Split(';') ??
-                              (targetFramework != null ? new[] { targetFramework } : new[] { "net9.0" });
+        var targetFrameworks = TargetFrameworksOf(doc, projectDirectory);
         var customOutputPath = GetPropertyValue(propertyGroups, "OutputPath");
         foreach (var config in configurations)
         {
@@ -606,6 +606,43 @@ public class ProjectAnalysisService : IProjectAnalysisService
         var preferred = dlls.FirstOrDefault(d =>
             Path.GetFileName(d).Equals(preferredName, StringComparison.OrdinalIgnoreCase));
         return preferred ?? dlls.OrderBy(d => d, StringComparer.OrdinalIgnoreCase).First();
+    }
+
+    private static string[] TargetFrameworksOf(XDocument project, string projectDirectory)
+    {
+        foreach (var source in NearestDirectoryBuildProps(projectDirectory) is { } props ? [project, props] : new[] { project })
+        {
+            var groups = source.Descendants("PropertyGroup").ToArray();
+            if (LiteralFrameworks(GetPropertyValue(groups, "TargetFramework")) is [var single, ..])
+                return [single];
+            if (LiteralFrameworks(GetPropertyValue(groups, "TargetFrameworks")) is { Length: > 0 } multiple)
+                return multiple;
+        }
+        return [DefaultTargetFramework];
+    }
+
+    private static string[] LiteralFrameworks(string? value) =>
+        (value ?? string.Empty)
+            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(framework => !framework.Contains("$(", StringComparison.Ordinal))
+            .ToArray();
+
+    private static XDocument? NearestDirectoryBuildProps(string projectDirectory)
+    {
+        for (var directory = new DirectoryInfo(projectDirectory); directory != null; directory = directory.Parent)
+        {
+            var path = Path.Combine(directory.FullName, "Directory.Build.props");
+            if (!File.Exists(path)) continue;
+            try
+            {
+                return XDocument.Load(path);
+            }
+            catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
+        return null;
     }
 
     private static string? GetPropertyValue(IEnumerable<XElement> propertyGroups, string propertyName)

@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Sherlock.MCP.Runtime;
 using Sherlock.MCP.Runtime.Handles;
 using Sherlock.MCP.Runtime.Inspection;
@@ -6,7 +7,7 @@ using Sherlock.MCP.Runtime.ExtensionMembers;
 
 namespace Sherlock.MCP.Server.Shared;
 
-public static class ToolErrors
+public static partial class ToolErrors
 {
     private static readonly string[] AssemblyDiscoveryTools =
     [
@@ -133,7 +134,7 @@ public static class ToolErrors
         JsonHelpers.ErrorWithGuidance(
             "DependencyNotFound",
             $"Failed to {operation}: {ex.Message}",
-            suggestion: $"A referenced assembly{FileNameClause(ex)} could not be loaded. {AdditionalAssembliesHint} {PackageGraphHint}",
+            suggestion: $"A referenced assembly{FileNameClause(ex)} could not be loaded.{NewerFrameworkHint(ex)} {AdditionalAssembliesHint} {PackageGraphHint}",
             alternativeTools: DependencyTools);
 
     private static string TypeNotFound(
@@ -232,6 +233,41 @@ public static class ToolErrors
 
     private static string FormatChoices(IReadOnlyList<string> candidates) =>
         string.Join(" or ", candidates.Take(3).Select(candidate => $"'{candidate}'"));
+
+    private static readonly HashSet<string> FrameworkPublicKeyTokens =
+        new(["b03f5f7f11d50a3a", "adb9793829ddae60", "cc7b13ffcd2ddd51", "7cec85d7bea7798e", "31bf3856ad364e35"], StringComparer.OrdinalIgnoreCase);
+
+    private static string NewerFrameworkHint(Exception ex)
+    {
+        var fileName = ex switch
+        {
+            FileNotFoundException { FileName: { Length: > 0 } name } => name,
+            FileLoadException { FileName: { Length: > 0 } name } => name,
+            _ => QuotedAssemblyName().Match(ex.Message) is { Success: true } match ? match.Groups[1].Value : null
+        };
+        if (fileName == null || !TryParseAssemblyName(fileName, out var assemblyName)) return "";
+        var token = Convert.ToHexString(assemblyName.GetPublicKeyToken() ?? []);
+        if (assemblyName.Version is not { } version || version.Major <= Environment.Version.Major || !FrameworkPublicKeyTokens.Contains(token)) return "";
+        return $" It is a .NET {version.Major} framework assembly, newer than the server's .NET {Environment.Version.Major} runtime, and .NET {version.Major} apps get it from the shared framework rather than their build output:"
+            + $" install the .NET {version.Major} SDK or targeting pack (Microsoft.NETCore.App.Ref {version.Major}.0) where the server runs, or restore the package of the same name so the NuGet cache has it; get_assembly_info reports frameworkResolution.";
+    }
+
+    [GeneratedRegex(@"'([^']+, Version=[^']+)'")]
+    private static partial Regex QuotedAssemblyName();
+
+    private static bool TryParseAssemblyName(string fileName, out AssemblyName assemblyName)
+    {
+        try
+        {
+            assemblyName = new AssemblyName(fileName);
+            return true;
+        }
+        catch (Exception ex) when (ex is ArgumentException or FileLoadException)
+        {
+            assemblyName = null!;
+            return false;
+        }
+    }
 
     private static string FileNameClause(Exception ex) => ex switch
     {

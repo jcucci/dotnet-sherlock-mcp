@@ -68,6 +68,40 @@ public class ProjectAnalysisServiceTests
         Assert.True(File.Exists(lib.FullPath));
     }
 
+    [Theory]
+    [InlineData("<TargetFrameworks>net10.0;net11.0</TargetFrameworks>", "", new[] { "net10.0", "net11.0" })]
+    [InlineData("<TargetFrameworks>$(NetCurrent);net11.0</TargetFrameworks>", "", new[] { "net11.0" })]
+    [InlineData("<TargetFrameworks>net10.0;net11.0</TargetFrameworks>", "<TargetFramework>net11.0</TargetFramework>", new[] { "net11.0" })]
+    [InlineData("<LangVersion>latest</LangVersion>", "", new[] { "net10.0" })]
+    public async Task AnalyzeProjectFile_XmlFallback_ReadsTargetFrameworksFromDirectoryBuildProps(
+        string propsProperty, string projectProperty, string[] expected)
+    {
+        using var temp = new TempDir();
+        await File.WriteAllTextAsync(Path.Combine(temp.Path, "Directory.Build.props"), $"<Project><PropertyGroup>{propsProperty}</PropertyGroup></Project>");
+        var projDir = Path.Combine(temp.Path, "src", "App");
+        Directory.CreateDirectory(projDir);
+        var projPath = Path.Combine(projDir, "App.csproj");
+        await File.WriteAllTextAsync(projPath, $"<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup>{projectProperty}</PropertyGroup></Project>");
+
+        var result = await _service.AnalyzeProjectFileAsync(projPath);
+
+        Assert.Equal(expected, result.TargetFrameworks);
+        Assert.Equal(expected[0], result.TargetFramework);
+        Assert.Equal(expected.Select(tfm => Path.Combine(projDir, "bin", "Debug", tfm)), result.OutputPaths.Where(p => p.Contains("Debug", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task AnalyzeProjectFile_XmlFallback_ReportsFirstOfTargetFrameworks()
+    {
+        using var temp = new TempDir();
+        var projPath = Path.Combine(temp.Path, "Multi.csproj");
+        await File.WriteAllTextAsync(projPath, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFrameworks>net11.0;net10.0</TargetFrameworks></PropertyGroup></Project>");
+
+        var result = await _service.AnalyzeProjectFileAsync(projPath);
+
+        Assert.Equal("net11.0", result.TargetFramework);
+    }
+
     [Fact]
     public async Task AnalyzeProjectFile_Parses_Metadata_And_References()
     {

@@ -44,6 +44,31 @@ public sealed class ToolErrorsTests : IDisposable
         Assert.False(ToolErrorFlag.IsErrorPayload(text));
 
     [Fact]
+    public void DependencyNotFound_NewerFrameworkAssembly_SuggestsTheTargetingPack()
+    {
+        var newer = Environment.Version.Major + 1;
+        var error = new FileNotFoundException(
+            $"Could not find assembly 'Microsoft.Extensions.Options, Version={newer}.0.0.0, Culture=neutral, PublicKeyToken=adb9793829ddae60'. Either explicitly load this assembly.");
+
+        var suggestion = Suggestion(ToolErrors.FromException(error, "list type members"));
+
+        Assert.Contains($"install the .NET {newer} SDK or targeting pack (Microsoft.NETCore.App.Ref {newer}.0)", suggestion, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Newtonsoft.Json, Version=99.0.0.0, Culture=neutral, PublicKeyToken=30ad4fe6b2a6aeed")]
+    [InlineData("Microsoft.Extensions.Options, Version=1.0.0.0, Culture=neutral, PublicKeyToken=adb9793829ddae60")]
+    public void DependencyNotFound_PackageOrCurrentFrameworkAssembly_HasNoTargetingPackHint(string identity)
+    {
+        var error = new FileNotFoundException($"Could not find assembly '{identity}'.");
+
+        Assert.DoesNotContain("targeting pack", Suggestion(ToolErrors.FromException(error, "list type members")), StringComparison.Ordinal);
+    }
+
+    private static string Suggestion(string payload) =>
+        JsonElement.Parse(payload).GetProperty("suggestion").GetString()!;
+
+    [Fact]
     public void Apply_ErrorText_SetsIsError()
     {
         var result = ToolErrorFlag.Apply(ToolResponse.Result(JsonHelpers.Error("InternalError", "boom")));
