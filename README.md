@@ -25,13 +25,14 @@ This tool is essential for developers who want to harness LLM capabilities for:
 *   **Current MCP SDK**: Built on `ModelContextProtocol` 2.1.0 (GA)
 *   **Current MCP Specification**: Speaks protocol revision `2026-07-28`, and negotiates down automatically for clients on earlier revisions
 
-## What's New in 2.15.0
+## What's New in 3.0.0
 
-- **Read and compare code**: `get_member_source` returns a member's original source through its PDB or Source Link, `decompile_member` / `decompile_type` decompile to C#, and `compare_api_surface` diffs two assembly or package versions and flags breaking changes.
-- **Framework patterns**: `find_endpoints`, `find_service_registrations`, `find_ef_entities` and `find_handlers` list ASP.NET Core endpoints, DI registrations, EF Core entities and MediatR handlers.
-- **Accurate resolution**: framework types resolve against the target framework's reference pack, dependencies resolve from the project's `project.assets.json` (`get_package_graph` shows the restored graph), and project tools evaluate projects with MSBuild.
-- **Agent ergonomics**: `open_assembly` handles, workflow prompts (`explore_package`, `explain_type`, `who_calls`), Mermaid diagrams for hierarchies and call graphs, and on-demand tool groups with discovery hints under the `core` profile.
-- **Windows-friendly**: inspected assemblies are no longer locked, so rebuilds succeed while the server is running. See `CHANGELOG.md` for full details.
+- **.NET 11 and C# 14/15 assemblies**: Sherlock reads assemblies built with the .NET 11 SDK accurately ([#124](https://github.com/jcucci/dotnet-sherlock-mcp/issues/124)).
+- **Async methods read through their bodies**: `get_method_calls` and IL callers in `find_references_to` follow compiler state machines and understand .NET 11 runtime async, so classic and runtime-async builds give the same answer; `bodyKind` says which a method is.
+- **Unions and closed hierarchies**: `get_type_info` reports a union's cases and a closed type's permitted subclasses, `get_type_hierarchy` lists them without a scan, and `compare_api_surface` flags added cases and subclasses as breaking.
+- **Extension blocks**: extension properties, indexers and methods appear once, as declared and grouped by receiver, in `get_type_members`, `search_members`, `find_extension_methods_for` and the API diff, instead of as compiler-generated types and accessor methods.
+- **net11 apps**: when the .NET 11 targeting pack is missing, the nine `Microsoft.Extensions.*` assemblies that moved into the shared framework resolve from the local NuGet cache; if the cache doesn't have them either, the error says to install the .NET 11 SDK or targeting pack.
+- **Breaking**: the server now needs the .NET 10 runtime or later (it ships `net10.0` and `net11.0` builds). See `CHANGELOG.md` for full details.
 
 ## Installation
 
@@ -42,7 +43,7 @@ Sherlock runs on the .NET 10 runtime or later; its package ships `net10.0` and `
 With the .NET 10 SDK, `dnx` downloads the package from NuGet and runs it directly — no install step:
 
 ```bash
-dnx -v q --yes Sherlock.MCP.Server@2.15.0
+dnx -v q --yes Sherlock.MCP.Server@3.0.0
 ```
 
 `--yes` skips the interactive confirmation prompt, which an MCP client launching the server over stdio can't answer. `-v q` stops `dnx` from printing a "Skipping NuGet package signature verification." notice to stdout the first time it downloads a version, which would otherwise corrupt the MCP stream and fail that first connection. Both are `dnx` options, so they must come before the package id; anything after it is passed to the server. Pinning the version keeps launches reproducible; bump it when you want to upgrade. The package is published with the `McpServer` package type, so it is also listed as an MCP server on NuGet.org.
@@ -105,7 +106,7 @@ Teammates still need the .NET 10 SDK on their `PATH` for `dnx`.
 - Claude Code:
 
 ```bash
-claude mcp add sherlock -- dnx -v q --yes Sherlock.MCP.Server@2.15.0
+claude mcp add sherlock -- dnx -v q --yes Sherlock.MCP.Server@3.0.0
 ```
 
 - VS Code (`.vscode/mcp.json`):
@@ -116,7 +117,7 @@ claude mcp add sherlock -- dnx -v q --yes Sherlock.MCP.Server@2.15.0
     "sherlock": {
       "type": "stdio",
       "command": "dnx",
-      "args": ["-v", "q", "--yes", "Sherlock.MCP.Server@2.15.0"]
+      "args": ["-v", "q", "--yes", "Sherlock.MCP.Server@3.0.0"]
     }
   }
 }
@@ -251,7 +252,7 @@ You have access to an MCP server named "sherlock" that can analyze .NET assembli
 Enumerate members for a type
 
 ```text
-Analyze: /absolute/path/to/MyLib/bin/Debug/net9.0/MyLib.dll
+Analyze: /absolute/path/to/MyLib/bin/Debug/net10.0/MyLib.dll
 Type: MyNamespace.MyType
 List methods, including non-public, filter name contains "Async", include attributes, return JSON.
 ```
