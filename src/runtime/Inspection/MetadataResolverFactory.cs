@@ -32,6 +32,9 @@ internal static class MetadataResolverFactory
         if (assets == null && NuGetCacheProbe.TryParseCacheLayout(fullPath, out var consumingTfm, out var packageId))
             foreach (var dll in NuGetCacheProbe.EnumerateCandidateDependencyDlls(consumingTfm, packageId))
                 AddPath(paths, simpleNames, dll);
+        else if (framework.MissingFrameworks.Count > 0 && framework.TargetFramework is { } targetFramework)
+            foreach (var dll in NuGetCacheProbe.EnumerateCandidateDependencyDlls(targetFramework, excludePackageId: string.Empty))
+                AddPath(paths, simpleNames, dll);
 
         if (framework.Kind == FrameworkResolutionKind.ReferencePack)
             AddDllsFromDirectory(paths, simpleNames, FrameworkReferenceResolver.HostRuntimeDirectory());

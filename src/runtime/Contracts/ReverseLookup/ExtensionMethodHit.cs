@@ -6,4 +6,5 @@ public record ExtensionMethodHit(
     string MethodName,
     string Signature,
     string ExtendedTypeFriendlyName,
-    string? TypeMetadataName = null);
+    string? TypeMetadataName = null,
+    string MemberKind = "method");

@@ -9,6 +9,7 @@ using TypeAnalysisGenericParameterInfo = Sherlock.MCP.Runtime.Contracts.TypeAnal
 using TypeAnalysisTypeKind = Sherlock.MCP.Runtime.Contracts.TypeAnalysis.TypeKind;
 using TypeAnalysisAccessibilityLevel = Sherlock.MCP.Runtime.Contracts.TypeAnalysis.AccessibilityLevel;
 using TypeAnalysisGenericVariance = Sherlock.MCP.Runtime.Contracts.TypeAnalysis.GenericVariance;
+using Sherlock.MCP.Runtime.ExtensionMembers;
 
 namespace Sherlock.MCP.Runtime;
 
@@ -170,6 +171,7 @@ public class TypeAnalysisService : ITypeAnalysisService
         try
         {
             return parentType.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic)
+                .Where(t => !ExtensionMemberReader.IsSkeletonType(t))
                 .Select(GetTypeInfo)
                 .ToArray();
         }
@@ -187,7 +189,7 @@ public class TypeAnalysisService : ITypeAnalysisService
         try
         {
             types = context.GetTypes()
-                .Where(t => t.IsPublic || t.IsNestedPublic)
+                .Where(IsListedType)
                 .Select(GetTypeInfo)
                 .ToArray();
         }
@@ -197,7 +199,7 @@ public class TypeAnalysisService : ITypeAnalysisService
             if (unresolved.Length > 0)
                 throw new DependencyResolutionException(assemblyPath, unresolved);
             types = ex.Types
-                .Where(t => t != null && (t.IsPublic || t.IsNestedPublic))
+                .Where(t => t != null && IsListedType(t))
                 .Select(t => GetTypeInfo(t!))
                 .ToArray();
         }
@@ -213,6 +215,9 @@ public class TypeAnalysisService : ITypeAnalysisService
 
         return types;
     }
+
+    private static bool IsListedType(Type type) =>
+        (type.IsPublic || type.IsNestedPublic) && !ExtensionMemberReader.IsSkeletonType(type);
 
     private static string[] Combine(IReadOnlyList<string> existing, params string?[] extras)
     {

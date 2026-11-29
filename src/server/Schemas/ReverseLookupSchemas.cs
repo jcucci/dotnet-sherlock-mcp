@@ -39,6 +39,7 @@ public sealed record MethodHitItem
     [JsonPropertyName("declaringType")] public required string DeclaringType { get; init; }
     [JsonPropertyName("methodName")] public required string MethodName { get; init; }
     [JsonPropertyName("signature")] public required string Signature { get; init; }
+    [JsonPropertyName("memberKind")] public string? MemberKind { get; init; }
 }
 
 public sealed record ReferenceItem

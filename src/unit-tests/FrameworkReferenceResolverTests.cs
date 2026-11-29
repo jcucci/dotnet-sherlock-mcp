@@ -75,6 +75,26 @@ public sealed class FrameworkReferenceResolverTests : IDisposable
     }
 
     [Fact]
+    public void MissingPack_FillsAssembliesTheFrameworkWouldProvideFromTheNuGetCache()
+    {
+        var moved = Emit(".NETCoreApp,Version=v11.0", Path.Combine(NuGetRoot, "acme.moved", "11.0.0", "lib", "net11.0"),
+            "namespace Acme.Moved { public abstract class Service { } }", assemblyName: "Acme.Moved");
+        var app = Emit(".NETCoreApp,Version=v11.0", source: "namespace Fx { public sealed class Worker : Acme.Moved.Service { } }",
+            references: [.. PdbFixtures.PlatformReferences(), MetadataReference.CreateFromFile(moved)]);
+        NuGetCacheProbe.ResetCache();
+
+        var baseType = WithFakeRoots(() =>
+        {
+            var (resolver, framework) = MetadataResolverFactory.Create(app);
+            Assert.Equal(["Microsoft.NETCore.App"], framework.MissingFrameworks);
+            using var context = new System.Reflection.MetadataLoadContext(resolver, framework.CoreAssemblyName);
+            return context.LoadFromAssemblyPath(app).GetType("Fx.Worker")!.BaseType!.FullName;
+        });
+
+        Assert.Equal("Acme.Moved.Service", baseType);
+    }
+
+    [Fact]
     public void RuntimeConfig_AddsSharedFrameworkPacks()
     {
         var netCore = AddPack(NetCoreRef, "8.0.10", "net8.0");

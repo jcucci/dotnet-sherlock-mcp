@@ -1,6 +1,7 @@
 using System.Reflection;
 using Sherlock.MCP.Runtime.Contracts.ReverseLookup;
 using Sherlock.MCP.Runtime.Inspection;
+using Sherlock.MCP.Runtime.ExtensionMembers;
 
 namespace Sherlock.MCP.Runtime;
 
@@ -43,6 +44,7 @@ internal static class AssemblyScanner
             cancellationToken.ThrowIfCancellationRequested();
             if (t == null) continue;
             if (t.IsGenericParameter) continue;
+            if (ExtensionMemberReader.IsSkeletonType(t)) continue;
             if (!options.IncludeNonPublic && !t.IsPublic && !t.IsNestedPublic) continue;
             yield return t;
         }

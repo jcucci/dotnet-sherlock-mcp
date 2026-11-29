@@ -7,6 +7,7 @@ using Sherlock.MCP.Server.Middleware;
 using Sherlock.MCP.Server.Shared;
 using System.ComponentModel;
 using System.Reflection;
+using Sherlock.MCP.Runtime.ExtensionMembers;
 
 namespace Sherlock.MCP.Server.Tools;
 
@@ -92,11 +93,13 @@ public static class XmlDocTools
                 if (type == null) return ToolErrors.TypeNotFound(lease.Context, typeName);
                 var member = (MemberInfo?) type.GetMembers(BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Static)
                     .FirstOrDefault(m => string.Equals(m.Name, memberName, comparison));
-                if (member == null) return ToolErrors.MemberNotFound(type, memberName, message: $"Member '{memberName}' not found");
-                var info = xmlDocs.GetXmlDocsForMember(member);
+                var documented = member
+                    ?? ExtensionMemberReader.Read(type).Named(memberName, comparison).SelectMany(e => e.Implementations).FirstOrDefault();
+                if (documented == null) return ToolErrors.MemberNotFound(type, memberName, message: $"Member '{memberName}' not found");
+                var info = xmlDocs.GetXmlDocsForMember(documented);
                 return info == null
                     ? JsonHelpers.Error("XmlNotFound", "No XML docs found for member")
-                    : JsonHelpers.Envelope("xml.member", new { type = type.FullName, member = member.Name, docs = info });
+                    : JsonHelpers.Envelope("xml.member", new { type = type.FullName, member = member?.Name ?? memberName, docs = info });
             }, noCache);
         }
         catch (AmbiguousTypeNameException ex)

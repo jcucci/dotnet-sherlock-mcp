@@ -187,6 +187,7 @@ internal static class ApiSurfaceComparer
         AddFieldReasons(reasons, type, left, right);
         AddAccessorReasons(reasons, left, right);
         AddParameterReasons(reasons, left, right);
+        AddConstraintReasons(reasons, left, right);
         return reasons;
     }
 
@@ -257,6 +258,17 @@ internal static class ApiSurfaceComparer
             reasons.Add(new($"{accessor} accessibility reduced from {ApiVisibility.Name(left)} to {ApiVisibility.Name(right)}", Breaking: true));
         else
             reasons.Add(new($"{accessor} accessibility increased from {ApiVisibility.Name(left)} to {ApiVisibility.Name(right)}", Breaking: false));
+    }
+
+    private static void AddConstraintReasons(List<ApiChangeReason> reasons, ApiMemberSurface left, ApiMemberSurface right)
+    {
+        var before = left.Constraints ?? new Dictionary<string, string>();
+        var after = right.Constraints ?? new Dictionary<string, string>();
+        var label = left.Kind == "method" ? "generic constraint" : "extension receiver constraint";
+        reasons.AddRange(after.Where(c => !before.ContainsKey(c.Key))
+            .Select(c => new ApiChangeReason($"{label} added: {c.Value}", Breaking: true)));
+        reasons.AddRange(before.Where(c => !after.ContainsKey(c.Key))
+            .Select(c => new ApiChangeReason($"{label} removed: {c.Value}", Breaking: false)));
     }
 
     private static void AddParameterReasons(List<ApiChangeReason> reasons, ApiMemberSurface left, ApiMemberSurface right)

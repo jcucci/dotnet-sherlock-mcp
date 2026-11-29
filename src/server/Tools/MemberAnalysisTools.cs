@@ -10,6 +10,7 @@ using Sherlock.MCP.Server.Shared;
 using System.ComponentModel;
 using System.Reflection;
 using System.Text.Json;
+using Sherlock.MCP.Runtime.ExtensionMembers;
 
 namespace Sherlock.MCP.Server.Tools;
 
@@ -196,7 +197,7 @@ public static class MemberAnalysisTools
     private static readonly char[] KindSeparators = { ',', '|' };
 
     [McpServerTool(Title = "Get Type Members", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<TypeMembersData>))]
-    [Description("Lists the members of a type - methods, properties, fields, events and constructors - with filtering and pagination. Narrow with kinds (csv: method|property|field|event|constructor), nameContains and hasAttributeContains. Returns a lean summary ({ kind, name, signature }) by default; the C# signature already carries types, parameters and modifiers. Pass projection='full' for structured parameters[], attributes and modifier flags per kind (replaces get_all_type_members / analyze_type). Members are grouped by kind (constructors, properties, fields, events, methods) and sorted within each kind. Use get_type_info for type-level metadata and analyze_method for one method's overloads.")]
+    [Description("Lists the members of a type - methods, properties, fields, events and constructors - with filtering and pagination. Narrow with kinds (csv: method|property|field|event|constructor), nameContains and hasAttributeContains. Returns a lean summary ({ kind, name, signature }) by default; the C# signature already carries types, parameters and modifiers. Pass projection='full' for structured parameters[], attributes and modifier flags per kind (replaces get_all_type_members / analyze_type). On a static class with C# 14 extension blocks, extension methods, properties and indexers are listed as declared (not as their static implementation methods), after the kind's other members and grouped by receiver; they carry receiver (e.g. 'string s') and a signature starting with extension(...). includeStatic/includeInstance apply to extension members as declared: an extension(string s) member is an instance member even though it compiles to a static method. Members are grouped by kind (constructors, properties, fields, events, methods) and sorted within each kind. Use get_type_info for type-level metadata and analyze_method for one method's overloads.")]
     public static CallToolResult GetTypeMembers(
         IMemberAnalysisService memberAnalysisService,
         IInspectionContextProvider contexts,
@@ -300,8 +301,8 @@ public static class MemberAnalysisTools
                 var nextToken = nextOffset < page.Total ? TokenHelper.Make(nextOffset, salt) : null;
 
                 object members = normalizedProjection == "summary"
-                    ? page.Items.Select(m => new { kind = KindName(m.Kind), name = m.Name, signature = m.Signature }).ToArray()
-                    : page.Items.Select(FullMember).ToArray();
+                    ? page.Items.Select(m => WithReceiver(new { kind = KindName(m.Kind), name = m.Name, signature = m.Signature }, m.Receiver)).ToArray()
+                    : page.Items.Select(m => WithReceiver(FullMember(m), m.Receiver)).ToArray();
 
                 var membersJson = JsonSerializer.Serialize(members, JsonHelpers.DefaultOptions);
                 var result = new
@@ -344,6 +345,16 @@ public static class MemberAnalysisTools
     }
 
     private static string KindName(MemberKind kind) => kind.ToString().ToLowerInvariant();
+
+    private const int ReceiverPosition = 3;
+
+    private static object WithReceiver(object member, string? receiver)
+    {
+        if (receiver == null) return member;
+        var node = JsonSerializer.SerializeToNode(member, JsonHelpers.DefaultOptions)!.AsObject();
+        node.Insert(ReceiverPosition, "receiver", receiver);
+        return node;
+    }
 
     private static object FullMember(TypeMemberDetails member) => member switch
     {
@@ -481,7 +492,8 @@ public static class MemberAnalysisTools
                 MemberInfo? member = memberKind.ToLowerInvariant() switch
                 {
                     "method" => type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static).FirstOrDefault(m => string.Equals(m.Name, memberName, comparison)),
-                    "property" => type.GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static).FirstOrDefault(p => string.Equals(p.Name, memberName, comparison)),
+                    "property" => type.GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static).FirstOrDefault(p => string.Equals(p.Name, memberName, comparison))
+                        ?? ExtensionMemberReader.Read(type).Named(memberName, comparison).Select(e => e.Skeleton).OfType<PropertyInfo>().FirstOrDefault(),
                     "field" => type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static).FirstOrDefault(f => string.Equals(f.Name, memberName, comparison)),
                     "event" => type.GetEvents(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static).FirstOrDefault(e => string.Equals(e.Name, memberName, comparison)),
                     "constructor" => type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static).FirstOrDefault() as MemberInfo,
@@ -489,7 +501,11 @@ public static class MemberAnalysisTools
                 };
                 if (member == null)
                     return ToolErrors.MemberNotFound(type, memberName, memberKind, message: $"Member '{memberName}' of kind '{memberKind}' not found");
-                var attrs = Sherlock.MCP.Runtime.AttributeUtils.FromMember(member);
+                if (member is MethodInfo implementation && ExtensionMemberReader.Read(type).ForImplementation(implementation) is { Skeleton: MethodInfo skeleton })
+                    member = skeleton;
+                var attrs = Sherlock.MCP.Runtime.AttributeUtils.FromMember(member)
+                    .Where(a => a.AttributeType != ExtensionMemberReader.MarkerAttribute)
+                    .ToArray();
                 return JsonHelpers.Envelope(
                     "member.attributes",
                     new { assemblyPath, typeName, memberKind, memberName, attributeCount = attrs.Length, attributes = attrs }

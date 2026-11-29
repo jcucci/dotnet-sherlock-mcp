@@ -1,0 +1,42 @@
+﻿{
+  "isError": false,
+  "hasStructuredContent": true,
+  "resourceLinks": [
+    {
+      "name": "Acme.Text.TextExtensions",
+      "uri": "sherlock://assembly/{Fixture}%2Fextensions%2FAcme.Text.dll/type/Acme.Text.TextExtensions"
+    }
+  ],
+  "payload": {
+    "kind": "search.members",
+    "version": "1.0.0",
+    "data": {
+      "assemblyPath": "{Fixture}/extensions/Acme.Text.dll",
+      "nameContains": "Blank",
+      "total": 2,
+      "count": 2,
+      "nextToken": null,
+      "pagination": {
+        "hasMore": false,
+        "recommendedPageSize": 2,
+        "estimatedTotalChars": "{Chars}",
+        "currentPageChars": "{Chars}",
+        "paginationAdvised": false
+      },
+      "results": [
+        {
+          "declaringType": "Acme.Text.TextExtensions",
+          "memberKind": "property",
+          "name": "Blank",
+          "signature": "extension(string) string Blank"
+        },
+        {
+          "declaringType": "Acme.Text.TextExtensions",
+          "memberKind": "property",
+          "name": "IsBlank",
+          "signature": "extension(string s) bool IsBlank"
+        }
+      ]
+    }
+  }
+}

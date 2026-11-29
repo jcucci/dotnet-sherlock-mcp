@@ -1,0 +1,98 @@
+﻿{
+  "isError": false,
+  "hasStructuredContent": true,
+  "resourceLinks": [],
+  "payload": {
+    "kind": "member.members",
+    "version": "1.0.0",
+    "data": {
+      "typeName": "Acme.Text.TextExtensions",
+      "assemblyPath": "{Fixture}/extensions/Acme.Text.dll",
+      "projection": "summary",
+      "kinds": [
+        "constructor",
+        "property",
+        "field",
+        "event",
+        "method"
+      ],
+      "total": 10,
+      "count": 10,
+      "countsByKind": {
+        "constructor": 0,
+        "property": 4,
+        "field": 0,
+        "event": 0,
+        "method": 6
+      },
+      "nextToken": null,
+      "pagination": {
+        "hasMore": false,
+        "recommendedPageSize": 10,
+        "estimatedTotalChars": "{Chars}",
+        "currentPageChars": "{Chars}",
+        "paginationAdvised": false
+      },
+      "members": [
+        {
+          "kind": "property",
+          "name": "IsBlank",
+          "signature": "extension(string s) public bool IsBlank { get; }",
+          "receiver": "string s"
+        },
+        {
+          "kind": "property",
+          "name": "Item",
+          "signature": "extension(string s) public char this[int index, bool fromEnd] { get; }",
+          "receiver": "string s"
+        },
+        {
+          "kind": "property",
+          "name": "Blank",
+          "signature": "extension(string) public static string Blank { get; }",
+          "receiver": "string"
+        },
+        {
+          "kind": "property",
+          "name": "FirstOrNone",
+          "signature": "extension<T>(List<T> list) where T : class public T FirstOrNone { get; }",
+          "receiver": "List<T> list"
+        },
+        {
+          "kind": "method",
+          "name": "Classic",
+          "signature": "public static int Classic(string s)"
+        },
+        {
+          "kind": "method",
+          "name": "Shout",
+          "signature": "public static int Shout(int value)"
+        },
+        {
+          "kind": "method",
+          "name": "Shout",
+          "signature": "extension(string s) public string Shout()",
+          "receiver": "string s"
+        },
+        {
+          "kind": "method",
+          "name": "Pair",
+          "signature": "extension(string) public static string Pair(string a, string b)",
+          "receiver": "string"
+        },
+        {
+          "kind": "method",
+          "name": "AddTwice",
+          "signature": "extension<T>(List<T> list) where T : class public void AddTwice(T item)",
+          "receiver": "List<T> list"
+        },
+        {
+          "kind": "method",
+          "name": "Fold",
+          "signature": "extension<T>(List<T> list) where T : class public TResult Fold<TResult>(TResult seed, Func<TResult, T, TResult> step)",
+          "receiver": "List<T> list"
+        }
+      ]
+    }
+  }
+}

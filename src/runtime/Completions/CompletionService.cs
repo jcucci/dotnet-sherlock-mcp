@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Reflection;
 using Sherlock.MCP.Runtime.Inspection;
+using Sherlock.MCP.Runtime.ExtensionMembers;
 
 namespace Sherlock.MCP.Runtime.Completions;
 
@@ -95,7 +96,7 @@ public sealed class CompletionService : ICompletionService
 
         return types
             .OfType<Type>()
-            .Where(type => type.IsPublic || type.IsNestedPublic)
+            .Where(type => (type.IsPublic || type.IsNestedPublic) && !ExtensionMemberReader.IsSkeletonType(type))
             .Select(type => type.FullName)
             .OfType<string>()
             .Distinct(StringComparer.Ordinal)

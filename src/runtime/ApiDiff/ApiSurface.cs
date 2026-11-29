@@ -52,6 +52,7 @@ internal sealed record ApiMemberSurface(
     int GetterVisibility,
     int SetterVisibility,
     bool IsInitOnly,
-    IReadOnlyList<ApiParameter> Parameters);
+    IReadOnlyList<ApiParameter> Parameters,
+    IReadOnlyDictionary<string, string>? Constraints = null);
 
 internal sealed record ApiParameter(string Name, string Modifier, bool IsParams, bool IsOptional, string? DefaultValue);

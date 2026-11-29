@@ -9,6 +9,7 @@ namespace Sherlock.MCP.Runtime;
 public class XmlDocService : IXmlDocService
 {
     private const int MaxCachedDocs = 32;
+    private const int MaxInheritDocHops = 4;
 
     private sealed record CachedDoc(long StampTicks, long Length, Dictionary<string, XElement> MembersById);
 
@@ -19,7 +20,7 @@ public class XmlDocService : IXmlDocService
         var doc = LoadDoc(type.Assembly);
         if (doc == null) return null;
         var id = $"T:{type.FullName}";
-        return doc.MembersById.TryGetValue(id, out var el) ? Extract(el) : null;
+        return doc.MembersById.TryGetValue(id, out var el) ? Extract(InheritanceChain(doc, el)) : null;
     }
 
     public XmlDocInfo? GetXmlDocsForMember(MemberInfo member)
@@ -28,7 +29,7 @@ public class XmlDocService : IXmlDocService
         if (doc == null) return null;
         var id = BuildMemberId(member);
         if (id != null && doc.MembersById.TryGetValue(id, out var el))
-            return Extract(el);
+            return Extract(InheritanceChain(doc, el));
 
         // Fallback for methods without signature resolution: first by name
         if (member is MethodBase mb && mb.DeclaringType?.FullName is string fullName)
@@ -39,7 +40,7 @@ public class XmlDocService : IXmlDocService
                 .OrderBy(p => p.Key, StringComparer.Ordinal)
                 .Select(p => p.Value)
                 .FirstOrDefault();
-            if (match != null) return Extract(match);
+            if (match != null) return Extract(InheritanceChain(doc, match));
         }
         return null;
     }
@@ -47,7 +48,7 @@ public class XmlDocService : IXmlDocService
     public XmlDocInfo? GetXmlDocsById(string assemblyPath, string memberId)
     {
         var doc = LoadDoc(Path.GetFullPath(assemblyPath));
-        return doc != null && doc.MembersById.TryGetValue(memberId, out var el) ? Extract(el) : null;
+        return doc != null && doc.MembersById.TryGetValue(memberId, out var el) ? Extract(InheritanceChain(doc, el)) : null;
     }
 
     public IReadOnlyCollection<string> GetDocumentedMemberIds(string assemblyPath) =>
@@ -119,16 +120,29 @@ public class XmlDocService : IXmlDocService
         }
     }
 
-    private static XmlDocInfo Extract(XElement el)
+    private static List<XElement> InheritanceChain(CachedDoc doc, XElement el)
     {
-        string? GetText(string name) => el.Element(name)?.Value?.Trim();
-        var summary = GetText("summary");
-        var remarks = GetText("remarks");
-        var returns = GetText("returns");
-        var @params = el.Elements("param")
+        var chain = new List<XElement> { el };
+        for (var hop = 0; hop < MaxInheritDocHops; hop++)
+        {
+            if ((string?)chain[^1].Element("inheritdoc")?.Attribute("cref") is not { } cref
+                || !doc.MembersById.TryGetValue(cref, out var target)
+                || chain.Contains(target))
+                break;
+            chain.Add(target);
+        }
+        return chain;
+    }
+
+    private static XmlDocInfo Extract(IReadOnlyList<XElement> chain)
+    {
+        string? GetText(string name) => chain.Select(el => el.Element(name)?.Value?.Trim()).FirstOrDefault(text => text != null);
+        var @params = chain
+            .SelectMany(el => el.Elements("param"))
             .Select(p => new XmlParamInfo((string?)p.Attribute("name") ?? string.Empty, (p.Value ?? string.Empty).Trim()))
+            .DistinctBy(p => p.Name, StringComparer.Ordinal)
             .ToArray();
-        return new XmlDocInfo(summary, remarks, returns, @params);
+        return new XmlDocInfo(GetText("summary"), GetText("remarks"), GetText("returns"), @params);
     }
 
     private static string? BuildMemberId(MemberInfo member)

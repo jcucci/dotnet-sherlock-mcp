@@ -12,6 +12,7 @@ using Sherlock.MCP.Runtime.Inspection;
 using Sherlock.MCP.Server.Middleware;
 using Sherlock.MCP.Server.Schemas;
 using Sherlock.MCP.Server.Shared;
+using Sherlock.MCP.Runtime.ExtensionMembers;
 
 namespace Sherlock.MCP.Server.Tools;
 
@@ -58,6 +59,7 @@ public static class ReflectionTools
                 {
                     allTypes = ex.Types.Where(t => t != null).Cast<Type>().ToArray();
                 }
+                allTypes = [.. allTypes.Where(t => !ExtensionMemberReader.IsSkeletonType(t))];
 
                 var offset = 0;
                 var salt = TokenHelper.MakeSalt(saltSeed);
@@ -359,6 +361,7 @@ public static class ReflectionTools
                 {
                     exportedTypes = ex.Types.Where(t => t != null).Cast<Type>().ToArray();
                 }
+                exportedTypes = [.. exportedTypes.Where(t => !ExtensionMemberReader.IsSkeletonType(t))];
 
                 var type = TypeNameResolver.Resolve(assembly, () => exportedTypes, typeName).OrThrowIfAmbiguous(typeName);
 
@@ -618,6 +621,7 @@ public static class ReflectionTools
                 {
                     exportedTypes = ex.Types.Where(t => t != null).Cast<Type>().ToArray();
                 }
+                exportedTypes = [.. exportedTypes.Where(t => !ExtensionMemberReader.IsSkeletonType(t))];
 
                 var type = TypeNameResolver.Resolve(assembly, () => exportedTypes, typeName).OrThrowIfAmbiguous(typeName);
                 if (type == null)
