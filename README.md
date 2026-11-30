@@ -38,25 +38,19 @@ This tool is essential for developers who want to harness LLM capabilities for:
 
 Sherlock runs on the .NET 10 runtime or later; its package ships `net10.0` and `net11.0` builds. Version 2.15.0 is the last release that runs on .NET 8 or .NET 9.
 
-### Run with dnx (.NET 10 SDK)
-
-With the .NET 10 SDK, `dnx` downloads the package from NuGet and runs it directly — no install step:
-
-```bash
-dnx -v q --yes Sherlock.MCP.Server@3.0.0
-```
-
-`--yes` skips the interactive confirmation prompt, which an MCP client launching the server over stdio can't answer. `-v q` stops `dnx` from printing a "Skipping NuGet package signature verification." notice to stdout the first time it downloads a version, which would otherwise corrupt the MCP stream and fail that first connection. Both are `dnx` options, so they must come before the package id; anything after it is passed to the server. Pinning the version keeps launches reproducible; bump it when you want to upgrade. The package is published with the `McpServer` package type, so it is also listed as an MCP server on NuGet.org.
-
-### Install as a global tool
-
-On the .NET 10 SDK or later, install the global tool from NuGet (adds `sherlock-mcp` to your PATH):
+With the .NET 10 SDK or later, install the global .NET tool from NuGet (adds `sherlock-mcp` to your `PATH`):
 
 ```bash
 dotnet tool install -g Sherlock.MCP.Server
 ```
 
-Alternatively, during development you can run the server locally:
+To upgrade an existing installation:
+
+```bash
+dotnet tool update -g Sherlock.MCP.Server
+```
+
+Alternatively, during development you can run the server locally from source:
 
 ```bash
 dotnet run --project src/server/Sherlock.MCP.Server.csproj
@@ -64,7 +58,58 @@ dotnet run --project src/server/Sherlock.MCP.Server.csproj
 
 ## Configure Your MCP Client
 
-Sherlock runs as a standard MCP server that communicates over stdio.
+Sherlock runs as a standard MCP server over stdio using the `sherlock-mcp` command. No arguments are required — the server self-registers all tools when launched.
+
+### CLI agents
+
+- **Claude Code**:
+
+```bash
+claude mcp add sherlock -- sherlock-mcp
+```
+
+- **OpenAI Codex CLI**:
+
+```bash
+codex mcp add sherlock -- sherlock-mcp
+```
+
+- **Gemini CLI**:
+
+```bash
+gemini mcp add sherlock sherlock-mcp
+```
+
+### JSON configuration
+
+**VS Code** (`.vscode/mcp.json`) and **Visual Studio** (`.mcp.json`):
+
+```json
+{
+  "servers": {
+    "sherlock": {
+      "type": "stdio",
+      "command": "sherlock-mcp"
+    }
+  }
+}
+```
+
+**Antigravity** (`agy` CLI, App, and IDE), **Cursor**, **Claude Desktop**, **Windsurf**, and other `mcpServers`-based clients:
+
+- Antigravity: `~/.gemini/config/mcp_config.json` (global) or `.agents/mcp_config.json` (workspace)
+- Cursor: `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (workspace)
+- Claude Desktop: `claude_desktop_config.json`
+
+```json
+{
+  "mcpServers": {
+    "sherlock": {
+      "command": "sherlock-mcp"
+    }
+  }
+}
+```
 
 ### Claude Code plugin
 
@@ -100,45 +145,6 @@ To offer the plugin to everyone working in a repository, commit the following to
 ```
 
 Teammates still need the .NET 10 SDK on their `PATH` for `dnx`.
-
-### Using dnx
-
-- Claude Code:
-
-```bash
-claude mcp add sherlock -- dnx -v q --yes Sherlock.MCP.Server@3.0.0
-```
-
-- VS Code (`.vscode/mcp.json`):
-
-```json
-{
-  "servers": {
-    "sherlock": {
-      "type": "stdio",
-      "command": "dnx",
-      "args": ["-v", "q", "--yes", "Sherlock.MCP.Server@3.0.0"]
-    }
-  }
-}
-```
-
-### Using the global tool
-
-- Cursor: Settings → MCP / Custom tools → Add tool → Command: `sherlock-mcp`
-- Claude Desktop / other MCP clients: Add a server entry pointing to the `sherlock-mcp` command. Example JSON entry (refer to your client’s docs for exact file location/format):
-
-```jsonc
-{
-  "servers": {
-    "sherlock": {
-      "command": "sherlock-mcp"
-    }
-  }
-}
-```
-
-No arguments are required. The server self-registers all tools when launched.
 
 ### Tool profiles
 
@@ -506,7 +512,7 @@ dotnet husky install
 
 ### Creating a Release
 
-Releases are cut from a pull request that bumps every version pin to the new version: `<Version>` in `src/server/Sherlock.MCP.Server.csproj`, both `version` fields in `server.json`, the Claude Code plugin's `version` in `plugins/sherlock/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`, the pinned `dnx` version in `plugins/sherlock/.mcp.json` and in this README, and the `CHANGELOG.md` heading (`[Unreleased]` → `[x.y.z] - date`). `server.json` is packed into the NuGet package as `.mcp/server.json`. Don't run `dotnet versionize` on top of that; it would bump the version again.
+Releases are cut from a pull request that bumps every version pin to the new version: `<Version>` in `src/server/Sherlock.MCP.Server.csproj`, both `version` fields in `server.json`, the Claude Code plugin's `version` in `plugins/sherlock/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`, the pinned `dnx` version in `plugins/sherlock/.mcp.json`, and the `CHANGELOG.md` heading (`[Unreleased]` → `[x.y.z] - date`). `server.json` is packed into the NuGet package as `.mcp/server.json`. Don't run `dotnet versionize` on top of that; it would bump the version again.
 
 After the PR merges, tag the merge commit on `main` and push the tag:
 
