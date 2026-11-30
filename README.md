@@ -38,7 +38,7 @@ This tool is essential for developers who want to harness LLM capabilities for:
 
 Sherlock runs on the .NET 10 runtime or later; its package ships `net10.0` and `net11.0` builds. Version 2.15.0 is the last release that runs on .NET 8 or .NET 9.
 
-Install the global .NET tool from NuGet (adds `sherlock-mcp` to your `PATH`):
+With the .NET 10 SDK or later, install the global .NET tool from NuGet (adds `sherlock-mcp` to your `PATH`):
 
 ```bash
 dotnet tool install -g Sherlock.MCP.Server
