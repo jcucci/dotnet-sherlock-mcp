@@ -112,6 +112,11 @@ public class ProjectAnalysisService : IProjectAnalysisService
     public async Task<ProjectOutputPaths> GetProjectOutputPathsAsync(string projectFilePath, string? configuration = null, CancellationToken cancellationToken = default)
     {
         EnsureProjectExists(projectFilePath);
+        if (configuration is not null)
+        {
+            ValidateOptionalPathSegment(configuration, nameof(configuration));
+            DotnetCliProjectEvaluator.ValidateGlobalProperty("Configuration", configuration);
+        }
         var configurations = Configurations(configuration);
         var (evaluation, evaluationInfo) = await EvaluateAsync(projectFilePath, NoGlobalProperties, FrameworkProperties, [], cancellationToken);
         if (evaluation is null)
@@ -485,37 +490,64 @@ public class ProjectAnalysisService : IProjectAnalysisService
 
     private static void ValidatePackageId(string packageId)
     {
-        if (string.IsNullOrWhiteSpace(packageId))
-            throw new ArgumentException("packageId must be provided.", nameof(packageId));
-        ValidatePathSegment(packageId, nameof(packageId));
-        foreach (var ch in packageId)
-            if (!IsValidNugetIdChar(ch))
-                throw new ArgumentException($"packageId contains invalid character '{ch}'. NuGet ids allow letters, digits, '.', '_', and '-'.", nameof(packageId));
+        if (!TryValidatePackageId(packageId, out var error))
+            throw new ArgumentException(error, nameof(packageId));
     }
 
     private static void ValidateOptionalPathSegment(string? value, string paramName)
     {
         if (value is null)
             return;
-        if (string.IsNullOrWhiteSpace(value))
-            throw new ArgumentException($"{paramName} must not be whitespace.", paramName);
-        ValidatePathSegment(value, paramName);
+        if (!TryValidatePathSegment(value, paramName, out var error))
+            throw new ArgumentException(error, paramName);
     }
 
-    private static void ValidatePathSegment(string value, string paramName)
+    private static bool TryValidatePackageId(string? packageId, out string? error)
     {
-        if (Path.IsPathRooted(value))
-            throw new ArgumentException($"{paramName} must not be a rooted path.", paramName);
-        if (value.IndexOfAny(PathSeparators) >= 0)
-            throw new ArgumentException($"{paramName} must not contain path separators.", paramName);
-        if (value == ".." || value == "." || value.Contains(".."))
-            throw new ArgumentException($"{paramName} must not contain parent-directory segments.", paramName);
-        if (value.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-            throw new ArgumentException($"{paramName} contains invalid path characters.", paramName);
+        if (string.IsNullOrWhiteSpace(packageId))
+        {
+            error = "packageId must be provided.";
+            return false;
+        }
+        if (!TryValidatePathSegment(packageId, nameof(packageId), out error))
+            return false;
+        foreach (var ch in packageId)
+        {
+            if (!IsValidNugetIdChar(ch))
+            {
+                error = $"packageId contains invalid character '{ch}'. NuGet ids allow letters, digits, '.', '_', and '-'.";
+                return false;
+            }
+        }
+        error = null;
+        return true;
+    }
+
+    private static bool TryValidatePathSegment(string? value, string paramName, out string? error)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            error = $"{paramName} must not be whitespace.";
+        else if (Path.IsPathRooted(value))
+            error = $"{paramName} must not be a rooted path.";
+        else if (value.IndexOfAny(PathSeparators) >= 0)
+            error = $"{paramName} must not contain path separators.";
+        else if (value == ".." || value == "." || value.Contains(".."))
+            error = $"{paramName} must not contain parent-directory segments.";
+        else if (value.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            error = $"{paramName} contains invalid path characters.";
+        else
+        {
+            error = null;
+            return true;
+        }
+        return false;
     }
 
     private static bool IsValidNugetIdChar(char ch) =>
         char.IsLetterOrDigit(ch) || ch == '.' || ch == '_' || ch == '-';
+
+    private static string EnsureTrailingSeparator(string path) =>
+        Path.EndsInDirectorySeparator(path) ? path : path + Path.DirectorySeparatorChar;
 
     private static string? PickHighestVersion(string[] versions)
     {
@@ -659,31 +691,38 @@ public class ProjectAnalysisService : IProjectAnalysisService
 
     private static async Task<string[]> ResolvePackageAssemblyPathsAsync(PackageReference package, string[] targetFrameworks)
     {
-        var assemblyPaths = new List<string>();
         var nugetCachePath = NuGetCacheProbe.GetCacheRoot();
-        if (Directory.Exists(nugetCachePath))
+        if (string.IsNullOrWhiteSpace(nugetCachePath) || !Directory.Exists(nugetCachePath))
+            return Array.Empty<string>();
+        if (!TryValidatePackageId(package.Name, out _) || !TryValidatePathSegment(package.Version, nameof(package.Version), out _))
+            return Array.Empty<string>();
+
+        var fullCacheRoot = Path.GetFullPath(nugetCachePath);
+        var cacheRootPrefix = EnsureTrailingSeparator(fullCacheRoot);
+        var packagePath = Path.GetFullPath(Path.Combine(
+            fullCacheRoot,
+            package.Name.ToLowerInvariant(),
+            package.Version.ToLowerInvariant()));
+        if (!packagePath.StartsWith(cacheRootPrefix, PathComparers.Comparison) || !Directory.Exists(packagePath))
+            return Array.Empty<string>();
+
+        var assemblyPaths = new List<string>();
+        var libPath = Path.Combine(packagePath, "lib");
+        if (Directory.Exists(libPath))
         {
-            var packagePath = Path.Combine(nugetCachePath, package.Name.ToLowerInvariant(), package.Version);
-            if (Directory.Exists(packagePath))
+            foreach (var framework in targetFrameworks)
             {
-                var libPath = Path.Combine(packagePath, "lib");
-                if (Directory.Exists(libPath))
-                {
-                    foreach (var framework in targetFrameworks)
-                    {
-                        var frameworkPaths = await FindBestMatchingFrameworkPathAsync(libPath, framework);
-                        assemblyPaths.AddRange(frameworkPaths);
-                    }
-                }
-                var refPath = Path.Combine(packagePath, "ref");
-                if (Directory.Exists(refPath))
-                {
-                    foreach (var framework in targetFrameworks)
-                    {
-                        var frameworkPaths = await FindBestMatchingFrameworkPathAsync(refPath, framework);
-                        assemblyPaths.AddRange(frameworkPaths);
-                    }
-                }
+                var frameworkPaths = await FindBestMatchingFrameworkPathAsync(libPath, framework);
+                assemblyPaths.AddRange(frameworkPaths);
+            }
+        }
+        var refPath = Path.Combine(packagePath, "ref");
+        if (Directory.Exists(refPath))
+        {
+            foreach (var framework in targetFrameworks)
+            {
+                var frameworkPaths = await FindBestMatchingFrameworkPathAsync(refPath, framework);
+                assemblyPaths.AddRange(frameworkPaths);
             }
         }
         return assemblyPaths.Distinct().ToArray();

@@ -30,8 +30,9 @@ jobs:
         run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
 
       - name: Verify release versions
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
         run: |
-          VERSION=${{ steps.version.outputs.VERSION }}
           SERVER_VERSION=$(jq -r '.version' server.json)
           PACKAGE_VERSION=$(jq -r '.packages[0].version' server.json)
           PROJECT_VERSION=$(sed -n -E 's|.*<Version>([^<]*)</Version>.*|\1|p' src/server/Sherlock.MCP.Server.csproj)
@@ -65,14 +66,15 @@ jobs:
         run: dotnet build src/Sherlock.MCP.slnx --configuration Release --no-restore
 
       - name: Test
-        run: dotnet test src/Sherlock.MCP.slnx --configuration Release --no-restore --verbosity normal
+        run: dotnet test src/Sherlock.MCP.slnx --configuration Release --no-build --verbosity normal
 
       - name: Pack
-        run: dotnet pack src/server/Sherlock.MCP.Server.csproj --configuration Release -o ./artifacts
+        run: dotnet pack src/server/Sherlock.MCP.Server.csproj --configuration Release --no-restore -o ./artifacts
 
       - name: Verify MCP server package
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
         run: |
-          VERSION=${{ steps.version.outputs.VERSION }}
           PACKAGE=./artifacts/Sherlock.MCP.Server.$VERSION.nupkg
           if ! unzip -l "$PACKAGE" | grep -q '\.mcp/server\.json$'; then
             echo "::error::$PACKAGE does not contain .mcp/server.json."
@@ -89,10 +91,16 @@ jobs:
 
       - name: Extract changelog for version
         id: changelog
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
         run: |
-          VERSION=${{ steps.version.outputs.VERSION }}
-          # Extract the section for this version from CHANGELOG.md
-          CHANGELOG=$(sed -n "/## \[$VERSION\]/,/## \[/p" CHANGELOG.md | sed '$d' | tail -n +2)
+          # Extract the section for this version from CHANGELOG.md without regex matching or dropping the last line at EOF
+          CHANGELOG=$(awk '
+            BEGIN { prefix = "## [" ENVIRON["VERSION"] "]" }
+            substr($0, 1, length(prefix)) == prefix { found = 1; next }
+            found && (/^## \[/ || /^\[[^\]]+\]: /) { exit }
+            found { print }
+          ' CHANGELOG.md)
           if [ -z "$CHANGELOG" ]; then
             CHANGELOG="Release v$VERSION"
           fi
@@ -121,11 +129,12 @@ jobs:
         run: dotnet nuget push ./artifacts/*.nupkg --api-key ${{ steps.nuget_login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
       - name: Wait for NuGet indexing
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
         run: |
-          VERSION=${{ steps.version.outputs.VERSION }}
           URL="https://api.nuget.org/v3-flatcontainer/sherlock.mcp.server/index.json"
           for i in $(seq 1 40); do
-            if curl -fsSL "$URL" | grep -q "\"$VERSION\""; then
+            if curl -fsSL "$URL" | grep -Fq "\"$VERSION\""; then
               echo "NuGet has indexed version $VERSION."
               exit 0
             fi
@@ -136,8 +145,28 @@ jobs:
           exit 1
 
       - name: Install mcp-publisher
+        env:
+          MCP_PUBLISHER_VERSION: v1.8.23
         run: |
-          curl -L "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" | tar xz mcp-publisher
+          case "$(uname -m)" in
+            x86_64)
+              ARCH="amd64"
+              EXPECTED_SHA256="d338561760933e87af6dfce4673b0b9e76d2bb7b954f8d090a9285a77a2d449c"
+              ;;
+            aarch64)
+              ARCH="arm64"
+              EXPECTED_SHA256="e51a5525015dafba9ec38a5a2efc624b9a224c0a5f6263332656b6e7ed53edf8"
+              ;;
+            *)
+              echo "::error::Unsupported architecture: $(uname -m)"
+              exit 1
+              ;;
+          esac
+          ARCHIVE="mcp-publisher_linux_${ARCH}.tar.gz"
+          curl -fsSL -o "$ARCHIVE" "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/${ARCHIVE}"
+          echo "${EXPECTED_SHA256}  ${ARCHIVE}" | sha256sum -c -
+          tar -xzf "$ARCHIVE" mcp-publisher
+          rm -f "$ARCHIVE"
 
       - name: Authenticate to MCP Registry
         run: ./mcp-publisher login github-oidc

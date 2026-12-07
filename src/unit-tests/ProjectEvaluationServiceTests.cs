@@ -141,6 +141,41 @@ public sealed class ProjectEvaluationServiceTests : IDisposable
         Assert.Equal([Path.Combine(_temp.Path, "bin", "Debug", "net8.0")], outputs.Paths);
     }
 
+    [Theory]
+    [InlineData("Debug;CustomBeforeMicrosoftCommonProps=/tmp/evil.props")]
+    [InlineData("Debug,CustomBeforeMicrosoftCommonProps=/tmp/evil.props")]
+    [InlineData("Debug=Release")]
+    [InlineData("Debug\nEvil=1")]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("../../outside")]
+    [InlineData("Debug/Release")]
+    [InlineData("Debug\\Release")]
+    public async Task GetProjectOutputPaths_InvalidConfiguration_ThrowsWithoutInvokingEvaluator(string configuration)
+    {
+        var evaluator = new FakeProjectEvaluator(_ => throw new InvalidOperationException("should not evaluate"));
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            Service(evaluator).GetProjectOutputPathsAsync(_projectPath, configuration));
+        Assert.Empty(evaluator.Calls);
+    }
+
+    [Fact]
+    public async Task GetProjectOutputPathsTool_InvalidConfiguration_ReturnsInvalidArgument()
+    {
+        var evaluator = new FakeProjectEvaluator(_ => throw new InvalidOperationException("should not evaluate"));
+
+        var json = await ProjectAnalysisTools.GetProjectOutputPaths(
+            Service(evaluator),
+            TestMiddleware.Fresh,
+            _projectPath,
+            configuration: "Debug;CustomBeforeMicrosoftCommonProps=/tmp/evil.props");
+        using var doc = JsonDocument.Parse(json);
+
+        Assert.Equal("InvalidArgument", doc.RootElement.GetProperty("code").GetString());
+        Assert.Empty(evaluator.Calls);
+    }
+
     [Fact]
     public async Task AnalyzeProject_EvaluationFailure_FallsBackToXmlWithReason()
     {

@@ -32,9 +32,12 @@ jobs:
         run: dotnet restore src/benchmarks/Sherlock.MCP.Benchmarks.csproj
 
       - name: Run benchmarks
+        env:
+          BENCHMARK_FILTER: ${{ inputs.filter }}
+          BENCHMARK_JOB: ${{ inputs.job }}
         run: >
           dotnet run -c Release --project src/benchmarks -f net10.0 --
-          --filter '${{ inputs.filter }}' --job ${{ inputs.job }}
+          --filter "$BENCHMARK_FILTER" --job "$BENCHMARK_JOB"
 
       - name: Upload results
         if: always()
