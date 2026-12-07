@@ -477,6 +477,302 @@ public class ProjectAnalysisServiceTests
         Assert.Equal("2.0.0-beta", result.ResolvedVersion);
     }
 
+    [Fact]
+    public async Task AnalyzeSolutionFile_WindowsBackslashesInSln_ResolvesFullPathCrossPlatform()
+    {
+        using var temp = new TempDir();
+        var projDir = Path.Combine(temp.Path, "src", "App");
+        Directory.CreateDirectory(projDir);
+        var expectedProjPath = Path.Combine(projDir, "App.csproj");
+        await File.WriteAllTextAsync(expectedProjPath, MinimalCsproj());
+
+        var slnPath = Path.Combine(temp.Path, "Win.sln");
+        var sln = "Project(\"{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}\") = \"App\", \"src\\App\\App.csproj\", \"{D2C1C5A0-9A7F-4B8C-9E7A-111111111111}\"\nEndProject\n";
+        await File.WriteAllTextAsync(slnPath, sln);
+
+        var projects = await _service.AnalyzeSolutionFileAsync(slnPath);
+
+        var project = Assert.Single(projects);
+        Assert.Equal(Path.GetFullPath(expectedProjPath), project.FullPath);
+        Assert.True(File.Exists(project.FullPath));
+    }
+
+    [Fact]
+    public async Task AnalyzeProjectFile_XmlFallback_NormalizesWindowsBackslashesInReferencesAndOutputPath()
+    {
+        using var temp = new TempDir();
+        var projDir = Path.Combine(temp.Path, "src", "App");
+        var otherDir = Path.Combine(temp.Path, "src", "Other");
+        Directory.CreateDirectory(projDir);
+        Directory.CreateDirectory(otherDir);
+        var otherProj = Path.Combine(otherDir, "Other.csproj");
+        await File.WriteAllTextAsync(otherProj, MinimalCsproj());
+
+        var projPath = Path.Combine(projDir, "App.csproj");
+        await File.WriteAllTextAsync(projPath, """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net10.0</TargetFramework>
+                <OutputPath>out\custom\</OutputPath>
+              </PropertyGroup>
+              <ItemGroup>
+                <ProjectReference Include="..\Other\Other.csproj" />
+              </ItemGroup>
+            </Project>
+            """);
+
+        var result = await _service.AnalyzeProjectFileAsync(projPath);
+
+        var reference = Assert.Single(result.ProjectReferences);
+        Assert.Equal("Other", reference.Name);
+        Assert.Equal(Path.GetFullPath(otherProj), reference.FullPath);
+        Assert.Equal([Path.GetFullPath(Path.Combine(projDir, "out", "custom"))], result.OutputPaths);
+    }
+
+    [Fact]
+    public async Task AnalyzeProjectFile_BareRelativePath_SucceedsWithoutThrowing()
+    {
+        var bareFileName = $"sherlock-bare-{Guid.NewGuid():N}.csproj";
+        var fullProjectPath = Path.Combine(Environment.CurrentDirectory, bareFileName);
+        var projectName = Path.GetFileNameWithoutExtension(bareFileName);
+        await File.WriteAllTextAsync(
+            fullProjectPath,
+            "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>");
+
+        try
+        {
+            var result = await _service.AnalyzeProjectFileAsync(bareFileName);
+            var outputs = await _service.GetProjectOutputPathsAsync(bareFileName, "Debug");
+
+            Assert.Equal(projectName, result.ProjectName);
+            Assert.Equal("net11.0", result.TargetFramework);
+            Assert.Equal(["net11.0"], result.TargetFrameworks);
+            Assert.Equal([Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, "bin", "Debug", "net11.0"))], outputs.Paths);
+        }
+        finally
+        {
+            try { File.Delete(fullProjectPath); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task AnalyzeProjectFile_XmlFallback_LegacyMsBuild2003Namespace_ParsesPropertiesAndReferences()
+    {
+        using var temp = new TempDir();
+        var projDir = Path.Combine(temp.Path, "src", "Legacy");
+        var libDir = Path.Combine(temp.Path, "src", "Lib");
+        Directory.CreateDirectory(projDir);
+        Directory.CreateDirectory(libDir);
+        await File.WriteAllTextAsync(Path.Combine(libDir, "Lib.csproj"), MinimalCsproj());
+
+        var projPath = Path.Combine(projDir, "Legacy.csproj");
+        await File.WriteAllTextAsync(projPath, """
+            <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+              <PropertyGroup>
+                <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+                <OutputType>Exe</OutputType>
+                <AssemblyName>Legacy.Tool</AssemblyName>
+                <RootNamespace>Legacy.Root</RootNamespace>
+              </PropertyGroup>
+              <ItemGroup>
+                <ProjectReference Include="..\Lib\Lib.csproj" />
+                <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+              </ItemGroup>
+            </Project>
+            """);
+
+        var result = await _service.AnalyzeProjectFileAsync(projPath);
+
+        Assert.Equal("net472", result.TargetFramework);
+        Assert.Equal(["net472"], result.TargetFrameworks);
+        Assert.Equal("Exe", result.OutputType);
+        Assert.Equal("Legacy.Tool", result.AssemblyName);
+        Assert.Equal("Legacy.Root", result.RootNamespace);
+        var projectRef = Assert.Single(result.ProjectReferences);
+        Assert.Equal("Lib", projectRef.Name);
+        Assert.Equal(Path.GetFullPath(Path.Combine(libDir, "Lib.csproj")), projectRef.FullPath);
+        var packageRef = Assert.Single(result.PackageReferences);
+        Assert.Equal("Newtonsoft.Json", packageRef.Name);
+        Assert.Equal("13.0.3", packageRef.Version);
+    }
+
+    [Fact]
+    public async Task AnalyzeProjectFile_XmlFallback_HandlesUpdateRemoveAndVersionOverride()
+    {
+        using var temp = new TempDir();
+        var projDir = Path.Combine(temp.Path, "App");
+        Directory.CreateDirectory(projDir);
+        var projPath = Path.Combine(projDir, "App.csproj");
+        await File.WriteAllTextAsync(projPath, """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net10.0</TargetFramework>
+              </PropertyGroup>
+              <ItemGroup>
+                <PackageReference Include="AttrOverride.Pkg" Version="1.0.0" VersionOverride="2.0.0" />
+                <PackageReference Include="AttrOverride.Pkg" />
+                <PackageReference Include="ChildOverride.Pkg">
+                  <Version>1.0.0</Version>
+                  <VersionOverride>2.5.0</VersionOverride>
+                </PackageReference>
+                <PackageReference Include="Updated.Pkg" Version="1.0.0" />
+                <PackageReference Update="Updated.Pkg" Version="1.5.0" />
+                <PackageReference Update="Implicit.Pkg" PrivateAssets="all" />
+                <PackageReference Include="Removed.Pkg" Version="1.0.0" />
+                <PackageReference Remove="Removed.Pkg" />
+                <ProjectReference Include="..\Keep\Keep.csproj" />
+                <ProjectReference Update="..\Keep\Keep.csproj" Private="false" />
+                <ProjectReference Include="..\Drop\Drop.csproj" />
+                <ProjectReference Remove="..\Drop\Drop.csproj" />
+              </ItemGroup>
+            </Project>
+            """);
+
+        var result = await _service.AnalyzeProjectFileAsync(projPath);
+
+        Assert.Equal(
+            ["AttrOverride.Pkg@2.0.0", "ChildOverride.Pkg@2.5.0", "Updated.Pkg@1.5.0"],
+            result.PackageReferences.Select(p => $"{p.Name}@{p.Version}"));
+        var projectRef = Assert.Single(result.ProjectReferences);
+        Assert.Equal("Keep", projectRef.Name);
+    }
+
+    [Fact]
+    public async Task FindAssemblyInNugetCache_LegacyTfms_DoNotOutrankNetCoreAppOrNetStandard()
+    {
+        using var cache = new TempDir();
+        SeedPackage(cache.Path, "Legacy.Mix", "1.0.0", "netcore45");
+        SeedPackage(cache.Path, "Legacy.Mix", "1.0.0", "net40-client");
+        SeedPackage(cache.Path, "Legacy.Mix", "1.0.0", "netstandard2.1");
+        SeedPackage(cache.Path, "Legacy.Mix", "1.0.0", "netcoreapp3.1");
+        using var _ = new EnvVar("NUGET_PACKAGES", cache.Path);
+
+        var result = await _service.FindAssemblyInNugetCacheAsync("Legacy.Mix", "1.0.0");
+
+        Assert.Null(result.Failure);
+        Assert.Equal("netcoreapp3.1", result.ResolvedTfm);
+    }
+
+    [Fact]
+    public async Task FindAssemblyInNugetCache_OsSpecificTfm_DoesNotOutrankPlatformNeutral()
+    {
+        using var cache = new TempDir();
+        SeedPackage(cache.Path, "Platform.Pkg", "1.0.0", "net8.0");
+        SeedPackage(cache.Path, "Platform.Pkg", "1.0.0", "net9.0-android");
+        using var _ = new EnvVar("NUGET_PACKAGES", cache.Path);
+
+        var best = await _service.FindAssemblyInNugetCacheAsync("Platform.Pkg", "1.0.0");
+        var forNet9 = await _service.FindAssemblyInNugetCacheAsync("Platform.Pkg", "1.0.0", "net9.0");
+        var forAndroid = await _service.FindAssemblyInNugetCacheAsync("Platform.Pkg", "1.0.0", "net9.0-android");
+
+        Assert.Equal("net8.0", best.ResolvedTfm);
+        Assert.Equal("net8.0", forNet9.ResolvedTfm);
+        Assert.Equal("net9.0-android", forAndroid.ResolvedTfm);
+    }
+
+    [Fact]
+    public async Task FindAssemblyInNugetCache_DownLevelNetTfmAndNet48NetStandardCompatibility()
+    {
+        using var cache = new TempDir();
+        SeedPackage(cache.Path, "Compat.Pkg", "1.0.0", "net8.0");
+        SeedPackage(cache.Path, "Compat.Pkg", "1.0.0", "netstandard2.1");
+        using var _ = new EnvVar("NUGET_PACKAGES", cache.Path);
+
+        var forNet10 = await _service.FindAssemblyInNugetCacheAsync("Compat.Pkg", "1.0.0", "net10.0");
+        var forNet10Upper = await _service.FindAssemblyInNugetCacheAsync("Compat.Pkg", "1.0.0", "NET10.0");
+        var forNet48 = await _service.FindAssemblyInNugetCacheAsync("Compat.Pkg", "1.0.0", "net48");
+
+        Assert.Equal("net8.0", forNet10.ResolvedTfm);
+        Assert.Equal("net8.0", forNet10Upper.ResolvedTfm);
+        Assert.Equal(NugetLookupFailure.AssemblyNotFound, forNet48.Failure);
+    }
+
+    [Fact]
+    public async Task FindAssemblyInNugetCache_SemVerPrereleaseAndBuildMetadata_PicksHighest()
+    {
+        using var cache = new TempDir();
+        SeedPackage(cache.Path, "PreOrder.Pkg", "1.0.0-preview.2", "net10.0");
+        SeedPackage(cache.Path, "PreOrder.Pkg", "1.0.0-preview.10", "net10.0");
+        SeedPackage(cache.Path, "Meta.Pkg", "9.0.0", "net10.0");
+        SeedPackage(cache.Path, "Meta.Pkg", "10.0.0+abc-def", "net10.0");
+        using var _ = new EnvVar("NUGET_PACKAGES", cache.Path);
+
+        var preResult = await _service.FindAssemblyInNugetCacheAsync("PreOrder.Pkg");
+        var metaResult = await _service.FindAssemblyInNugetCacheAsync("Meta.Pkg");
+
+        Assert.Equal("1.0.0-preview.10", preResult.ResolvedVersion);
+        Assert.Equal("10.0.0+abc-def", metaResult.ResolvedVersion);
+    }
+
+    [Fact]
+    public async Task FindAssemblyInNugetCache_ReferenceOnlyPackage_ResolvesFromRefDirectory()
+    {
+        using var cache = new TempDir();
+        var refTfmDir = Path.Combine(cache.Path, "refonly.pkg", "1.0.0", "ref", "net10.0");
+        Directory.CreateDirectory(refTfmDir);
+        await File.WriteAllBytesAsync(Path.Combine(refTfmDir, "RefOnly.Pkg.dll"), [0x4D, 0x5A]);
+        var libPlaceholderDir = Path.Combine(cache.Path, "refonly.pkg", "1.0.0", "lib", "net10.0");
+        Directory.CreateDirectory(libPlaceholderDir);
+        await File.WriteAllTextAsync(Path.Combine(libPlaceholderDir, "_._"), "");
+        using var _ = new EnvVar("NUGET_PACKAGES", cache.Path);
+
+        var result = await _service.FindAssemblyInNugetCacheAsync("RefOnly.Pkg", "1.0.0");
+
+        Assert.Null(result.Failure);
+        Assert.Equal("net10.0", result.ResolvedTfm);
+        Assert.EndsWith(Path.Combine("ref", "net10.0", "RefOnly.Pkg.dll"), result.FoundAssembly);
+    }
+
+    [Fact]
+    public async Task FindAssemblyInNugetCache_PrefersLibOverRef_WhenBothExistForSameTfm()
+    {
+        using var cache = new TempDir();
+        SeedPackage(cache.Path, "Dual.Pkg", "1.0.0", "net10.0");
+        var refTfmDir = Path.Combine(cache.Path, "dual.pkg", "1.0.0", "ref", "net10.0");
+        Directory.CreateDirectory(refTfmDir);
+        await File.WriteAllBytesAsync(Path.Combine(refTfmDir, "Dual.Pkg.dll"), [0x4D, 0x5A]);
+        using var _ = new EnvVar("NUGET_PACKAGES", cache.Path);
+
+        var result = await _service.FindAssemblyInNugetCacheAsync("Dual.Pkg", "1.0.0", "net10.0");
+
+        Assert.Null(result.Failure);
+        Assert.EndsWith(Path.Combine("lib", "net10.0", "Dual.Pkg.dll"), result.FoundAssembly);
+    }
+
+    [Fact]
+    public async Task ResolvePackageReferences_UsesProperTfmCompatibility()
+    {
+        using var temp = new TempDir();
+        using var cache = new TempDir();
+        SeedPackage(cache.Path, "DownLevel.Pkg", "1.0.0", "net8.0");
+        SeedPackage(cache.Path, "Std21.Pkg", "1.0.0", "netstandard2.1");
+        using var _ = new EnvVar("NUGET_PACKAGES", cache.Path);
+
+        var net10Proj = Path.Combine(temp.Path, "Modern.csproj");
+        await File.WriteAllTextAsync(net10Proj, """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+              <ItemGroup><PackageReference Include="DownLevel.Pkg" Version="1.0.0" /></ItemGroup>
+            </Project>
+            """);
+
+        var net48Proj = Path.Combine(temp.Path, "Desktop.csproj");
+        await File.WriteAllTextAsync(net48Proj, """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup><TargetFramework>net48</TargetFramework></PropertyGroup>
+              <ItemGroup><PackageReference Include="Std21.Pkg" Version="1.0.0" /></ItemGroup>
+            </Project>
+            """);
+
+        var modernResolved = Assert.Single((await _service.ResolvePackageReferencesAsync(net10Proj)).Packages);
+        var desktopResolved = Assert.Single((await _service.ResolvePackageReferencesAsync(net48Proj)).Packages);
+
+        Assert.True(modernResolved.IsResolved);
+        Assert.Contains(modernResolved.AssemblyPaths, p => p.EndsWith(Path.Combine("lib", "net8.0", "DownLevel.Pkg.dll"), StringComparison.OrdinalIgnoreCase));
+        Assert.False(desktopResolved.IsResolved);
+        Assert.Empty(desktopResolved.AssemblyPaths);
+    }
+
     private static void SeedPackage(string cacheRoot, string packageId, string version, string tfm)
     {
         var tfmDir = Path.Combine(cacheRoot, packageId.ToLowerInvariant(), version, "lib", tfm);

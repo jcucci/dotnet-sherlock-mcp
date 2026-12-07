@@ -15,6 +15,27 @@ internal static class NuGetVersions
     public static string[] SortDescending(IEnumerable<string> versions) =>
         versions.OrderByDescending(v => v, Comparer).ToArray();
 
+    public static bool IsPrerelease(string raw) =>
+        PrereleaseLabel(raw).Length > 0;
+
+    public static string? PickHighest(IEnumerable<string> versions)
+    {
+        var list = versions as IReadOnlyList<string> ?? versions.ToArray();
+        if (list.Count == 0)
+            return null;
+
+        var parsed = list.Where(v => TryParse(v) is not null).ToArray();
+        if (parsed.Length > 0)
+        {
+            return parsed
+                .OrderBy(v => IsPrerelease(v) ? 1 : 0)
+                .ThenByDescending(v => v, Comparer)
+                .First();
+        }
+
+        return list.OrderByDescending(v => v, StringComparer.OrdinalIgnoreCase).First();
+    }
+
     public static int Compare(string? left, string? right)
     {
         if (ReferenceEquals(left, right)) return 0;

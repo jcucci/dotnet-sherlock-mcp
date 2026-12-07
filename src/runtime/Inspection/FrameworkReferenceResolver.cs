@@ -269,7 +269,7 @@ public static class FrameworkReferenceResolver
             ? pinned
             : candidates
                 .Where(candidate => NuGetVersions.TryParse(candidate.Version) is { } version && accepts(version))
-                .OrderBy(candidate => candidate.Version.Contains('-') ? 1 : 0)
+                .OrderBy(candidate => NuGetVersions.IsPrerelease(candidate.Version) ? 1 : 0)
                 .ThenByDescending(candidate => candidate.Version, NuGetVersions.Comparer)
                 .FirstOrDefault();
 

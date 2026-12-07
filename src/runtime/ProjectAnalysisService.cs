@@ -14,6 +14,7 @@ namespace Sherlock.MCP.Runtime;
 public class ProjectAnalysisService : IProjectAnalysisService
 {
     private const string DefaultTargetFramework = "net10.0";
+    internal const int DefaultMaxConcurrentEvaluations = 4;
 
     private static readonly Regex SolutionProjectRegex = new(
         @"Project\(""\{(?<TypeGuid>[A-F0-9\-]+)\}""\)\s*=\s*""(?<Name>[^""]+)""\s*,\s*""(?<Path>[^""]+)""\s*,\s*""\{(?<Guid>[A-F0-9\-]+)\}""",
@@ -57,9 +58,10 @@ public class ProjectAnalysisService : IProjectAnalysisService
         {
             throw new FileNotFoundException($"Solution file not found: {solutionFilePath}");
         }
-        var solutionDirectory = Path.GetDirectoryName(solutionFilePath) ?? string.Empty;
-        var content = await File.ReadAllTextAsync(solutionFilePath, cancellationToken);
-        return Path.GetExtension(solutionFilePath).Equals(".slnx", StringComparison.OrdinalIgnoreCase)
+        var fullSolutionPath = Path.GetFullPath(solutionFilePath);
+        var solutionDirectory = Path.GetDirectoryName(fullSolutionPath) ?? string.Empty;
+        var content = await File.ReadAllTextAsync(fullSolutionPath, cancellationToken);
+        return Path.GetExtension(fullSolutionPath).Equals(".slnx", StringComparison.OrdinalIgnoreCase)
             ? ParseSlnxProjects(content, solutionDirectory)
             : ParseSlnProjects(content, solutionDirectory);
     }
@@ -78,7 +80,8 @@ public class ProjectAnalysisService : IProjectAnalysisService
             {
                 continue;
             }
-            var fullPath = Path.GetFullPath(Path.Combine(solutionDirectory, relativePath));
+            var normalized = NormalizePathSeparators(relativePath);
+            var fullPath = Path.GetFullPath(Path.Combine(solutionDirectory, normalized));
             projects.Add(new ProjectInfo(
                 name,
                 relativePath,
@@ -94,14 +97,14 @@ public class ProjectAnalysisService : IProjectAnalysisService
     {
         var doc = XDocument.Parse(content);
         var projects = new List<ProjectInfo>();
-        foreach (var element in doc.Descendants("Project"))
+        foreach (var element in DescendantsByLocalName(doc, "Project"))
         {
             var relativePath = element.Attribute("Path")?.Value;
             if (string.IsNullOrWhiteSpace(relativePath))
                 continue;
             if (!SupportedProjectExtensions.Any(ext => relativePath.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
                 continue;
-            var normalized = relativePath.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
+            var normalized = NormalizePathSeparators(relativePath);
             var fullPath = Path.GetFullPath(Path.Combine(solutionDirectory, normalized));
             projects.Add(new ProjectInfo(
                 Path.GetFileNameWithoutExtension(normalized),
@@ -117,14 +120,15 @@ public class ProjectAnalysisService : IProjectAnalysisService
     public async Task<ProjectAnalysisResult> AnalyzeProjectFileAsync(string projectFilePath, CancellationToken cancellationToken = default)
     {
         EnsureProjectExists(projectFilePath);
-        var (evaluation, evaluationInfo) = await EvaluateAsync(projectFilePath, NoGlobalProperties, ProjectProperties, ProjectItems, cancellationToken);
+        var fullProjectPath = Path.GetFullPath(projectFilePath);
+        var (evaluation, evaluationInfo) = await EvaluateAsync(fullProjectPath, NoGlobalProperties, ProjectProperties, ProjectItems, cancellationToken);
         if (evaluation is null)
-            return await AnalyzeFromXmlAsync(projectFilePath, evaluationInfo, cancellationToken);
+            return await AnalyzeFromXmlAsync(fullProjectPath, evaluationInfo, cancellationToken);
 
-        var analysis = AnalyzeFromEvaluation(projectFilePath, evaluation);
-        var outputs = await EvaluateOutputPathsAsync(projectFilePath, Configurations(null), OutputFrameworks(evaluation), cancellationToken);
+        var analysis = AnalyzeFromEvaluation(fullProjectPath, evaluation);
+        var outputs = await EvaluateOutputPathsAsync(fullProjectPath, Configurations(null), OutputFrameworks(evaluation), cancellationToken);
         return outputs.Paths is null
-            ? await AnalyzeFromXmlAsync(projectFilePath, ProjectEvaluationInfo.Xml(outputs.FailureReason!), cancellationToken)
+            ? await AnalyzeFromXmlAsync(fullProjectPath, ProjectEvaluationInfo.Xml(outputs.FailureReason!), cancellationToken)
             : analysis with { OutputPaths = outputs.Paths, Evaluation = ProjectEvaluationInfo.MsBuild };
     }
 
@@ -136,18 +140,19 @@ public class ProjectAnalysisService : IProjectAnalysisService
             ValidateOptionalPathSegment(configuration, nameof(configuration));
             DotnetCliProjectEvaluator.ValidateGlobalProperty("Configuration", configuration);
         }
+        var fullProjectPath = Path.GetFullPath(projectFilePath);
         var configurations = Configurations(configuration);
-        var (evaluation, evaluationInfo) = await EvaluateAsync(projectFilePath, NoGlobalProperties, FrameworkProperties, [], cancellationToken);
+        var (evaluation, evaluationInfo) = await EvaluateAsync(fullProjectPath, NoGlobalProperties, FrameworkProperties, [], cancellationToken);
         if (evaluation is null)
-            return await XmlOutputPathsAsync(projectFilePath, configurations, evaluationInfo, cancellationToken);
+            return await XmlOutputPathsAsync(fullProjectPath, configurations, evaluationInfo, cancellationToken);
 
-        var outputs = await EvaluateOutputPathsAsync(projectFilePath, configurations, OutputFrameworks(evaluation), cancellationToken);
+        var outputs = await EvaluateOutputPathsAsync(fullProjectPath, configurations, OutputFrameworks(evaluation), cancellationToken);
         if (outputs.Paths is null)
-            return await XmlOutputPathsAsync(projectFilePath, configurations, ProjectEvaluationInfo.Xml(outputs.FailureReason!), cancellationToken);
+            return await XmlOutputPathsAsync(fullProjectPath, configurations, ProjectEvaluationInfo.Xml(outputs.FailureReason!), cancellationToken);
 
         var assemblyName = outputs.AssemblyName
             ?? evaluation.GetProperty("AssemblyName")
-            ?? Path.GetFileNameWithoutExtension(projectFilePath);
+            ?? Path.GetFileNameWithoutExtension(fullProjectPath);
         return new ProjectOutputPaths(outputs.Paths, ProjectEvaluationInfo.MsBuild, assemblyName);
     }
 
@@ -207,8 +212,9 @@ public class ProjectAnalysisService : IProjectAnalysisService
         string? assemblyName = null,
         CancellationToken cancellationToken = default)
     {
-        var projectName = Path.GetFileNameWithoutExtension(projectFilePath);
-        var effectiveAssemblyName = await ResolveAssemblyNameAsync(projectFilePath, assemblyName, cancellationToken);
+        var fullProjectPath = Path.GetFullPath(projectFilePath);
+        var projectName = Path.GetFileNameWithoutExtension(fullProjectPath);
+        var effectiveAssemblyName = await ResolveAssemblyNameAsync(fullProjectPath, assemblyName, cancellationToken);
         var files = new List<string>();
         var stampPaths = new List<string>();
         var seenDirs = new HashSet<string>(PathComparers.Comparer);
@@ -271,24 +277,82 @@ public class ProjectAnalysisService : IProjectAnalysisService
         string?[] frameworks,
         CancellationToken cancellationToken)
     {
-        var evaluations = configurations
+        var requests = configurations
             .SelectMany(configuration => frameworks.Select(framework => OutputGlobalProperties(configuration, framework)))
-            .Select(globalProperties => _evaluator!.EvaluateAsync(projectFilePath, globalProperties, OutputProperties, [], cancellationToken));
-        var results = await Task.WhenAll(evaluations);
-        var failure = results.FirstOrDefault(result => !result.Success);
-        if (failure is not null)
-            return (null, null, failure.FailureReason ?? "MSBuild evaluation failed");
+            .ToArray();
+        if (requests.Length == 0)
+            return (null, null, "MSBuild evaluation reported no TargetDir");
 
+        var results = new ProjectEvaluationResult?[requests.Length];
+        var maxConcurrency = Math.Min(DefaultMaxConcurrentEvaluations, requests.Length);
+        using var semaphore = new SemaphoreSlim(maxConcurrency, maxConcurrency);
+        using var failFastCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        string? firstFailure = null;
+
+        var tasks = requests.Select((globalProperties, index) => EvaluateOneOutputAsync(
+            projectFilePath, globalProperties, index, results, semaphore, failFastCts,
+            reason =>
+            {
+                Interlocked.CompareExchange(ref firstFailure, reason, null);
+                try { failFastCts.Cancel(); } catch (ObjectDisposedException) { }
+            },
+            cancellationToken));
+
+        await Task.WhenAll(tasks);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (firstFailure is not null)
+            return (null, null, firstFailure);
+
+        var projectDirectory = Path.GetDirectoryName(Path.GetFullPath(projectFilePath))!;
         var paths = results
-            .Select(result => result.GetProperty("TargetDir"))
-            .Where(targetDir => targetDir is not null)
-            .Select(targetDir => Path.TrimEndingDirectorySeparator(Path.GetFullPath(targetDir!, Path.GetDirectoryName(Path.GetFullPath(projectFilePath))!)))
-            .Distinct(StringComparer.Ordinal)
+            .Where(result => result is not null)
+            .Select(result => result!.GetProperty("TargetDir"))
+            .Where(targetDir => !string.IsNullOrWhiteSpace(targetDir))
+            .Select(targetDir => Path.TrimEndingDirectorySeparator(Path.GetFullPath(NormalizePathSeparators(targetDir!), projectDirectory)))
+            .Distinct(PathComparers.Comparer)
             .ToArray();
         var assemblyName = results
-            .Select(result => result.GetProperty("AssemblyName") ?? AssemblyNameFromTargetPath(result.GetProperty("TargetPath")))
+            .Where(result => result is not null)
+            .Select(result => result!.GetProperty("AssemblyName") ?? AssemblyNameFromTargetPath(result.GetProperty("TargetPath")))
             .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name));
         return paths.Length > 0 ? (paths, assemblyName, null) : (null, null, "MSBuild evaluation reported no TargetDir");
+    }
+
+    private async Task EvaluateOneOutputAsync(
+        string projectFilePath,
+        Dictionary<string, string> globalProperties,
+        int index,
+        ProjectEvaluationResult?[] results,
+        SemaphoreSlim semaphore,
+        CancellationTokenSource failFastCts,
+        Action<string> recordFailure,
+        CancellationToken callerToken)
+    {
+        var acquired = false;
+        try
+        {
+            await semaphore.WaitAsync(failFastCts.Token);
+            acquired = true;
+
+            var result = await _evaluator!.EvaluateAsync(projectFilePath, globalProperties, OutputProperties, [], failFastCts.Token);
+            results[index] = result;
+            if (!result.Success)
+                recordFailure(result.FailureReason ?? "MSBuild evaluation failed");
+        }
+        catch (OperationCanceledException) when (!callerToken.IsCancellationRequested)
+        {
+        }
+        catch
+        {
+            try { failFastCts.Cancel(); } catch (ObjectDisposedException) { }
+            throw;
+        }
+        finally
+        {
+            if (acquired)
+                semaphore.Release();
+        }
     }
 
     private static string? AssemblyNameFromTargetPath(string? targetPath) =>
@@ -310,7 +374,7 @@ public class ProjectAnalysisService : IProjectAnalysisService
         return new ProjectAnalysisResult(
             assemblyName,
             targetFramework,
-            targetFrameworks.Length > 0 ? targetFrameworks : [targetFramework],
+            targetFrameworks,
             evaluation.GetProperty("OutputType") ?? "Library",
             assemblyName,
             evaluation.GetProperty("RootNamespace") ?? assemblyName,
@@ -335,10 +399,14 @@ public class ProjectAnalysisService : IProjectAnalysisService
     {
         var projectDirectory = Path.GetDirectoryName(Path.GetFullPath(projectFilePath)) ?? string.Empty;
         return evaluation.GetItems("ProjectReference")
-            .Select(item => new ProjectReference(
-                Path.GetFileNameWithoutExtension(item.Identity.Replace('\\', '/')),
-                item.Identity,
-                item.GetMetadata("FullPath") ?? Path.GetFullPath(Path.Combine(projectDirectory, item.Identity))))
+            .Select(item =>
+            {
+                var normalizedIdentity = NormalizePathSeparators(item.Identity);
+                return new ProjectReference(
+                    Path.GetFileNameWithoutExtension(normalizedIdentity),
+                    item.Identity,
+                    item.GetMetadata("FullPath") ?? Path.GetFullPath(Path.Combine(projectDirectory, normalizedIdentity)));
+            })
             .ToArray();
     }
 
@@ -354,7 +422,7 @@ public class ProjectAnalysisService : IProjectAnalysisService
             .DistinctBy(item => item.Identity, StringComparer.OrdinalIgnoreCase)
             .Select(item => new PackageReference(
                 item.Identity,
-                item.GetMetadata("Version") ?? item.GetMetadata("VersionOverride") ?? centralVersions.GetValueOrDefault(item.Identity) ?? string.Empty,
+                item.GetMetadata("VersionOverride") ?? item.GetMetadata("Version") ?? centralVersions.GetValueOrDefault(item.Identity) ?? string.Empty,
                 Array.Empty<string>(),
                 false))
             .ToArray();
@@ -362,32 +430,18 @@ public class ProjectAnalysisService : IProjectAnalysisService
 
     private static async Task<ProjectAnalysisResult> AnalyzeFromXmlAsync(string projectFilePath, ProjectEvaluationInfo evaluationInfo, CancellationToken cancellationToken)
     {
-        var projectDirectory = Path.GetDirectoryName(projectFilePath) ?? string.Empty;
-        var content = await File.ReadAllTextAsync(projectFilePath, cancellationToken);
+        var fullProjectPath = Path.GetFullPath(projectFilePath);
+        var projectDirectory = Path.GetDirectoryName(fullProjectPath) ?? string.Empty;
+        var content = await File.ReadAllTextAsync(fullProjectPath, cancellationToken);
         var doc = XDocument.Parse(content);
-        var propertyGroups = doc.Descendants("PropertyGroup");
+        var propertyGroups = DescendantsByLocalName(doc, "PropertyGroup").ToArray();
         var targetFrameworks = TargetFrameworksOf(doc, projectDirectory);
         var targetFramework = targetFrameworks[0];
         var outputType = GetPropertyValue(propertyGroups, "OutputType") ?? "Library";
-        var assemblyName = GetPropertyValue(propertyGroups, "AssemblyName") ?? Path.GetFileNameWithoutExtension(projectFilePath);
+        var assemblyName = GetPropertyValue(propertyGroups, "AssemblyName") ?? Path.GetFileNameWithoutExtension(fullProjectPath);
         var rootNamespace = GetPropertyValue(propertyGroups, "RootNamespace") ?? assemblyName;
-        var projectReferences = doc.Descendants("ProjectReference")
-            .Select(pr =>
-            {
-                var includePath = pr.Attribute("Include")?.Value ?? string.Empty;
-                var fullPath = Path.GetFullPath(Path.Combine(projectDirectory, includePath));
-                var name = Path.GetFileNameWithoutExtension(includePath);
-                return new ProjectReference(name, includePath, fullPath);
-            })
-            .ToArray();
-        var packageReferences = doc.Descendants("PackageReference")
-            .Select(pr => new PackageReference(
-                pr.Attribute("Include")?.Value ?? string.Empty,
-                pr.Attribute("Version")?.Value ?? GetChildElementValue(pr, "Version") ?? string.Empty,
-                Array.Empty<string>(),
-                false
-            ))
-            .ToArray();
+        var projectReferences = XmlProjectReferences(doc, projectDirectory);
+        var packageReferences = XmlPackageReferences(doc);
         var outputPaths = XmlOutputPaths(doc, projectDirectory, Configurations(null));
         return new ProjectAnalysisResult(
             assemblyName,
@@ -403,17 +457,93 @@ public class ProjectAnalysisService : IProjectAnalysisService
         );
     }
 
+    private static ProjectReference[] XmlProjectReferences(XDocument doc, string projectDirectory)
+    {
+        var references = new List<ProjectReference>();
+        foreach (var element in DescendantsByLocalName(doc, "ProjectReference"))
+        {
+            if (element.Attribute("Include")?.Value is { } includeValue)
+            {
+                foreach (var includePath in SplitList(includeValue))
+                {
+                    var normalized = NormalizePathSeparators(includePath);
+                    var fullPath = Path.GetFullPath(Path.Combine(projectDirectory, normalized));
+                    var name = Path.GetFileNameWithoutExtension(normalized);
+                    if (!references.Any(r => r.FullPath.Equals(fullPath, PathComparers.Comparison)))
+                        references.Add(new ProjectReference(name, includePath, fullPath));
+                }
+            }
+
+            if (element.Attribute("Remove")?.Value is { } removeValue)
+            {
+                foreach (var removePath in SplitList(removeValue))
+                {
+                    var normalized = NormalizePathSeparators(removePath);
+                    var fullPath = Path.GetFullPath(Path.Combine(projectDirectory, normalized));
+                    references.RemoveAll(r =>
+                        r.FullPath.Equals(fullPath, PathComparers.Comparison)
+                        || r.RelativePath.Equals(removePath, StringComparison.OrdinalIgnoreCase));
+                }
+            }
+        }
+        return references.ToArray();
+    }
+
+    private static PackageReference[] XmlPackageReferences(XDocument doc)
+    {
+        var packages = new List<PackageReference>();
+        foreach (var element in DescendantsByLocalName(doc, "PackageReference"))
+        {
+            var version = GetAttributeOrChildValue(element, "VersionOverride")
+                ?? GetAttributeOrChildValue(element, "Version");
+
+            if (element.Attribute("Include")?.Value is { } includeValue)
+            {
+                foreach (var packageId in SplitList(includeValue))
+                {
+                    var existingIndex = packages.FindIndex(p => p.Name.Equals(packageId, StringComparison.OrdinalIgnoreCase));
+                    if (existingIndex >= 0)
+                    {
+                        if (!string.IsNullOrEmpty(version))
+                            packages[existingIndex] = packages[existingIndex] with { Version = version };
+                    }
+                    else
+                    {
+                        packages.Add(new PackageReference(packageId, version ?? string.Empty, Array.Empty<string>(), false));
+                    }
+                }
+            }
+            else if (element.Attribute("Update")?.Value is { } updateValue && !string.IsNullOrEmpty(version))
+            {
+                foreach (var packageId in SplitList(updateValue))
+                {
+                    var existingIndex = packages.FindIndex(p => p.Name.Equals(packageId, StringComparison.OrdinalIgnoreCase));
+                    if (existingIndex >= 0)
+                        packages[existingIndex] = packages[existingIndex] with { Version = version };
+                }
+            }
+
+            if (element.Attribute("Remove")?.Value is { } removeValue)
+            {
+                foreach (var packageId in SplitList(removeValue))
+                    packages.RemoveAll(p => p.Name.Equals(packageId, StringComparison.OrdinalIgnoreCase));
+            }
+        }
+        return packages.ToArray();
+    }
+
     private static async Task<ProjectOutputPaths> XmlOutputPathsAsync(
         string projectFilePath,
         string[] configurations,
         ProjectEvaluationInfo evaluationInfo,
         CancellationToken cancellationToken)
     {
-        var projectDirectory = Path.GetDirectoryName(Path.GetFullPath(projectFilePath)) ?? string.Empty;
-        var content = await File.ReadAllTextAsync(projectFilePath, cancellationToken);
+        var fullProjectPath = Path.GetFullPath(projectFilePath);
+        var projectDirectory = Path.GetDirectoryName(fullProjectPath) ?? string.Empty;
+        var content = await File.ReadAllTextAsync(fullProjectPath, cancellationToken);
         var doc = XDocument.Parse(content);
         var paths = XmlOutputPaths(doc, projectDirectory, configurations);
-        var assemblyName = XmlAssemblyName(doc, projectDirectory, projectFilePath);
+        var assemblyName = XmlAssemblyName(doc, projectDirectory, fullProjectPath);
         return new ProjectOutputPaths(paths, evaluationInfo, assemblyName);
     }
 
@@ -421,7 +551,7 @@ public class ProjectAnalysisService : IProjectAnalysisService
     {
         foreach (var source in NearestDirectoryBuildProps(projectDirectory) is { } props ? [project, props] : new[] { project })
         {
-            var value = GetPropertyValue(source.Descendants("PropertyGroup"), "AssemblyName")?.Trim();
+            var value = GetPropertyValue(DescendantsByLocalName(source, "PropertyGroup"), "AssemblyName")?.Trim();
             if (!string.IsNullOrEmpty(value) && !value.Contains("$(", StringComparison.Ordinal))
                 return value;
         }
@@ -431,17 +561,22 @@ public class ProjectAnalysisService : IProjectAnalysisService
     private static string[] XmlOutputPaths(XDocument doc, string projectDirectory, string[] configurations)
     {
         var outputPaths = new List<string>();
-        var propertyGroups = doc.Descendants("PropertyGroup");
+        var seen = new HashSet<string>(PathComparers.Comparer);
+        var propertyGroups = DescendantsByLocalName(doc, "PropertyGroup").ToArray();
         var targetFrameworks = TargetFrameworksOf(doc, projectDirectory);
         var customOutputPath = GetPropertyValue(propertyGroups, "OutputPath");
+        var normalizedCustomOutputPath = string.IsNullOrWhiteSpace(customOutputPath)
+            ? null
+            : NormalizePathSeparators(customOutputPath.Trim());
         foreach (var config in configurations)
         {
             foreach (var framework in targetFrameworks)
             {
-                var outputPath = !string.IsNullOrEmpty(customOutputPath)
-                    ? Path.GetFullPath(Path.Combine(projectDirectory, customOutputPath))
-                    : Path.GetFullPath(Path.Combine(projectDirectory, "bin", config, framework));
-                if (!outputPaths.Contains(outputPath))
+                var rawPath = normalizedCustomOutputPath is not null
+                    ? Path.Combine(projectDirectory, normalizedCustomOutputPath)
+                    : Path.Combine(projectDirectory, "bin", config, framework);
+                var outputPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(rawPath));
+                if (seen.Add(outputPath))
                     outputPaths.Add(outputPath);
             }
         }
@@ -507,7 +642,7 @@ public class ProjectAnalysisService : IProjectAnalysisService
         }
         else
         {
-            resolvedVersion = PickHighestVersion(availableVersions);
+            resolvedVersion = NuGetVersions.PickHighest(availableVersions);
             if (resolvedVersion is null)
             {
                 return Task.FromResult(new NugetAssemblyLookup(
@@ -524,8 +659,16 @@ public class ProjectAnalysisService : IProjectAnalysisService
             }
         }
 
-        var libDir = Path.Combine(packageDir, resolvedVersion, "lib");
-        if (!Directory.Exists(libDir))
+        var versionDir = Path.Combine(packageDir, resolvedVersion);
+        var libTfmDirs = CollectTfmDirectoriesWithDlls(Path.Combine(versionDir, "lib"));
+        var refTfmDirs = CollectTfmDirectoriesWithDlls(Path.Combine(versionDir, "ref"));
+
+        var availableTfms = libTfmDirs.Keys
+            .Union(refTfmDirs.Keys, StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        if (availableTfms.Length == 0)
         {
             return Task.FromResult(new NugetAssemblyLookup(
                 packageId,
@@ -540,17 +683,9 @@ public class ProjectAnalysisService : IProjectAnalysisService
                 Failure: NugetLookupFailure.AssemblyNotFound));
         }
 
-        var availableTfms = Directory.GetDirectories(libDir)
-            .Where(d => Directory.EnumerateFiles(d, "*.dll", SearchOption.TopDirectoryOnly).Any())
-            .Select(Path.GetFileName)
-            .Where(n => !string.IsNullOrEmpty(n))
-            .Cast<string>()
-            .Order(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-
         var resolvedTfm = tfm is not null
-            ? PickCompatibleTfm(availableTfms, tfm)
-            : PickBestTfm(availableTfms);
+            ? TargetFrameworkNames.PickCompatible(availableTfms, tfm)
+            : TargetFrameworkNames.PickBest(availableTfms);
 
         if (resolvedTfm is null)
         {
@@ -567,7 +702,9 @@ public class ProjectAnalysisService : IProjectAnalysisService
                 Failure: NugetLookupFailure.AssemblyNotFound));
         }
 
-        var tfmDir = Path.Combine(libDir, resolvedTfm);
+        var tfmDir = libTfmDirs.TryGetValue(resolvedTfm, out var libTfmDir)
+            ? libTfmDir
+            : refTfmDirs[resolvedTfm];
         var dlls = Directory.GetFiles(tfmDir, "*.dll", SearchOption.TopDirectoryOnly);
         var foundAssembly = PickAssemblyForPackage(dlls, packageId);
 
@@ -647,86 +784,28 @@ public class ProjectAnalysisService : IProjectAnalysisService
     private static string EnsureTrailingSeparator(string path) =>
         Path.EndsInDirectorySeparator(path) ? path : path + Path.DirectorySeparatorChar;
 
-    private static string? PickHighestVersion(string[] versions)
-    {
-        if (versions.Length == 0)
-            return null;
-        var parsed = versions
-            .Select(v => (raw: v, parsed: NuGetVersions.TryParse(v), isStable: !v.Contains('-')))
-            .Where(p => p.parsed is not null)
-            .ToArray();
-        if (parsed.Length > 0)
-            return parsed
-                .OrderByDescending(p => p.isStable)
-                .ThenByDescending(p => p.parsed!)
-                .ThenByDescending(p => p.raw, StringComparer.OrdinalIgnoreCase)
-                .First().raw;
-        return versions.OrderByDescending(v => v, StringComparer.OrdinalIgnoreCase).First();
-    }
+    public static string? PickBestTargetFramework(IEnumerable<string> availableTfms) =>
+        TargetFrameworkNames.PickBest(availableTfms);
 
-    public static string? PickBestTargetFramework(IEnumerable<string> availableTfms) => PickBestTfm(availableTfms.ToArray());
-
-    private static string? PickBestTfm(string[] availableTfms)
+    private static Dictionary<string, string> CollectTfmDirectoriesWithDlls(string assetRoot)
     {
-        if (availableTfms.Length == 0)
-            return null;
-        var ranked = availableTfms
-            .Select(t => (raw: t, rank: RankTfm(t)))
-            .OrderBy(t => t.rank.family)
-            .ThenByDescending(t => t.rank.version)
-            .ThenBy(t => t.raw, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        return ranked[0].raw;
-    }
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (!Directory.Exists(assetRoot))
+            return result;
 
-    private static string? PickCompatibleTfm(string[] availableTfms, string requested)
-    {
-        var exact = availableTfms.FirstOrDefault(t => t.Equals(requested, StringComparison.OrdinalIgnoreCase));
-        if (exact is not null)
-            return exact;
-        var compatible = availableTfms
-            .Where(t => IsCompatibleFramework(t, requested))
-            .OrderByDescending(t => t, StringComparer.OrdinalIgnoreCase)
-            .FirstOrDefault();
-        return compatible;
-    }
-
-    private static (int family, Version version) RankTfm(string tfm)
-    {
-        var lower = tfm.ToLowerInvariant();
-        if (lower.StartsWith("net", StringComparison.Ordinal) && !lower.StartsWith("netstandard", StringComparison.Ordinal) && !lower.StartsWith("netcoreapp", StringComparison.Ordinal) && !lower.Contains("framework"))
+        foreach (var dir in Directory.GetDirectories(assetRoot))
         {
-            var rest = lower[3..];
-            if (IsFrameworkStyleTfm(rest))
-                return (3, ParseFrameworkStyleVersion(rest));
-            return (0, NuGetVersions.TryParse(rest) ?? new Version(0, 0));
+            var tfm = Path.GetFileName(dir);
+            if (string.IsNullOrEmpty(tfm))
+                continue;
+            if (Directory.EnumerateFiles(dir, "*.dll", SearchOption.TopDirectoryOnly).Any())
+                result.TryAdd(tfm, dir);
         }
-        if (lower.StartsWith("netcoreapp", StringComparison.Ordinal))
-            return (1, NuGetVersions.TryParse(lower[10..]) ?? new Version(0, 0));
-        if (lower.StartsWith("netstandard", StringComparison.Ordinal))
-            return (2, NuGetVersions.TryParse(lower[11..]) ?? new Version(0, 0));
-        return (4, new Version(0, 0));
+        return result;
     }
 
-    private static bool IsFrameworkStyleTfm(string rest)
-    {
-        if (rest.Length is not (2 or 3))
-            return false;
-        foreach (var ch in rest)
-            if (!char.IsDigit(ch))
-                return false;
-        return rest[0] is >= '1' and <= '4';
-    }
-
-    private static Version ParseFrameworkStyleVersion(string rest)
-    {
-        var major = rest[0] - '0';
-        var minor = rest[1] - '0';
-        if (rest.Length == 2)
-            return new Version(major, minor);
-        var patch = rest[2] - '0';
-        return new Version(major, minor, patch);
-    }
+    private static string NormalizePathSeparators(string path) =>
+        path.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
 
     private static string? PickAssemblyForPackage(string[] dlls, string packageId)
     {
@@ -742,13 +821,23 @@ public class ProjectAnalysisService : IProjectAnalysisService
     {
         foreach (var source in NearestDirectoryBuildProps(projectDirectory) is { } props ? [project, props] : new[] { project })
         {
-            var groups = source.Descendants("PropertyGroup").ToArray();
+            var groups = DescendantsByLocalName(source, "PropertyGroup").ToArray();
             if (LiteralFrameworks(GetPropertyValue(groups, "TargetFramework")) is [var single, ..])
                 return [single];
             if (LiteralFrameworks(GetPropertyValue(groups, "TargetFrameworks")) is { Length: > 0 } multiple)
                 return multiple;
+            if (LegacyTargetFrameworkVersion(GetPropertyValue(groups, "TargetFrameworkVersion")) is { } legacy)
+                return [legacy];
         }
         return [DefaultTargetFramework];
+    }
+
+    private static string? LegacyTargetFrameworkVersion(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Contains("$(", StringComparison.Ordinal))
+            return null;
+
+        return TargetFrameworkNames.ToShortName($".NETFramework,Version={value.Trim()}");
     }
 
     private static string[] LiteralFrameworks(string? value) =>
@@ -778,16 +867,26 @@ public class ProjectAnalysisService : IProjectAnalysisService
         return null;
     }
 
-    private static string? GetPropertyValue(IEnumerable<XElement> propertyGroups, string propertyName)
-    {
-        return propertyGroups
-            .SelectMany(pg => pg.Elements(propertyName))
-            .FirstOrDefault()?.Value;
-    }
+    private static IEnumerable<XElement> DescendantsByLocalName(XContainer container, string localName) =>
+        container.Descendants().Where(e => e.Name.LocalName.Equals(localName, StringComparison.Ordinal));
 
-    private static string? GetChildElementValue(XElement parent, string childName)
+    private static IEnumerable<XElement> ElementsByLocalName(XElement element, string localName) =>
+        element.Elements().Where(e => e.Name.LocalName.Equals(localName, StringComparison.Ordinal));
+
+    private static string? GetPropertyValue(IEnumerable<XElement> propertyGroups, string propertyName) =>
+        propertyGroups
+            .SelectMany(pg => ElementsByLocalName(pg, propertyName))
+            .Select(e => e.Value)
+            .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+
+    private static string? GetAttributeOrChildValue(XElement element, string name)
     {
-        return parent.Element(childName)?.Value;
+        var attribute = element.Attribute(name)?.Value;
+        if (!string.IsNullOrWhiteSpace(attribute))
+            return attribute.Trim();
+
+        var child = ElementsByLocalName(element, name).FirstOrDefault()?.Value;
+        return string.IsNullOrWhiteSpace(child) ? null : child.Trim();
     }
 
     private static async Task<string[]> ResolvePackageAssemblyPathsAsync(PackageReference package, string[] targetFrameworks)
@@ -833,40 +932,22 @@ public class ProjectAnalysisService : IProjectAnalysisService
     {
         if (!Directory.Exists(basePath))
             return Task.FromResult(Array.Empty<string>());
-        var assemblies = new List<string>();
-        var frameworks = Directory.GetDirectories(basePath).Select(Path.GetFileName).Where(f => f != null).Cast<string>();
-        var exactMatch = frameworks.FirstOrDefault(f => f.Equals(targetFramework, StringComparison.OrdinalIgnoreCase));
-        if (exactMatch != null)
-        {
-            var exactPath = Path.Combine(basePath, exactMatch);
-            assemblies.AddRange(Directory.GetFiles(exactPath, "*.dll", SearchOption.TopDirectoryOnly));
-            return Task.FromResult(assemblies.ToArray());
-        }
-        var compatibleFrameworks = frameworks
-            .Where(f => IsCompatibleFramework(f, targetFramework))
-            .OrderByDescending(f => f)
+
+        var frameworks = Directory.GetDirectories(basePath)
+            .Select(Path.GetFileName)
+            .Where(f => !string.IsNullOrEmpty(f))
+            .Cast<string>()
             .ToArray();
-        foreach (var framework in compatibleFrameworks)
+
+        foreach (var framework in TargetFrameworkNames.OrderCompatible(frameworks, targetFramework))
         {
             var frameworkPath = Path.Combine(basePath, framework);
-            assemblies.AddRange(Directory.GetFiles(frameworkPath, "*.dll", SearchOption.TopDirectoryOnly));
-            if (assemblies.Count > 0)
-                break;
+            var dlls = Directory.GetFiles(frameworkPath, "*.dll", SearchOption.TopDirectoryOnly);
+            if (dlls.Length > 0)
+                return Task.FromResult(dlls);
         }
-        return Task.FromResult(assemblies.ToArray());
-    }
 
-    private static bool IsCompatibleFramework(string availableFramework, string targetFramework)
-    {
-        if (availableFramework.Equals(targetFramework, StringComparison.OrdinalIgnoreCase))
-            return true;
-        if (targetFramework.StartsWith("net", StringComparison.Ordinal) && !targetFramework.Contains("framework"))
-        {
-            if (availableFramework.Equals("netstandard2.0", StringComparison.OrdinalIgnoreCase) ||
-                availableFramework.Equals("netstandard2.1", StringComparison.OrdinalIgnoreCase))
-                return true;
-        }
-        return false;
+        return Task.FromResult(Array.Empty<string>());
     }
 
     private async Task<ParsedRuntimeDependency[]> ParseDepsJsonFileAsync(string depsJsonPath, CancellationToken cancellationToken)
