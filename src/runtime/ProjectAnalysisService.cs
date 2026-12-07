@@ -1,9 +1,12 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 using Sherlock.MCP.Runtime.Contracts.ProjectAnalysis;
 using Sherlock.MCP.Runtime.Inspection;
+using Sherlock.MCP.Runtime.ProjectAssets;
 using Sherlock.MCP.Runtime.ProjectEvaluation;
 
 namespace Sherlock.MCP.Runtime;
@@ -20,16 +23,32 @@ public class ProjectAnalysisService : IProjectAnalysisService
     private static readonly IReadOnlyDictionary<string, string> NoGlobalProperties = new Dictionary<string, string>();
     private static readonly string[] ProjectProperties = ["AssemblyName", "RootNamespace", "OutputType", "TargetFramework", "TargetFrameworks"];
     private static readonly string[] ProjectItems = ["PackageReference", "PackageVersion", "ProjectReference"];
-    private static readonly string[] FrameworkProperties = ["TargetFramework", "TargetFrameworks"];
-    private static readonly string[] OutputProperties = ["TargetDir", "TargetPath"];
+    private static readonly string[] FrameworkProperties = ["AssemblyName", "TargetFramework", "TargetFrameworks"];
+    private static readonly string[] OutputProperties = ["TargetDir", "TargetPath", "AssemblyName"];
+
+    private static readonly Action<ILogger, string, JsonValueKind, Exception?> LogInvalidDepsJsonRoot =
+        LoggerMessage.Define<string, JsonValueKind>(
+            LogLevel.Warning,
+            new EventId(1, nameof(LogInvalidDepsJsonRoot)),
+            "Skipping deps.json file '{DepsJsonPath}': expected JSON object root but found {ValueKind}.");
+    private static readonly Action<ILogger, string, Exception?> LogDepsJsonParseFailure =
+        LoggerMessage.Define<string>(
+            LogLevel.Warning,
+            new EventId(2, nameof(LogDepsJsonParseFailure)),
+            "Failed to parse deps.json file '{DepsJsonPath}'.");
 
     private readonly RuntimeOptions? _options;
     private readonly IProjectEvaluator? _evaluator;
+    private readonly ILogger<ProjectAnalysisService> _logger;
 
-    public ProjectAnalysisService(RuntimeOptions? options = null, IProjectEvaluator? evaluator = null)
+    public ProjectAnalysisService(
+        RuntimeOptions? options = null,
+        IProjectEvaluator? evaluator = null,
+        ILogger<ProjectAnalysisService>? logger = null)
     {
         _options = options;
         _evaluator = evaluator;
+        _logger = logger ?? NullLogger<ProjectAnalysisService>.Instance;
     }
 
     public async Task<ProjectInfo[]> AnalyzeSolutionFileAsync(string solutionFilePath, CancellationToken cancellationToken = default)
@@ -120,12 +139,16 @@ public class ProjectAnalysisService : IProjectAnalysisService
         var configurations = Configurations(configuration);
         var (evaluation, evaluationInfo) = await EvaluateAsync(projectFilePath, NoGlobalProperties, FrameworkProperties, [], cancellationToken);
         if (evaluation is null)
-            return new ProjectOutputPaths(await XmlOutputPathsAsync(projectFilePath, configurations, cancellationToken), evaluationInfo);
+            return await XmlOutputPathsAsync(projectFilePath, configurations, evaluationInfo, cancellationToken);
 
         var outputs = await EvaluateOutputPathsAsync(projectFilePath, configurations, OutputFrameworks(evaluation), cancellationToken);
-        return outputs.Paths is null
-            ? new ProjectOutputPaths(await XmlOutputPathsAsync(projectFilePath, configurations, cancellationToken), ProjectEvaluationInfo.Xml(outputs.FailureReason!))
-            : new ProjectOutputPaths(outputs.Paths, ProjectEvaluationInfo.MsBuild);
+        if (outputs.Paths is null)
+            return await XmlOutputPathsAsync(projectFilePath, configurations, ProjectEvaluationInfo.Xml(outputs.FailureReason!), cancellationToken);
+
+        var assemblyName = outputs.AssemblyName
+            ?? evaluation.GetProperty("AssemblyName")
+            ?? Path.GetFileNameWithoutExtension(projectFilePath);
+        return new ProjectOutputPaths(outputs.Paths, ProjectEvaluationInfo.MsBuild, assemblyName);
     }
 
     public async Task<ResolvedPackageReferences> ResolvePackageReferencesAsync(string projectFilePath, string? packageName = null, CancellationToken cancellationToken = default)
@@ -151,23 +174,74 @@ public class ProjectAnalysisService : IProjectAnalysisService
     public async Task<RuntimeDependency[]> FindDepsJsonFilesAsync(string projectFilePath, string configuration = "Debug", CancellationToken cancellationToken = default)
     {
         var outputs = await GetProjectOutputPathsAsync(projectFilePath, configuration, cancellationToken);
-        return await ReadDepsJsonFilesAsync(projectFilePath, outputs.Paths, cancellationToken);
+        return await ReadDepsJsonFilesAsync(projectFilePath, outputs.Paths, outputs.AssemblyName, cancellationToken);
     }
 
-    public async Task<RuntimeDependency[]> ReadDepsJsonFilesAsync(string projectFilePath, IReadOnlyList<string> outputPaths, CancellationToken cancellationToken = default)
+    public Task<RuntimeDependency[]> ReadDepsJsonFilesAsync(string projectFilePath, IReadOnlyList<string> outputPaths, CancellationToken cancellationToken = default) =>
+        ReadDepsJsonFilesAsync(projectFilePath, outputPaths, assemblyName: null, cancellationToken);
+
+    public async Task<RuntimeDependency[]> ReadDepsJsonFilesAsync(string projectFilePath, IReadOnlyList<string> outputPaths, string? assemblyName, CancellationToken cancellationToken = default)
     {
-        var dependencies = new List<RuntimeDependency>();
+        var discovery = await DiscoverDepsJsonFilesAsync(projectFilePath, outputPaths, assemblyName, cancellationToken);
+        return await ParseDepsJsonFilesAsync(discovery.Files, cancellationToken);
+    }
+
+    public async Task<RuntimeDependency[]> ParseDepsJsonFilesAsync(IReadOnlyList<string> depsJsonPaths, CancellationToken cancellationToken = default)
+    {
+        var entries = new List<MergedRuntimeDependency>();
+        var indexByKey = new Dictionary<DependencyMergeKey, MergedRuntimeDependency>(DependencyMergeKeyComparer.Instance);
+
+        foreach (var depsJsonPath in depsJsonPaths)
+        {
+            var parsed = await ParseDepsJsonFileAsync(depsJsonPath, cancellationToken);
+            foreach (var item in parsed)
+                MergeDependency(entries, indexByKey, item.Dependency, item.TargetFramework);
+        }
+
+        return entries.Select(entry => entry.ToRuntimeDependency()).ToArray();
+    }
+
+    public static async Task<(string[] Files, string[] StampPaths)> DiscoverDepsJsonFilesAsync(
+        string projectFilePath,
+        IReadOnlyList<string> outputPaths,
+        string? assemblyName = null,
+        CancellationToken cancellationToken = default)
+    {
+        var projectName = Path.GetFileNameWithoutExtension(projectFilePath);
+        var effectiveAssemblyName = await ResolveAssemblyNameAsync(projectFilePath, assemblyName, cancellationToken);
+        var files = new List<string>();
+        var stampPaths = new List<string>();
+        var seenDirs = new HashSet<string>(PathComparers.Comparer);
+        var seenFiles = new HashSet<string>(PathComparers.Comparer);
+
         foreach (var outputPath in outputPaths)
         {
-            var assemblyName = Path.GetFileNameWithoutExtension(projectFilePath);
-            var depsJsonPath = Path.Combine(outputPath, $"{assemblyName}.deps.json");
-            if (File.Exists(depsJsonPath))
+            if (string.IsNullOrWhiteSpace(outputPath))
+                continue;
+
+            var normalizedDir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(outputPath));
+            if (!seenDirs.Add(normalizedDir))
+                continue;
+
+            var discovered = FindDepsJsonInDirectory(normalizedDir, effectiveAssemblyName, projectName);
+            if (discovered.Length == 0)
             {
-                var deps = await ParseDepsJsonFileAsync(depsJsonPath, cancellationToken);
-                dependencies.AddRange(deps);
+                stampPaths.Add(Path.Combine(normalizedDir, $"{effectiveAssemblyName}.deps.json"));
+                continue;
+            }
+
+            foreach (var file in discovered)
+            {
+                var fullFile = Path.GetFullPath(file);
+                if (seenFiles.Add(fullFile))
+                {
+                    files.Add(fullFile);
+                    stampPaths.Add(fullFile);
+                }
             }
         }
-        return dependencies.ToArray();
+
+        return (files.ToArray(), stampPaths.ToArray());
     }
 
     private async Task<(ProjectEvaluationResult? Result, ProjectEvaluationInfo Info)> EvaluateAsync(
@@ -191,7 +265,7 @@ public class ProjectAnalysisService : IProjectAnalysisService
     private bool EvaluationEnabled =>
         _evaluator is not null && _options?.ProjectEvaluation != ProjectEvaluationMode.Off;
 
-    private async Task<(string[]? Paths, string? FailureReason)> EvaluateOutputPathsAsync(
+    private async Task<(string[]? Paths, string? AssemblyName, string? FailureReason)> EvaluateOutputPathsAsync(
         string projectFilePath,
         string[] configurations,
         string?[] frameworks,
@@ -203,7 +277,7 @@ public class ProjectAnalysisService : IProjectAnalysisService
         var results = await Task.WhenAll(evaluations);
         var failure = results.FirstOrDefault(result => !result.Success);
         if (failure is not null)
-            return (null, failure.FailureReason ?? "MSBuild evaluation failed");
+            return (null, null, failure.FailureReason ?? "MSBuild evaluation failed");
 
         var paths = results
             .Select(result => result.GetProperty("TargetDir"))
@@ -211,8 +285,14 @@ public class ProjectAnalysisService : IProjectAnalysisService
             .Select(targetDir => Path.TrimEndingDirectorySeparator(Path.GetFullPath(targetDir!, Path.GetDirectoryName(Path.GetFullPath(projectFilePath))!)))
             .Distinct(StringComparer.Ordinal)
             .ToArray();
-        return paths.Length > 0 ? (paths, null) : (null, "MSBuild evaluation reported no TargetDir");
+        var assemblyName = results
+            .Select(result => result.GetProperty("AssemblyName") ?? AssemblyNameFromTargetPath(result.GetProperty("TargetPath")))
+            .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name));
+        return paths.Length > 0 ? (paths, assemblyName, null) : (null, null, "MSBuild evaluation reported no TargetDir");
     }
+
+    private static string? AssemblyNameFromTargetPath(string? targetPath) =>
+        string.IsNullOrWhiteSpace(targetPath) ? null : Path.GetFileNameWithoutExtension(targetPath);
 
     private static Dictionary<string, string> OutputGlobalProperties(string configuration, string? targetFramework)
     {
@@ -323,11 +403,29 @@ public class ProjectAnalysisService : IProjectAnalysisService
         );
     }
 
-    private static async Task<string[]> XmlOutputPathsAsync(string projectFilePath, string[] configurations, CancellationToken cancellationToken)
+    private static async Task<ProjectOutputPaths> XmlOutputPathsAsync(
+        string projectFilePath,
+        string[] configurations,
+        ProjectEvaluationInfo evaluationInfo,
+        CancellationToken cancellationToken)
     {
-        var projectDirectory = Path.GetDirectoryName(projectFilePath) ?? string.Empty;
+        var projectDirectory = Path.GetDirectoryName(Path.GetFullPath(projectFilePath)) ?? string.Empty;
         var content = await File.ReadAllTextAsync(projectFilePath, cancellationToken);
-        return XmlOutputPaths(XDocument.Parse(content), projectDirectory, configurations);
+        var doc = XDocument.Parse(content);
+        var paths = XmlOutputPaths(doc, projectDirectory, configurations);
+        var assemblyName = XmlAssemblyName(doc, projectDirectory, projectFilePath);
+        return new ProjectOutputPaths(paths, evaluationInfo, assemblyName);
+    }
+
+    private static string XmlAssemblyName(XDocument project, string projectDirectory, string projectFilePath)
+    {
+        foreach (var source in NearestDirectoryBuildProps(projectDirectory) is { } props ? [project, props] : new[] { project })
+        {
+            var value = GetPropertyValue(source.Descendants("PropertyGroup"), "AssemblyName")?.Trim();
+            if (!string.IsNullOrEmpty(value) && !value.Contains("$(", StringComparison.Ordinal))
+                return value;
+        }
+        return Path.GetFileNameWithoutExtension(projectFilePath);
     }
 
     private static string[] XmlOutputPaths(XDocument doc, string projectDirectory, string[] configurations)
@@ -661,6 +759,9 @@ public class ProjectAnalysisService : IProjectAnalysisService
 
     private static XDocument? NearestDirectoryBuildProps(string projectDirectory)
     {
+        if (string.IsNullOrWhiteSpace(projectDirectory))
+            return null;
+
         for (var directory = new DirectoryInfo(projectDirectory); directory != null; directory = directory.Parent)
         {
             var path = Path.Combine(directory.FullName, "Directory.Build.props");
@@ -768,51 +869,318 @@ public class ProjectAnalysisService : IProjectAnalysisService
         return false;
     }
 
-    private static async Task<RuntimeDependency[]> ParseDepsJsonFileAsync(string depsJsonPath, CancellationToken cancellationToken)
+    private async Task<ParsedRuntimeDependency[]> ParseDepsJsonFileAsync(string depsJsonPath, CancellationToken cancellationToken)
     {
-        var dependencies = new List<RuntimeDependency>();
         try
         {
             var json = await File.ReadAllTextAsync(depsJsonPath, cancellationToken);
             using var document = JsonDocument.Parse(json);
-            if (document.RootElement.TryGetProperty("libraries", out var libraries))
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
             {
-                foreach (var library in libraries.EnumerateObject())
+                LogInvalidDepsJsonRoot(_logger, depsJsonPath, root.ValueKind, null);
+                return [];
+            }
+
+            var runtimeTargetName = Text(Property(root, "runtimeTarget"), "name");
+            var targetSection = SelectTargetSection(Property(root, "targets"), ref runtimeTargetName);
+            var targetFramework = FormatTargetFramework(runtimeTargetName);
+            var libraryMetadata = ReadLibraryMetadata(Property(root, "libraries"));
+
+            var dependencies = new List<ParsedRuntimeDependency>();
+            if (targetSection.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var entry in targetSection.EnumerateObject())
                 {
-                    var libraryName = library.Name;
-                    var libraryInfo = library.Value;
-                    if (libraryInfo.TryGetProperty("type", out var typeElement) &&
-                        libraryInfo.TryGetProperty("serviceable", out var serviceableElement))
-                    {
-                        var type = typeElement.GetString() ?? "unknown";
-                        var parts = libraryName.Split('/');
-                        var name = parts.Length > 0 ? parts[0] : libraryName;
-                        var version = parts.Length > 1 ? parts[1] : "unknown";
-                        var assemblyPath = string.Empty;
-                        var deps = Array.Empty<string>();
-                        if (libraryInfo.TryGetProperty("runtime", out var runtime))
-                        {
-                            var firstRuntime = runtime.EnumerateObject().FirstOrDefault();
-                            if (firstRuntime.Value.ValueKind == JsonValueKind.Object)
-                            {
-                                assemblyPath = firstRuntime.Name;
-                            }
-                        }
-                        dependencies.Add(new RuntimeDependency(
-                            name,
-                            version,
-                            type,
-                            assemblyPath,
-                            deps
-                        ));
-                    }
+                    if (entry.Value.ValueKind != JsonValueKind.Object)
+                        continue;
+
+                    libraryMetadata.TryGetValue(entry.Name, out var libraryInfo);
+                    dependencies.Add(CreateParsedDependency(entry.Name, entry.Value, libraryInfo, targetFramework));
                 }
             }
+
+            if (dependencies.Count == 0)
+            {
+                foreach (var (libraryKey, libraryInfo) in libraryMetadata)
+                    dependencies.Add(CreateParsedDependency(libraryKey, default, libraryInfo, targetFramework));
+            }
+
+            return dependencies.ToArray();
         }
         catch (JsonException ex)
         {
-            Console.WriteLine($"Error parsing deps.json file {depsJsonPath}: {ex.Message}");
+            LogDepsJsonParseFailure(_logger, depsJsonPath, ex);
+            return [];
         }
-        return dependencies.ToArray();
+    }
+
+    private static async Task<string> ResolveAssemblyNameAsync(string projectFilePath, string? assemblyName, CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(assemblyName))
+        {
+            var trimmed = assemblyName.Trim();
+            if (TryValidatePathSegment(trimmed, nameof(assemblyName), out _))
+                return trimmed;
+        }
+
+        if (File.Exists(projectFilePath))
+        {
+            try
+            {
+                var content = await File.ReadAllTextAsync(projectFilePath, cancellationToken);
+                var doc = XDocument.Parse(content);
+                var projectDirectory = Path.GetDirectoryName(Path.GetFullPath(projectFilePath)) ?? string.Empty;
+                var xmlName = XmlAssemblyName(doc, projectDirectory, projectFilePath);
+                if (TryValidatePathSegment(xmlName, nameof(assemblyName), out _))
+                    return xmlName;
+            }
+            catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+
+        return Path.GetFileNameWithoutExtension(projectFilePath);
+    }
+
+    private static string[] FindDepsJsonInDirectory(string outputDirectory, string assemblyName, string projectName)
+    {
+        var primary = Path.Combine(outputDirectory, $"{assemblyName}.deps.json");
+        if (File.Exists(primary))
+            return [primary];
+
+        if (!string.Equals(assemblyName, projectName, StringComparison.OrdinalIgnoreCase))
+        {
+            var byProjectName = Path.Combine(outputDirectory, $"{projectName}.deps.json");
+            if (File.Exists(byProjectName))
+                return [byProjectName];
+        }
+
+        if (!Directory.Exists(outputDirectory))
+            return [];
+
+        var candidates = Directory.EnumerateFiles(outputDirectory, "*.deps.json", SearchOption.TopDirectoryOnly)
+            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (candidates.Length <= 1)
+            return candidates;
+
+        var nonTestHost = candidates
+            .Where(path => !Path.GetFileName(path).Equals("testhost.deps.json", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        return nonTestHost.Length > 0 ? nonTestHost : candidates;
+    }
+
+    private static JsonElement SelectTargetSection(JsonElement targets, ref string? runtimeTargetName)
+    {
+        if (targets.ValueKind != JsonValueKind.Object)
+            return default;
+
+        if (!string.IsNullOrEmpty(runtimeTargetName))
+        {
+            if (targets.TryGetProperty(runtimeTargetName, out var exact) && exact.ValueKind == JsonValueKind.Object)
+                return exact;
+
+            foreach (var target in targets.EnumerateObject())
+            {
+                if (target.Value.ValueKind == JsonValueKind.Object &&
+                    target.Name.Equals(runtimeTargetName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return target.Value;
+                }
+            }
+
+            return default;
+        }
+
+        foreach (var target in targets.EnumerateObject())
+        {
+            if (target.Value.ValueKind == JsonValueKind.Object)
+            {
+                runtimeTargetName = target.Name;
+                return target.Value;
+            }
+        }
+
+        return default;
+    }
+
+    private static Dictionary<string, JsonElement> ReadLibraryMetadata(JsonElement libraries)
+    {
+        var metadata = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+        if (libraries.ValueKind != JsonValueKind.Object)
+            return metadata;
+
+        foreach (var library in libraries.EnumerateObject())
+        {
+            if (library.Value.ValueKind == JsonValueKind.Object)
+                metadata.TryAdd(library.Name, library.Value);
+        }
+
+        return metadata;
+    }
+
+    private static ParsedRuntimeDependency CreateParsedDependency(
+        string libraryKey,
+        JsonElement targetEntry,
+        JsonElement libraryInfo,
+        string? targetFramework)
+    {
+        var separator = libraryKey.IndexOf('/');
+        var name = separator >= 0 ? libraryKey[..separator] : libraryKey;
+        var version = separator >= 0 ? libraryKey[(separator + 1)..] : "unknown";
+        var type = Text(libraryInfo, "type") ?? Text(targetEntry, "type") ?? "unknown";
+        var assemblyPath = ExtractAssemblyPath(targetEntry);
+        var deps = ExtractDependencies(targetEntry);
+        return new ParsedRuntimeDependency(
+            new RuntimeDependency(name, version, type, assemblyPath, deps),
+            targetFramework);
+    }
+
+    private static string ExtractAssemblyPath(JsonElement targetEntry)
+    {
+        var runtime = Property(targetEntry, "runtime");
+        if (runtime.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var asset in runtime.EnumerateObject())
+            {
+                if (asset.Value.ValueKind == JsonValueKind.Object && !IsPlaceholderAsset(asset.Name))
+                    return asset.Name;
+            }
+        }
+
+        var runtimeTargets = Property(targetEntry, "runtimeTargets");
+        if (runtimeTargets.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var asset in runtimeTargets.EnumerateObject())
+            {
+                if (asset.Value.ValueKind == JsonValueKind.Object &&
+                    string.Equals(Text(asset.Value, "assetType"), "runtime", StringComparison.OrdinalIgnoreCase) &&
+                    !IsPlaceholderAsset(asset.Name))
+                {
+                    return asset.Name;
+                }
+            }
+        }
+
+        return string.Empty;
+    }
+
+    private static bool IsPlaceholderAsset(string assetPath) =>
+        Path.GetFileName(assetPath.Replace('\\', '/')).Equals("_._", StringComparison.Ordinal);
+
+    private static string[] ExtractDependencies(JsonElement targetEntry)
+    {
+        var deps = Property(targetEntry, "dependencies");
+        if (deps.ValueKind != JsonValueKind.Object)
+            return [];
+
+        var list = new List<string>();
+        foreach (var dep in deps.EnumerateObject())
+        {
+            var version = dep.Value.ValueKind == JsonValueKind.String ? dep.Value.GetString() : null;
+            list.Add(string.IsNullOrEmpty(version) ? dep.Name : $"{dep.Name}/{version}");
+        }
+        return list.ToArray();
+    }
+
+    private static string? FormatTargetFramework(string? runtimeTargetName)
+    {
+        if (string.IsNullOrWhiteSpace(runtimeTargetName))
+            return null;
+
+        var trimmed = runtimeTargetName.Trim();
+        var separator = trimmed.IndexOf('/');
+        var framework = separator < 0 ? trimmed : trimmed[..separator];
+        var rid = separator < 0 ? null : trimmed[(separator + 1)..];
+        var shortName = TargetFrameworkNames.ToShortName(framework) ?? framework;
+        return string.IsNullOrEmpty(rid) ? shortName : $"{shortName}/{rid}";
+    }
+
+    private static JsonElement Property(JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) ? value : default;
+
+    private static string? Text(JsonElement element, string name) =>
+        Property(element, name) is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
+
+    private static void MergeDependency(
+        List<MergedRuntimeDependency> entries,
+        Dictionary<DependencyMergeKey, MergedRuntimeDependency> indexByKey,
+        RuntimeDependency dependency,
+        string? targetFramework)
+    {
+        var key = DependencyMergeKey.Create(dependency);
+        if (!indexByKey.TryGetValue(key, out var merged))
+        {
+            merged = new MergedRuntimeDependency(dependency);
+            indexByKey[key] = merged;
+            entries.Add(merged);
+        }
+
+        if (!string.IsNullOrWhiteSpace(targetFramework))
+            merged.AddTargetFramework(targetFramework);
+    }
+
+    private readonly record struct ParsedRuntimeDependency(RuntimeDependency Dependency, string? TargetFramework);
+
+    private readonly record struct DependencyMergeKey(
+        string Name,
+        string Version,
+        string Type,
+        string AssemblyPath,
+        string DependenciesKey)
+    {
+        public static DependencyMergeKey Create(RuntimeDependency dependency)
+        {
+            var normalizedDeps = dependency.Dependencies.Length == 0
+                ? string.Empty
+                : string.Join('\0', dependency.Dependencies.OrderBy(d => d, StringComparer.OrdinalIgnoreCase));
+            return new DependencyMergeKey(
+                dependency.Name,
+                dependency.Version,
+                dependency.Type,
+                dependency.AssemblyPath,
+                normalizedDeps);
+        }
+    }
+
+    private sealed class DependencyMergeKeyComparer : IEqualityComparer<DependencyMergeKey>
+    {
+        public static DependencyMergeKeyComparer Instance { get; } = new();
+
+        public bool Equals(DependencyMergeKey x, DependencyMergeKey y) =>
+            StringComparer.OrdinalIgnoreCase.Equals(x.Name, y.Name) &&
+            StringComparer.OrdinalIgnoreCase.Equals(x.Version, y.Version) &&
+            StringComparer.OrdinalIgnoreCase.Equals(x.Type, y.Type) &&
+            StringComparer.OrdinalIgnoreCase.Equals(x.AssemblyPath, y.AssemblyPath) &&
+            StringComparer.OrdinalIgnoreCase.Equals(x.DependenciesKey, y.DependenciesKey);
+
+        public int GetHashCode(DependencyMergeKey obj)
+        {
+            var hash = new HashCode();
+            hash.Add(obj.Name, StringComparer.OrdinalIgnoreCase);
+            hash.Add(obj.Version, StringComparer.OrdinalIgnoreCase);
+            hash.Add(obj.Type, StringComparer.OrdinalIgnoreCase);
+            hash.Add(obj.AssemblyPath, StringComparer.OrdinalIgnoreCase);
+            hash.Add(obj.DependenciesKey, StringComparer.OrdinalIgnoreCase);
+            return hash.ToHashCode();
+        }
+    }
+
+    private sealed class MergedRuntimeDependency(RuntimeDependency dependency)
+    {
+        private readonly List<string> _targetFrameworks = [];
+        private readonly HashSet<string> _seen = new(StringComparer.OrdinalIgnoreCase);
+
+        public void AddTargetFramework(string targetFramework)
+        {
+            if (_seen.Add(targetFramework))
+                _targetFrameworks.Add(targetFramework);
+        }
+
+        public RuntimeDependency ToRuntimeDependency() =>
+            _targetFrameworks.Count > 0
+                ? dependency with { TargetFrameworks = _targetFrameworks.ToArray() }
+                : dependency;
     }
 }
