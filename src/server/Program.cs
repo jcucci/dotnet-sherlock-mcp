@@ -76,7 +76,8 @@ builder.Services
     .AddSingleton<IProjectEvaluator>(_ => new DotnetCliProjectEvaluator())
     .AddSingleton<IProjectAnalysisService>(services => new ProjectAnalysisService(
         services.GetRequiredService<RuntimeOptions>(),
-        services.GetRequiredService<IProjectEvaluator>()))
+        services.GetRequiredService<IProjectEvaluator>(),
+        services.GetService<ILogger<ProjectAnalysisService>>()))
     .AddSingleton<IReverseLookupService, ReverseLookupService>()
     .AddSingleton<IIlAnalysisService, IlAnalysisService>()
     .AddSingleton<IFrameworkPatternService, FrameworkPatternService>()

@@ -32,7 +32,17 @@ internal sealed class GoldenProject
     private const string DepsJson = """
         {
           "runtimeTarget": { "name": ".NETCoreApp,Version=v8.0" },
-          "targets": {},
+          "targets": {
+            ".NETCoreApp,Version=v8.0": {
+              "Sample/1.0.0": {
+                "dependencies": { "Fake.Lib": "1.0.0" },
+                "runtime": { "Sample.dll": {} }
+              },
+              "Fake.Lib/1.0.0": {
+                "runtime": { "lib/net8.0/Fake.Lib.dll": {} }
+              }
+            }
+          },
           "libraries": {
             "Sample/1.0.0": { "type": "project", "serviceable": false, "sha512": "" },
             "Fake.Lib/1.0.0": { "type": "package", "serviceable": true, "sha512": "sha512-golden", "path": "fake.lib/1.0.0" }

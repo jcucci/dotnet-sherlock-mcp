@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Sherlock.MCP.Runtime.Contracts.ProjectAnalysis;
 
 public record RuntimeDependency(
@@ -5,5 +7,6 @@ public record RuntimeDependency(
     string Version,
     string Type,
     string AssemblyPath,
-    string[] Dependencies
+    string[] Dependencies,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? TargetFrameworks = null
 );

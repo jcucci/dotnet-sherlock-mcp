@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Sherlock.MCP.Runtime;
 using Sherlock.MCP.Runtime.Contracts.ProjectAnalysis;
 
@@ -484,7 +485,7 @@ public class ProjectAnalysisServiceTests
     }
 
     [Fact]
-    public async Task FindDepsJson_Parses_Libraries_When_File_Exists()
+    public async Task FindDepsJson_Parses_TargetsAndLibraries_When_File_Exists()
     {
         using var temp = new TempDir();
         var projDir = Path.Combine(temp.Path, "proj");
@@ -495,11 +496,333 @@ public class ProjectAnalysisServiceTests
         var outDir = Path.Combine(projDir, "bin", "Debug", "net9.0");
         Directory.CreateDirectory(outDir);
         var depsPath = Path.Combine(outDir, "App.deps.json");
-        var depsJson = "{\n  \"libraries\": { \"Newtonsoft.Json/13.0.3\": { \"type\": \"package\", \"serviceable\": true, \"runtime\": { \"lib/netstandard2.0/Newtonsoft.Json.dll\": {} } } }\n}";
+        var depsJson = """
+            {
+              "runtimeTarget": { "name": ".NETCoreApp,Version=v9.0", "signature": "" },
+              "targets": {
+                ".NETCoreApp,Version=v9.0": {
+                  "App/1.0.0": {
+                    "dependencies": {
+                      "Newtonsoft.Json": "13.0.3",
+                      "Native.Pkg": "2.0.0"
+                    },
+                    "runtime": {
+                      "App.dll": {}
+                    }
+                  },
+                  "Newtonsoft.Json/13.0.3": {
+                    "runtime": {
+                      "lib/netstandard2.0/Newtonsoft.Json.dll": {
+                        "assemblyVersion": "13.0.0.0",
+                        "fileVersion": "13.0.3.27908"
+                      }
+                    }
+                  },
+                  "Native.Pkg/2.0.0": {
+                    "runtime": {
+                      "lib/net9.0/_._": {}
+                    },
+                    "runtimeTargets": {
+                      "runtimes/linux-x64/lib/net9.0/Native.Pkg.dll": {
+                        "rid": "linux-x64",
+                        "assetType": "runtime"
+                      },
+                      "runtimes/linux-x64/native/libnative.so": {
+                        "rid": "linux-x64",
+                        "assetType": "native"
+                      }
+                    }
+                  },
+                  "Meta.Pkg/1.0.0": {
+                    "runtime": {
+                      "lib/net9.0/_._": {}
+                    }
+                  }
+                }
+              },
+              "libraries": {
+                "App/1.0.0": { "type": "project", "serviceable": false, "sha512": "" },
+                "Newtonsoft.Json/13.0.3": { "type": "package", "serviceable": true, "path": "newtonsoft.json/13.0.3" },
+                "Native.Pkg/2.0.0": { "type": "package" },
+                "Meta.Pkg/1.0.0": { "type": "package" }
+              }
+            }
+            """;
         await File.WriteAllTextAsync(depsPath, depsJson);
 
         var deps = await _service.FindDepsJsonFilesAsync(projPath, "Debug");
-        Assert.Contains(deps, d => d.Name == "Newtonsoft.Json" && d.Version == "13.0.3");
+
+        var app = Assert.Single(deps, d => d.Name == "App");
+        Assert.Equal("1.0.0", app.Version);
+        Assert.Equal("project", app.Type);
+        Assert.Equal("App.dll", app.AssemblyPath);
+        Assert.Equal(["Newtonsoft.Json/13.0.3", "Native.Pkg/2.0.0"], app.Dependencies);
+        Assert.Equal(["net9.0"], app.TargetFrameworks!);
+
+        var jsonNet = Assert.Single(deps, d => d.Name == "Newtonsoft.Json");
+        Assert.Equal("13.0.3", jsonNet.Version);
+        Assert.Equal("package", jsonNet.Type);
+        Assert.Equal("lib/netstandard2.0/Newtonsoft.Json.dll", jsonNet.AssemblyPath);
+        Assert.Empty(jsonNet.Dependencies);
+        Assert.Equal(["net9.0"], jsonNet.TargetFrameworks!);
+
+        var nativePkg = Assert.Single(deps, d => d.Name == "Native.Pkg");
+        Assert.Equal("package", nativePkg.Type);
+        Assert.Equal("runtimes/linux-x64/lib/net9.0/Native.Pkg.dll", nativePkg.AssemblyPath);
+        Assert.Equal(["net9.0"], nativePkg.TargetFrameworks!);
+
+        var metaPkg = Assert.Single(deps, d => d.Name == "Meta.Pkg");
+        Assert.Equal(string.Empty, metaPkg.AssemblyPath);
+    }
+
+    [Fact]
+    public async Task FindDepsJson_CustomAssemblyNameInCsproj_ResolvesCustomDepsFile()
+    {
+        using var temp = new TempDir();
+        var projDir = Path.Combine(temp.Path, "proj");
+        Directory.CreateDirectory(projDir);
+        var projPath = Path.Combine(projDir, "App.csproj");
+        await File.WriteAllTextAsync(projPath, """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net10.0</TargetFramework>
+                <AssemblyName>Custom.Product.App</AssemblyName>
+              </PropertyGroup>
+            </Project>
+            """);
+
+        var outDir = Path.Combine(projDir, "bin", "Debug", "net10.0");
+        Directory.CreateDirectory(outDir);
+        await File.WriteAllTextAsync(Path.Combine(outDir, "Custom.Product.App.deps.json"), """
+            {
+              "runtimeTarget": { "name": ".NETCoreApp,Version=v10.0" },
+              "targets": {
+                ".NETCoreApp,Version=v10.0": {
+                  "Custom.Product.App/1.0.0": {
+                    "runtime": { "Custom.Product.App.dll": {} }
+                  }
+                }
+              },
+              "libraries": {
+                "Custom.Product.App/1.0.0": { "type": "project", "serviceable": false }
+              }
+            }
+            """);
+
+        var deps = await _service.FindDepsJsonFilesAsync(projPath, "Debug");
+
+        var dep = Assert.Single(deps);
+        Assert.Equal("Custom.Product.App", dep.Name);
+        Assert.Equal("Custom.Product.App.dll", dep.AssemblyPath);
+    }
+
+    [Fact]
+    public async Task FindDepsJson_FallbackDiscovery_FindsDepsFileWhenAssemblyNameUsesMsBuildProperty()
+    {
+        using var temp = new TempDir();
+        var projDir = Path.Combine(temp.Path, "proj");
+        Directory.CreateDirectory(projDir);
+        var projPath = Path.Combine(projDir, "App.csproj");
+        await File.WriteAllTextAsync(projPath, """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net10.0</TargetFramework>
+                <AssemblyName>$(MSBuildProjectName).Dynamic</AssemblyName>
+              </PropertyGroup>
+            </Project>
+            """);
+
+        var outDir = Path.Combine(projDir, "bin", "Debug", "net10.0");
+        Directory.CreateDirectory(outDir);
+        await File.WriteAllTextAsync(Path.Combine(outDir, "App.Dynamic.deps.json"), """
+            {
+              "runtimeTarget": { "name": ".NETCoreApp,Version=v10.0" },
+              "targets": {
+                ".NETCoreApp,Version=v10.0": {
+                  "App.Dynamic/1.0.0": { "runtime": { "App.Dynamic.dll": {} } }
+                }
+              },
+              "libraries": {
+                "App.Dynamic/1.0.0": { "type": "project" }
+              }
+            }
+            """);
+        await File.WriteAllTextAsync(Path.Combine(outDir, "testhost.deps.json"), """
+            {
+              "runtimeTarget": { "name": ".NETCoreApp,Version=v10.0" },
+              "targets": {
+                ".NETCoreApp,Version=v10.0": {
+                  "testhost/1.0.0": { "runtime": { "testhost.dll": {} } }
+                }
+              },
+              "libraries": {
+                "testhost/1.0.0": { "type": "package" }
+              }
+            }
+            """);
+
+        var deps = await _service.FindDepsJsonFilesAsync(projPath, "Debug");
+
+        var dep = Assert.Single(deps);
+        Assert.Equal("App.Dynamic", dep.Name);
+    }
+
+    [Fact]
+    public async Task FindDepsJson_MultiTfm_DeduplicatesSharedAndTagsTargetFrameworks()
+    {
+        using var temp = new TempDir();
+        var projDir = Path.Combine(temp.Path, "proj");
+        Directory.CreateDirectory(projDir);
+        var projPath = Path.Combine(projDir, "App.csproj");
+        await File.WriteAllTextAsync(projPath, """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+              </PropertyGroup>
+            </Project>
+            """);
+
+        var net10Dir = Path.Combine(projDir, "bin", "Debug", "net10.0");
+        var net11Dir = Path.Combine(projDir, "bin", "Debug", "net11.0");
+        Directory.CreateDirectory(net10Dir);
+        Directory.CreateDirectory(net11Dir);
+
+        await File.WriteAllTextAsync(Path.Combine(net10Dir, "App.deps.json"), """
+            {
+              "runtimeTarget": { "name": ".NETCoreApp,Version=v10.0" },
+              "targets": {
+                ".NETCoreApp,Version=v10.0": {
+                  "App/1.0.0": {
+                    "dependencies": { "Shared.Pkg": "1.0.0", "Net10.Only": "1.0.0" },
+                    "runtime": { "App.dll": {} }
+                  },
+                  "Shared.Pkg/1.0.0": {
+                    "runtime": { "lib/netstandard2.0/Shared.Pkg.dll": {} }
+                  },
+                  "Net10.Only/1.0.0": {
+                    "runtime": { "lib/net10.0/Net10.Only.dll": {} }
+                  }
+                }
+              },
+              "libraries": {
+                "App/1.0.0": { "type": "project" },
+                "Shared.Pkg/1.0.0": { "type": "package" },
+                "Net10.Only/1.0.0": { "type": "package" }
+              }
+            }
+            """);
+
+        await File.WriteAllTextAsync(Path.Combine(net11Dir, "App.deps.json"), """
+            {
+              "runtimeTarget": { "name": ".NETCoreApp,Version=v11.0" },
+              "targets": {
+                ".NETCoreApp,Version=v11.0": {
+                  "App/1.0.0": {
+                    "dependencies": { "Shared.Pkg": "1.0.0", "Net11.Only": "2.0.0" },
+                    "runtime": { "App.dll": {} }
+                  },
+                  "Shared.Pkg/1.0.0": {
+                    "runtime": { "lib/netstandard2.0/Shared.Pkg.dll": {} }
+                  },
+                  "Net11.Only/2.0.0": {
+                    "runtime": { "lib/net11.0/Net11.Only.dll": {} }
+                  }
+                }
+              },
+              "libraries": {
+                "App/1.0.0": { "type": "project" },
+                "Shared.Pkg/1.0.0": { "type": "package" },
+                "Net11.Only/2.0.0": { "type": "package" }
+              }
+            }
+            """);
+
+        var deps = await _service.FindDepsJsonFilesAsync(projPath, "Debug");
+
+        var shared = Assert.Single(deps, d => d.Name == "Shared.Pkg");
+        Assert.Equal(["net10.0", "net11.0"], shared.TargetFrameworks!);
+
+        var net10Only = Assert.Single(deps, d => d.Name == "Net10.Only");
+        Assert.Equal(["net10.0"], net10Only.TargetFrameworks!);
+
+        var net11Only = Assert.Single(deps, d => d.Name == "Net11.Only");
+        Assert.Equal(["net11.0"], net11Only.TargetFrameworks!);
+
+        var appEntries = deps.Where(d => d.Name == "App").ToArray();
+        Assert.Equal(2, appEntries.Length);
+        Assert.Contains(appEntries, d => d.TargetFrameworks is ["net10.0"] && d.Dependencies.Contains("Net10.Only/1.0.0"));
+        Assert.Contains(appEntries, d => d.TargetFrameworks is ["net11.0"] && d.Dependencies.Contains("Net11.Only/2.0.0"));
+    }
+
+    [Fact]
+    public async Task FindDepsJson_MalformedJson_LogsWarningAndDoesNotWriteToStdout()
+    {
+        using var temp = new TempDir();
+        var projDir = Path.Combine(temp.Path, "proj");
+        Directory.CreateDirectory(projDir);
+        var projPath = Path.Combine(projDir, "App.csproj");
+        await File.WriteAllTextAsync(projPath, MinimalCsproj());
+
+        var outDir = Path.Combine(projDir, "bin", "Debug", "net9.0");
+        Directory.CreateDirectory(outDir);
+        var depsPath = Path.Combine(outDir, "App.deps.json");
+        await File.WriteAllTextAsync(depsPath, "{ not valid json");
+
+        var logger = new RecordingLogger<ProjectAnalysisService>();
+        var service = new ProjectAnalysisService(logger: logger);
+
+        var originalOut = Console.Out;
+        using var stdout = new StringWriter();
+        Console.SetOut(stdout);
+        try
+        {
+            var deps = await service.FindDepsJsonFilesAsync(projPath, "Debug");
+            Assert.Empty(deps);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
+
+        var written = stdout.ToString();
+        Assert.DoesNotContain("deps.json", written, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Error parsing", written, StringComparison.OrdinalIgnoreCase);
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Warning, entry.Level);
+        Assert.Contains(depsPath, entry.Message);
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("""{"runtimeTarget": 123, "targets": "bad", "libraries": []}""")]
+    [InlineData("""{"runtimeTarget": {"name": 42}, "targets": {".NETCoreApp,Version=v9.0": {"Pkg/1.0.0": {"runtime": "bad", "dependencies": ["a"]}}}, "libraries": {"Pkg/1.0.0": {"type": 999, "serviceable": "yes"}}}""")]
+    public async Task FindDepsJson_UnexpectedJsonValueKinds_DoesNotThrow(string json)
+    {
+        using var temp = new TempDir();
+        var projDir = Path.Combine(temp.Path, "proj");
+        Directory.CreateDirectory(projDir);
+        var projPath = Path.Combine(projDir, "App.csproj");
+        await File.WriteAllTextAsync(projPath, MinimalCsproj());
+
+        var outDir = Path.Combine(projDir, "bin", "Debug", "net9.0");
+        Directory.CreateDirectory(outDir);
+        await File.WriteAllTextAsync(Path.Combine(outDir, "App.deps.json"), json);
+
+        var logger = new RecordingLogger<ProjectAnalysisService>();
+        var service = new ProjectAnalysisService(logger: logger);
+
+        var deps = await service.FindDepsJsonFilesAsync(projPath, "Debug");
+
+        Assert.NotNull(deps);
+        if (json.Contains("Pkg/1.0.0"))
+        {
+            var pkg = Assert.Single(deps);
+            Assert.Equal("Pkg", pkg.Name);
+            Assert.Equal("1.0.0", pkg.Version);
+            Assert.Equal("unknown", pkg.Type);
+            Assert.Equal(string.Empty, pkg.AssemblyPath);
+            Assert.Empty(pkg.Dependencies);
+        }
     }
 
     private static string MinimalCsproj() => """
@@ -537,4 +860,16 @@ internal sealed class EnvVar : IDisposable
         Environment.SetEnvironmentVariable(name, value);
     }
     public void Dispose() => Environment.SetEnvironmentVariable(_name, _previous);
+}
+
+internal sealed class RecordingLogger<T> : ILogger<T>
+{
+    public List<(LogLevel Level, string Message, Exception? Exception)> Entries { get; } = [];
+
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+    public bool IsEnabled(LogLevel logLevel) => true;
+
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+        Entries.Add((logLevel, formatter(state, exception), exception));
 }

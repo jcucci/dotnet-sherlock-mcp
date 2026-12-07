@@ -13,15 +13,23 @@
           "Name": "Sample",
           "Version": "1.0.0",
           "Type": "project",
-          "AssemblyPath": "",
-          "Dependencies": []
+          "AssemblyPath": "Sample.dll",
+          "Dependencies": [
+            "Fake.Lib/1.0.0"
+          ],
+          "TargetFrameworks": [
+            "net8.0"
+          ]
         },
         {
           "Name": "Fake.Lib",
           "Version": "1.0.0",
           "Type": "package",
-          "AssemblyPath": "",
-          "Dependencies": []
+          "AssemblyPath": "lib/net8.0/Fake.Lib.dll",
+          "Dependencies": [],
+          "TargetFrameworks": [
+            "net8.0"
+          ]
         }
       ]
     }

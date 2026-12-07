@@ -110,15 +110,16 @@ public static class ProjectAnalysisTools
     {
         try
         {
-            var outputPaths = OutputPathsFrom(await OutputPathsEnvelopeAsync(projectAnalysis, middleware, projectFilePath, configuration, noCache, cancellationToken));
-            var depsFileName = $"{Path.GetFileNameWithoutExtension(projectFilePath)}.deps.json";
-            var depsStamp = CacheKeyHelper.ScopeStamp(outputPaths.Select(p => Path.Combine(p, depsFileName)));
+            var outputInfo = OutputPathsFrom(await OutputPathsEnvelopeAsync(projectAnalysis, middleware, projectFilePath, configuration, noCache, cancellationToken));
+            var depsFiles = await ProjectAnalysisService.DiscoverDepsJsonFilesAsync(projectFilePath, outputInfo.Paths, outputInfo.AssemblyName, cancellationToken);
+            var depsStamp = CacheKeyHelper.ScopeStamp(depsFiles.StampPaths);
             var cacheKey = CacheKeyHelper.Build("project.deps", CacheKeyHelper.ProjectStamp(projectFilePath), projectAnalysis.EvaluationMode, configuration, depsStamp);
-            return await middleware.ExecuteAsync(cacheKey, async () =>
+            var cacheable = string.Equals(outputInfo.EvaluationMode, projectAnalysis.EvaluationMode, StringComparison.Ordinal);
+            return await middleware.ExecuteWhenCacheableAsync(cacheKey, async () =>
             {
-                var deps = await projectAnalysis.ReadDepsJsonFilesAsync(projectFilePath, outputPaths, cancellationToken);
-                return JsonHelpers.Envelope("project.deps", new { projectFilePath, configuration, dependencies = deps });
-            }, noCache);
+                var deps = await projectAnalysis.ParseDepsJsonFilesAsync(depsFiles.Files, cancellationToken);
+                return (JsonHelpers.Envelope("project.deps", new { projectFilePath, configuration, dependencies = deps }), cacheable);
+            }, noCache || !cacheable);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -138,21 +139,37 @@ public static class ProjectAnalysisTools
         return middleware.ExecuteWhenCacheableAsync(cacheKey, async () =>
         {
             var outputs = await projectAnalysis.GetProjectOutputPathsAsync(projectFilePath, configuration, cancellationToken);
-            var envelope = JsonHelpers.Envelope("project.outputs", new { projectFilePath, configuration, outputPaths = outputs.Paths, evaluation = outputs.Evaluation }, ToolHints.ForProjectOutputs());
+            var envelope = JsonHelpers.Envelope(
+                "project.outputs",
+                new { projectFilePath, configuration, assemblyName = outputs.AssemblyName, outputPaths = outputs.Paths, evaluation = outputs.Evaluation },
+                ToolHints.ForProjectOutputs());
             return (envelope, IsCacheable(projectAnalysis, outputs.Evaluation));
         }, noCache);
     }
 
-    private static string[] OutputPathsFrom(string outputPathsEnvelope)
+    private static OutputPathsInfo OutputPathsFrom(string outputPathsEnvelope)
     {
         using var document = JsonDocument.Parse(outputPathsEnvelope);
-        return document.RootElement.GetProperty("data").GetProperty("outputPaths")
+        var data = document.RootElement.GetProperty("data");
+        var paths = data.GetProperty("outputPaths")
             .EnumerateArray()
             .Select(path => path.GetString())
             .OfType<string>()
             .ToArray();
+        var assemblyName = data.TryGetProperty("assemblyName", out var assemblyNameEl) && assemblyNameEl.ValueKind == JsonValueKind.String
+            ? assemblyNameEl.GetString()
+            : null;
+        var evaluationMode = data.TryGetProperty("evaluation", out var evaluationEl) &&
+            evaluationEl.ValueKind == JsonValueKind.Object &&
+            evaluationEl.TryGetProperty("Mode", out var modeEl) &&
+            modeEl.ValueKind == JsonValueKind.String
+                ? modeEl.GetString()
+                : null;
+        return new OutputPathsInfo(paths, assemblyName, evaluationMode);
     }
 
     private static bool IsCacheable(IProjectAnalysisService projectAnalysis, ProjectEvaluationInfo evaluation) =>
         evaluation.Mode == projectAnalysis.EvaluationMode;
+
+    private sealed record OutputPathsInfo(string[] Paths, string? AssemblyName, string? EvaluationMode);
 }

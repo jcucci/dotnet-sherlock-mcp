@@ -141,6 +141,58 @@ public sealed class ProjectEvaluationServiceTests : IDisposable
         Assert.Equal([Path.Combine(_temp.Path, "bin", "Debug", "net8.0")], outputs.Paths);
     }
 
+    [Fact]
+    public async Task FindDepsJson_UsesEvaluatedAssemblyName_WhenDifferentFromProjectFileName()
+    {
+        var customOut = Path.Combine(_temp.Path, "artifacts", "custom");
+        Directory.CreateDirectory(customOut);
+        await File.WriteAllTextAsync(Path.Combine(customOut, "Evaluated.Custom.deps.json"), """
+            {
+              "runtimeTarget": { "name": ".NETCoreApp,Version=v8.0" },
+              "targets": {
+                ".NETCoreApp,Version=v8.0": {
+                  "Evaluated.Custom/1.0.0": {
+                    "dependencies": { "Some.Dep": "3.2.1" },
+                    "runtime": { "Evaluated.Custom.dll": {} }
+                  },
+                  "Some.Dep/3.2.1": {
+                    "runtime": { "lib/net8.0/Some.Dep.dll": {} }
+                  }
+                }
+              },
+              "libraries": {
+                "Evaluated.Custom/1.0.0": { "type": "project", "serviceable": false },
+                "Some.Dep/3.2.1": { "type": "package", "serviceable": true }
+              }
+            }
+            """);
+
+        var evaluator = new FakeProjectEvaluator(call => call.Properties.Contains("TargetDir")
+            ? Result(properties: new()
+            {
+                ["TargetDir"] = customOut + Path.DirectorySeparatorChar,
+                ["TargetPath"] = Path.Combine(customOut, "Evaluated.Custom.dll"),
+                ["AssemblyName"] = "Evaluated.Custom"
+            })
+            : Result(properties: new()
+            {
+                ["AssemblyName"] = "Evaluated.Custom",
+                ["TargetFramework"] = "net8.0"
+            }));
+
+        var service = Service(evaluator);
+        var deps = await service.FindDepsJsonFilesAsync(_projectPath, "Debug");
+        var toolJson = await ProjectAnalysisTools.FindDepsJsonDependencies(service, TestMiddleware.Fresh, _projectPath, "Debug");
+
+        Assert.Contains(deps, d => d.Name == "Evaluated.Custom" && d.AssemblyPath == "Evaluated.Custom.dll" && d.Dependencies.Contains("Some.Dep/3.2.1"));
+        Assert.Contains(deps, d => d.Name == "Some.Dep" && d.AssemblyPath == "lib/net8.0/Some.Dep.dll");
+
+        using var doc = JsonDocument.Parse(toolJson);
+        var toolDeps = doc.RootElement.GetProperty("data").GetProperty("dependencies").EnumerateArray().ToArray();
+        Assert.Equal(2, toolDeps.Length);
+        Assert.Contains(toolDeps, d => d.GetProperty("Name").GetString() == "Evaluated.Custom");
+    }
+
     [Theory]
     [InlineData("Debug;CustomBeforeMicrosoftCommonProps=/tmp/evil.props")]
     [InlineData("Debug,CustomBeforeMicrosoftCommonProps=/tmp/evil.props")]

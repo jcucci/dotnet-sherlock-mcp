@@ -202,10 +202,119 @@ public sealed class ResponseCachingTests : IDisposable
         await ProjectAnalysisTools.AnalyzeProject(analysis, middleware, project);
         await ProjectAnalysisTools.GetProjectOutputPaths(analysis, middleware, project);
         await ProjectAnalysisTools.GetProjectOutputPaths(analysis, middleware, project);
+        await ProjectAnalysisTools.FindDepsJsonDependencies(analysis, middleware, project);
+        await ProjectAnalysisTools.FindDepsJsonDependencies(analysis, middleware, project);
 
         Assert.Equal("project.project", Kind(first));
         Assert.Equal(0, cache.Sets);
         Assert.Equal(0, cache.Hits);
+    }
+
+    [Fact]
+    public async Task FindDepsJsonDependencies_XmlFallbackDoesNotPoisonMsBuildCache()
+    {
+        var (middleware, cache) = Recording();
+        var project = WriteProject();
+
+        var xmlOutDir = Path.Combine(_workDirectory, "bin", "Debug", "net10.0");
+        Directory.CreateDirectory(xmlOutDir);
+        await File.WriteAllTextAsync(Path.Combine(xmlOutDir, "Sample.deps.json"), """
+            {
+              "runtimeTarget": { "name": ".NETCoreApp,Version=v10.0" },
+              "targets": {
+                ".NETCoreApp,Version=v10.0": {
+                  "FromXml/1.0.0": { "runtime": { "FromXml.dll": {} } }
+                }
+              },
+              "libraries": { "FromXml/1.0.0": { "type": "package" } }
+            }
+            """);
+
+        var msbuildOutDir = Path.Combine(_workDirectory, "artifacts", "Debug", "net10.0");
+        Directory.CreateDirectory(msbuildOutDir);
+        await File.WriteAllTextAsync(Path.Combine(msbuildOutDir, "Custom.MsBuild.deps.json"), """
+            {
+              "runtimeTarget": { "name": ".NETCoreApp,Version=v10.0" },
+              "targets": {
+                ".NETCoreApp,Version=v10.0": {
+                  "FromMsBuild/2.0.0": { "runtime": { "FromMsBuild.dll": {} } }
+                }
+              },
+              "libraries": { "FromMsBuild/2.0.0": { "type": "package" } }
+            }
+            """);
+
+        var shouldFail = true;
+        var evaluator = new FakeProjectEvaluator(call =>
+        {
+            if (shouldFail)
+                return ProjectEvaluationResult.Failed("transient failure");
+
+            return call.Properties.Contains("TargetDir")
+                ? new ProjectEvaluationResult(true, null, new Dictionary<string, string>
+                {
+                    ["TargetDir"] = msbuildOutDir,
+                    ["AssemblyName"] = "Custom.MsBuild"
+                }, new Dictionary<string, EvaluatedItem[]>())
+                : new ProjectEvaluationResult(true, null, new Dictionary<string, string>
+                {
+                    ["TargetFramework"] = "net10.0",
+                    ["AssemblyName"] = "Custom.MsBuild"
+                }, new Dictionary<string, EvaluatedItem[]>());
+        });
+        var analysis = new ProjectAnalysisService(new RuntimeOptions { ProjectEvaluation = ProjectEvaluationMode.Auto }, evaluator);
+
+        var fallbackJson = await ProjectAnalysisTools.FindDepsJsonDependencies(analysis, middleware, project);
+        Assert.Equal(0, cache.Sets);
+        Assert.Contains("FromXml", fallbackJson);
+
+        shouldFail = false;
+        var recoveredJson = await ProjectAnalysisTools.FindDepsJsonDependencies(analysis, middleware, project);
+        Assert.Contains("FromMsBuild", recoveredJson);
+        Assert.DoesNotContain("FromXml", recoveredJson);
+        Assert.Equal(2, cache.Sets);
+
+        var cachedJson = await ProjectAnalysisTools.FindDepsJsonDependencies(analysis, middleware, project);
+        Assert.Equal(recoveredJson, cachedJson);
+        Assert.Equal(2, cache.Hits);
+    }
+
+    [Fact]
+    public async Task FindDepsJsonDependencies_CustomAssemblyNameNewDepsFile_MissesCache()
+    {
+        var (middleware, cache) = Recording();
+        var project = Path.Combine(_workDirectory, "Sample.csproj");
+        await File.WriteAllTextAsync(project, """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net10.0</TargetFramework>
+                <AssemblyName>Renamed.App</AssemblyName>
+              </PropertyGroup>
+            </Project>
+            """);
+        var analysis = new ProjectAnalysisService();
+
+        var first = await ProjectAnalysisTools.FindDepsJsonDependencies(analysis, middleware, project);
+        Assert.DoesNotContain("Renamed.App", first);
+
+        var output = Path.Combine(_workDirectory, "bin", "Debug", "net10.0");
+        Directory.CreateDirectory(output);
+        await File.WriteAllTextAsync(Path.Combine(output, "Renamed.App.deps.json"), """
+            {
+              "runtimeTarget": { "name": ".NETCoreApp,Version=v10.0" },
+              "targets": {
+                ".NETCoreApp,Version=v10.0": {
+                  "Renamed.App/1.0.0": { "runtime": { "Renamed.App.dll": {} } }
+                }
+              },
+              "libraries": { "Renamed.App/1.0.0": { "type": "project" } }
+            }
+            """);
+
+        var second = await ProjectAnalysisTools.FindDepsJsonDependencies(analysis, middleware, project);
+        Assert.Contains("Renamed.App.dll", second);
+        Assert.Equal(3, cache.Sets);
+        Assert.Equal(1, cache.Hits);
     }
 
     [Fact]
