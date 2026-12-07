@@ -58,14 +58,14 @@ public static class TypeAnalysisTools
                 searchDirectories = scope.Paths
                     .Select(Path.GetDirectoryName)
                     .Where(d => !string.IsNullOrEmpty(d))
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Distinct(PathComparers.Comparer)
                     .Cast<string>()
                     .ToArray();
             }
 
             var pageSize = Math.Max(1, maxItems ?? 50);
             var dependencyScope = searchDirectories is { Length: > 0 }
-                ? string.Join("|", searchDirectories.OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
+                ? string.Join("|", searchDirectories.OrderBy(d => d, PathComparers.Comparer))
                 : "";
             var saltSeed = $"types_from_assembly_{CacheKeyHelper.AssemblyStamp(assemblyPath)}_{pageSize}_{dependencyScope}";
 

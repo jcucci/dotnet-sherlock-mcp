@@ -9,11 +9,18 @@ namespace Sherlock.MCP.Server.Completions;
 
 public static class CompletionHandler
 {
-    public static ValueTask<CompleteResult> HandleAsync(RequestContext<CompleteRequestParams> request, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(Complete(request.Services!.GetRequiredService<ICompletionService>(), request.Params));
-
-    public static CompleteResult Complete(ICompletionService completions, CompleteRequestParams? request)
+    public static ValueTask<CompleteResult> HandleAsync(RequestContext<CompleteRequestParams> request, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        return ValueTask.FromResult(Complete(request.Services!.GetRequiredService<ICompletionService>(), request.Params, cancellationToken));
+    }
+
+    public static CompleteResult Complete(
+        ICompletionService completions,
+        CompleteRequestParams? request,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         if (request?.Argument is null)
             return ToResult(CompletionValues.Empty);
 
@@ -26,7 +33,7 @@ public static class CompletionHandler
                 _ => CompletionValues.Empty
             });
         }
-        catch
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return ToResult(CompletionValues.Empty);
         }
@@ -37,9 +44,9 @@ public static class CompletionHandler
         var value = argument.Value ?? "";
         return (templateUri, argument.Name) switch
         {
-            (ResourceUris.TypeTemplate or ResourceUris.DocsTemplate, "path") => completions.CompleteAssemblyPath(value),
-            (ResourceUris.TypeTemplate, "fullName") when ContextValue(context, "path") is { } path => completions.CompleteTypeName(path, value),
-            (ResourceUris.DocsTemplate, "memberId") when ContextValue(context, "path") is { } path => completions.CompleteMemberId(path, value),
+            (ResourceUris.TypeTemplate or ResourceUris.DocsTemplate, "path") => completions.CompleteAssemblyPath(Unescape(value)),
+            (ResourceUris.TypeTemplate, "fullName") when ContextValue(context, "path") is { } path => completions.CompleteTypeName(Unescape(path), Unescape(value)),
+            (ResourceUris.DocsTemplate, "memberId") when ContextValue(context, "path") is { } path => completions.CompleteMemberId(Unescape(path), Unescape(value)),
             (ResourceUris.NuGetTemplate, "packageId") => completions.CompletePackageId(value),
             (ResourceUris.NuGetTemplate, "version") when ContextValue(context, "packageId") is { } packageId => completions.CompletePackageVersion(packageId, value),
             _ => CompletionValues.Empty
@@ -58,6 +65,8 @@ public static class CompletionHandler
             _ => CompletionValues.Empty
         };
     }
+
+    private static string Unescape(string value) => Uri.UnescapeDataString(value);
 
     private static string? ContextValue(IDictionary<string, string>? context, string name) =>
         context is not null && context.TryGetValue(name, out var value) && !string.IsNullOrWhiteSpace(value) ? value : null;

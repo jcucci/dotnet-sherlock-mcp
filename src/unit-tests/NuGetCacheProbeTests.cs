@@ -1,7 +1,12 @@
+using Sherlock.MCP.Runtime;
+using Sherlock.MCP.Runtime.Caching;
 using Sherlock.MCP.Runtime.Inspection;
+using Sherlock.MCP.Runtime.Telemetry;
+using Sherlock.MCP.Server.Middleware;
 
 namespace Sherlock.MCP.Tests;
 
+[Collection(nameof(EnvVarCollection))]
 public class NuGetCacheProbeTests
 {
     [Fact]
@@ -180,6 +185,66 @@ public class NuGetCacheProbeTests
         Assert.Equal([depBStandard], forStandard);
     }
 
+    [Fact]
+    public void EnumerateCandidateDependencyDlls_DifferentExcludesSameTfm_ReusesSingleScan()
+    {
+        using var cache = new TempCache();
+        var pkgA = cache.AddPackageDll("pkga", "1.0.0", "net8.0", "PkgA.dll");
+        var depB = cache.AddPackageDll("depb", "1.0.0", "net8.0", "DepB.dll");
+        var rootWriteTime = Directory.GetLastWriteTimeUtc(cache.Root);
+
+        var excludingA = NuGetCacheProbe.EnumerateCandidateDependencyDlls("net8.0", "pkga");
+        File.Delete(pkgA);
+        Directory.SetLastWriteTimeUtc(cache.Root, rootWriteTime);
+        var excludingB = NuGetCacheProbe.EnumerateCandidateDependencyDlls("net8.0", "depb");
+
+        Assert.Equal([depB], excludingA);
+        Assert.Equal([pkgA], excludingB);
+    }
+
+    [Fact]
+    public void InvalidateCache_ForcesRebuild_WhenNestedVersionAddedWithoutRootMtimeChange()
+    {
+        using var cache = new TempCache();
+        var clock = new ManualTimeProvider(DateTimeOffset.UtcNow);
+        NuGetCacheProbe.Clock = clock;
+        cache.AddPackageDll("pkga", "1.0.0", "net8.0", "PkgA.dll");
+        cache.AddPackageDll("depb", "1.0.0", "net8.0", "DepB.dll");
+        var rootWriteTime = Directory.GetLastWriteTimeUtc(cache.Root);
+
+        NuGetCacheProbe.EnumerateCandidateDependencyDlls("net8.0", "pkga");
+        var newer = cache.AddPackageDll("depb", "2.0.0", "net8.0", "DepB.dll");
+        Directory.SetLastWriteTimeUtc(cache.Root, rootWriteTime);
+
+        Assert.DoesNotContain(newer, NuGetCacheProbe.EnumerateCandidateDependencyDlls("net8.0", "pkga"));
+
+        NuGetCacheProbe.InvalidateCache();
+
+        Assert.Contains(newer, NuGetCacheProbe.EnumerateCandidateDependencyDlls("net8.0", "pkga"));
+    }
+
+    [Fact]
+    public void ToolMiddleware_NoCache_InvalidatesNuGetCacheProbe()
+    {
+        using var cache = new TempCache();
+        var clock = new ManualTimeProvider(DateTimeOffset.UtcNow);
+        NuGetCacheProbe.Clock = clock;
+        cache.AddPackageDll("pkga", "1.0.0", "net8.0", "PkgA.dll");
+        cache.AddPackageDll("depb", "1.0.0", "net8.0", "DepB.dll");
+        var rootWriteTime = Directory.GetLastWriteTimeUtc(cache.Root);
+
+        NuGetCacheProbe.EnumerateCandidateDependencyDlls("net8.0", "pkga");
+        var newer = cache.AddPackageDll("depb", "2.0.0", "net8.0", "DepB.dll");
+        Directory.SetLastWriteTimeUtc(cache.Root, rootWriteTime);
+
+        var middleware = new ToolMiddleware(new InMemoryToolResponseCache(), new NoopTelemetry(), new RuntimeOptions());
+        middleware.Execute("project.project|v1|sample", () => "ok", noCache: true);
+        Assert.DoesNotContain(newer, NuGetCacheProbe.EnumerateCandidateDependencyDlls("net8.0", "pkga"));
+
+        middleware.Execute("type.list|v1|sample", () => "ok", noCache: true);
+        Assert.Contains(newer, NuGetCacheProbe.EnumerateCandidateDependencyDlls("net8.0", "pkga"));
+    }
+
     private sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
     {
         private DateTimeOffset _now = start;
@@ -204,6 +269,7 @@ public class NuGetCacheProbeTests
     {
         private static readonly object EnvLock = new();
         private readonly string? _previous;
+        private readonly IDisposable _probeScope;
 
         public TempCache()
         {
@@ -214,7 +280,7 @@ public class NuGetCacheProbeTests
                 Directory.CreateDirectory(Root);
                 _previous = Environment.GetEnvironmentVariable("NUGET_PACKAGES");
                 Environment.SetEnvironmentVariable("NUGET_PACKAGES", Root);
-                NuGetCacheProbe.ResetCache();
+                _probeScope = NuGetCacheProbe.BeginTestScope();
             }
             catch
             {
@@ -240,7 +306,7 @@ public class NuGetCacheProbeTests
             {
                 Environment.SetEnvironmentVariable("NUGET_PACKAGES", _previous);
                 NuGetCacheProbe.Clock = TimeProvider.System;
-                NuGetCacheProbe.ResetCache();
+                _probeScope.Dispose();
                 try { Directory.Delete(Root, recursive: true); } catch { }
             }
             finally

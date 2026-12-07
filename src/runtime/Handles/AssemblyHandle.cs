@@ -27,6 +27,28 @@ public sealed record AssemblyHandle(string Id, IReadOnlyList<AssemblyFileStamp> 
     public IReadOnlyList<string> ChangedFiles => Files.Where(file => !file.IsCurrent()).Select(file => file.Path).ToArray();
 
     public IReadOnlyList<string> MissingFiles => Files.Where(file => AssemblyFileStamp.Read(file.Path) is null).Select(file => file.Path).ToArray();
+
+    public (IReadOnlyList<string> ChangedFiles, IReadOnlyList<string> MissingFiles) InspectChanges()
+    {
+        List<string>? changed = null;
+        List<string>? missing = null;
+
+        foreach (var file in Files)
+        {
+            var current = AssemblyFileStamp.Read(file.Path);
+            if (current is null)
+            {
+                (missing ??= []).Add(file.Path);
+                (changed ??= []).Add(file.Path);
+            }
+            else if (current != file)
+            {
+                (changed ??= []).Add(file.Path);
+            }
+        }
+
+        return (changed ?? (IReadOnlyList<string>)[], missing ?? (IReadOnlyList<string>)[]);
+    }
 }
 
 public enum HandleStatus
@@ -36,4 +58,8 @@ public enum HandleStatus
     Stale
 }
 
-public readonly record struct HandleLookup(HandleStatus Status, AssemblyHandle? Handle);
+public readonly record struct HandleLookup(
+    HandleStatus Status,
+    AssemblyHandle? Handle,
+    IReadOnlyList<string>? ChangedFiles = null,
+    IReadOnlyList<string>? MissingFiles = null);

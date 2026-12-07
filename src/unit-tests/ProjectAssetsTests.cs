@@ -303,6 +303,76 @@ public sealed class ProjectAssetsTests : IDisposable
     }
 
     [Fact]
+    public void Read_DuplicateCaseInsensitiveKeys_DoesNotThrow()
+    {
+        File.WriteAllText(_fixture.AssetsPath, """
+            {
+              "version": 3,
+              "targets": {
+                "net8.0": {
+                  "Fake.Lib/1.0.0": {
+                    "type": "package",
+                    "compile": { "lib/net8.0/Fake.Lib.dll": {} },
+                    "runtime": { "lib/net8.0/Fake.Lib.dll": {} }
+                  }
+                }
+              },
+              "libraries": {
+                "Fake.Lib/1.0.0": { "type": "package", "path": "fake.lib/1.0.0" },
+                "fake.lib/1.0.0": { "type": "package", "path": "fake.lib/1.0.0" }
+              },
+              "packageFolders": { "/tmp/packages": {} },
+              "project": {
+                "restore": { "projectName": "Sample" },
+                "frameworks": {
+                  "net8.0": { "targetAlias": "net8.0", "dependencies": {} },
+                  "NET8.0": { "targetAlias": "net8.0", "dependencies": {} }
+                }
+              }
+            }
+            """);
+
+        var assets = ProjectAssetsReader.Read(_fixture.AssetsPath);
+
+        Assert.Equal("Sample", assets.ProjectName);
+        Assert.Single(assets.Targets);
+    }
+
+    [Fact]
+    public void Read_ConcurrentColdCache_CoalescesAndReturnsSameInstance()
+    {
+        WriteStandardAssets();
+
+        var results = new ProjectAssetsFile[16];
+        Parallel.For(0, results.Length, i => results[i] = ProjectAssetsReader.Read(_fixture.AssetsPath));
+
+        Assert.All(results, file => Assert.Same(results[0], file));
+    }
+
+    [Fact]
+    public void ResolveDependencyPaths_DuplicateCompileAndRuntimeAssets_ReturnsSinglePath()
+    {
+        var assetPath = _fixture.AddPackageFile("Fake.Lib", "1.0.0", "lib/net8.0/Fake.Lib.dll");
+        _fixture.WriteAssets(
+            targets: new JsonObject
+            {
+                ["net8.0"] = new JsonObject
+                {
+                    ["Fake.Lib/1.0.0"] = AssetsFixture.Package(
+                        compile: "lib/net8.0/Fake.Lib.dll",
+                        runtime: "lib/net8.0/Fake.Lib.dll")
+                }
+            },
+            libraries: new JsonObject { ["Fake.Lib/1.0.0"] = AssetsFixture.Library("package", "fake.lib/1.0.0") },
+            frameworks: new JsonObject { ["net8.0"] = AssetsFixture.Framework("net8.0", ("Fake.Lib", "[1.0.0, )")) });
+        var dll = WriteEmptyDll(_fixture.BinDirectory("Debug", "net8.0"));
+
+        var paths = ProjectAssetsLocator.Locate(dll)!.ResolveDependencyPaths();
+
+        Assert.Equal([assetPath], paths);
+    }
+
+    [Fact]
     public void SharedProvider_RestoredAgain_RetiresContext()
     {
         WriteRuntimePackageAssets();

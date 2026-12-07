@@ -4,6 +4,7 @@ using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using Sherlock.MCP.Runtime;
 using Sherlock.MCP.Runtime.Caching;
+using Sherlock.MCP.Runtime.Inspection;
 using Sherlock.MCP.Runtime.Telemetry;
 using Sherlock.MCP.Server.Shared;
 
@@ -55,7 +56,15 @@ public sealed class ToolMiddleware
 
     private bool TryGetCached(string cacheKey, bool noCache, out string cached)
     {
-        if (!noCache && _cache.TryGet(cacheKey, out var hit) && hit != null)
+        if (noCache)
+        {
+            if (!cacheKey.StartsWith("project.", StringComparison.Ordinal))
+                NuGetCacheProbe.InvalidateCache();
+            cached = string.Empty;
+            return false;
+        }
+
+        if (_cache.TryGet(cacheKey, out var hit) && hit != null)
         {
             _telemetry.Increment("cache.hit");
             cached = hit;

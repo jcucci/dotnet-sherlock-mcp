@@ -196,7 +196,7 @@ public class IlAnalysisService : IIlAnalysisService
             return true;
         }
 
-        var paths = assemblyPaths.Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var paths = assemblyPaths.Where(File.Exists).Distinct(PathComparers.Comparer).ToArray();
         var counter = new ProgressCounter(progress, paths.Length);
         Parallel.ForEach(
             paths,

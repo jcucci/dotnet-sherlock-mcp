@@ -11,8 +11,11 @@ public sealed class AssemblyHandleRegistry : IAssemblyHandleRegistry
 {
     public const string HandlePrefix = "asm_";
     private const string FileName = "handles.json";
+    private const string LockFileName = "handles.json.lock";
     private const int StoreVersion = 1;
     private const int IdHexLength = 12;
+    private const int LockRetryCount = 40;
+    private const int IoRetryCount = 5;
     private static readonly TimeSpan UsagePersistInterval = TimeSpan.FromHours(1);
 
     private static readonly JsonSerializerOptions StoreJsonOptions = new()
@@ -21,12 +24,17 @@ public sealed class AssemblyHandleRegistry : IAssemblyHandleRegistry
         WriteIndented = false
     };
 
+    private readonly record struct StoreFileStamp(bool Exists, long LastWriteTicks, long Length);
+
     private readonly RuntimeOptions _options;
     private readonly ITelemetry _telemetry;
     private readonly TimeProvider _time;
     private readonly Dictionary<string, AssemblyHandle> _handles = new(StringComparer.Ordinal);
     private readonly object _gate = new();
+    private readonly object _persistGate = new();
     private bool _loaded;
+    private StoreFileStamp? _diskStamp;
+    private int _diskLoadCount;
 
     public AssemblyHandleRegistry(RuntimeOptions options, ITelemetry telemetry)
         : this(options, telemetry, TimeProvider.System)
@@ -42,21 +50,16 @@ public sealed class AssemblyHandleRegistry : IAssemblyHandleRegistry
 
     public string StorePath => Path.Combine(_options.StateDirectory, FileName);
 
-    // _gate only serializes this process. Two servers sharing StateDirectory can race between reading and
-    // replacing handles.json and drop each other's newest entry from disk; the opener keeps it in memory, and
-    // because ids are deterministic a later open_assembly restores the same handle.
+    internal int DiskLoadCount => Volatile.Read(ref _diskLoadCount);
+
+    private string LockPath => Path.Combine(_options.StateDirectory, LockFileName);
+
     public AssemblyHandle Open(string assemblyPath, IReadOnlyList<string>? additionalAssemblies = null)
     {
         var files = StampScope(assemblyPath, additionalAssemblies ?? []);
         var handle = new AssemblyHandle(ComputeId(files), files, _time.GetUtcNow());
 
-        lock (_gate)
-        {
-            MergeFromDisk();
-            _handles[handle.Id] = handle;
-            Persist();
-        }
-
+        PersistUpdate(handle, preferHandle: true);
         return handle;
     }
 
@@ -67,24 +70,30 @@ public sealed class AssemblyHandleRegistry : IAssemblyHandleRegistry
         lock (_gate)
         {
             if (!_loaded || !_handles.ContainsKey(id))
-                MergeFromDisk();
+                MergeFromDiskLocked(force: false);
             if (!_handles.TryGetValue(id, out handle))
                 return new HandleLookup(HandleStatus.Unknown, Handle: null);
-
-            var now = _time.GetUtcNow();
-            var persistUsage = now - handle.LastUsedUtc >= UsagePersistInterval;
-            handle = handle with { LastUsedUtc = now };
-            _handles[id] = handle;
-            if (persistUsage)
-            {
-                MergeFromDisk();
-                Persist();
-            }
         }
 
-        return handle.ChangedFiles.Count > 0
-            ? new HandleLookup(HandleStatus.Stale, handle)
-            : new HandleLookup(HandleStatus.Resolved, handle);
+        var (changedFiles, missingFiles) = handle.InspectChanges();
+        if (changedFiles.Count > 0)
+            return new HandleLookup(HandleStatus.Stale, handle, changedFiles, missingFiles);
+
+        bool persistUsage;
+        AssemblyHandle updated;
+        lock (_gate)
+        {
+            var now = _time.GetUtcNow();
+            var current = _handles.TryGetValue(id, out var existing) ? existing : handle;
+            persistUsage = now - current.LastUsedUtc >= UsagePersistInterval;
+            updated = now > current.LastUsedUtc ? current with { LastUsedUtc = now } : current;
+            _handles[id] = updated;
+        }
+
+        if (persistUsage)
+            PersistUpdate(updated, preferHandle: false);
+
+        return new HandleLookup(HandleStatus.Resolved, updated, ChangedFiles: [], MissingFiles: []);
     }
 
     internal static string ComputeId(IReadOnlyList<AssemblyFileStamp> files)
@@ -94,6 +103,42 @@ public sealed class AssemblyHandleRegistry : IAssemblyHandleRegistry
             $"{(caseInsensitive ? file.Path.ToUpperInvariant() : file.Path)}|{file.LastWriteTicks}|{file.Length}"));
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(material));
         return HandlePrefix + Convert.ToHexString(hash)[..IdHexLength].ToLowerInvariant();
+    }
+
+    private void PersistUpdate(AssemblyHandle handle, bool preferHandle)
+    {
+        lock (_persistGate)
+        {
+            using var storeLock = TryAcquireStoreLock(out var canPersist);
+            if (!canPersist)
+            {
+                lock (_gate)
+                {
+                    if (preferHandle || !_handles.TryGetValue(handle.Id, out var existing) || existing.LastUsedUtc < handle.LastUsedUtc)
+                        _handles[handle.Id] = handle;
+                }
+                _telemetry.Increment("handles.persist_failed");
+                return;
+            }
+
+            var (loaded, readStamp) = Load();
+
+            HandleStore store;
+            lock (_gate)
+            {
+                _loaded = true;
+                _diskStamp = readStamp;
+                MergeHandlesLocked(loaded);
+                if (preferHandle || !_handles.TryGetValue(handle.Id, out var existing) || existing.LastUsedUtc < handle.LastUsedUtc)
+                    _handles[handle.Id] = handle;
+                store = BuildStoreSnapshotLocked();
+            }
+
+            if (WriteStore(store, out var writtenStamp))
+            {
+                lock (_gate) _diskStamp = writtenStamp;
+            }
+        }
     }
 
     private static AssemblyFileStamp[] StampScope(string assemblyPath, IReadOnlyList<string> additionalAssemblies)
@@ -111,7 +156,7 @@ public sealed class AssemblyHandleRegistry : IAssemblyHandleRegistry
     private static AssemblyFileStamp Stamp(string path) =>
         AssemblyFileStamp.Read(path) ?? throw new FileNotFoundException($"Assembly file not found: {path}", path);
 
-    private void EvictOverCapacity()
+    private void EvictOverCapacityLocked()
     {
         var capacity = Math.Max(1, _options.MaxAssemblyHandles);
         if (_handles.Count <= capacity) return;
@@ -120,66 +165,174 @@ public sealed class AssemblyHandleRegistry : IAssemblyHandleRegistry
             _handles.Remove(stale.Id);
     }
 
-    private void MergeFromDisk()
+    private void MergeFromDiskLocked(bool force)
     {
+        var currentStamp = TryReadStoreStamp();
+        if (!force && _loaded && _diskStamp == currentStamp)
+            return;
+
         _loaded = true;
-        foreach (var stored in Load())
+        if (!currentStamp.Exists)
+        {
+            _diskStamp = currentStamp;
+            return;
+        }
+
+        var (loaded, readStamp) = Load();
+        _diskStamp = readStamp;
+        MergeHandlesLocked(loaded);
+    }
+
+    private void MergeHandlesLocked(AssemblyHandle[] loaded)
+    {
+        foreach (var stored in loaded)
         {
             if (!_handles.TryGetValue(stored.Id, out var current) || current.LastUsedUtc < stored.LastUsedUtc)
                 _handles[stored.Id] = stored;
         }
     }
 
-    private AssemblyHandle[] Load()
+    private HandleStore BuildStoreSnapshotLocked()
     {
-        try
-        {
-            if (!File.Exists(StorePath)) return [];
-
-            var store = JsonSerializer.Deserialize<HandleStore>(File.ReadAllText(StorePath), StoreJsonOptions);
-            if (store is not { Version: StoreVersion, Handles: { } entries }) return [];
-
-            return entries
-                .Where(IsWellFormed)
-                .Select(entry => new AssemblyHandle(
-                    entry.Id,
-                    entry.Files.Select(file => new AssemblyFileStamp(file.Path, file.LastWriteTicks, file.Length)).ToArray(),
-                    entry.LastUsedUtc))
-                .ToArray();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-        {
-            _telemetry.Increment("handles.load_failed");
-            return [];
-        }
-    }
-
-    private static bool IsWellFormed(StoredHandle? entry) =>
-        entry is { Id.Length: > 0, Files.Count: > 0 }
-        && entry.Files.All(file => file is { Path.Length: > 0 });
-
-    private void Persist()
-    {
-        EvictOverCapacity();
-        var store = new HandleStore(StoreVersion, _handles.Values
+        EvictOverCapacityLocked();
+        return new HandleStore(StoreVersion, _handles.Values
             .OrderByDescending(handle => handle.LastUsedUtc)
             .Select(handle => new StoredHandle(
                 handle.Id,
                 handle.LastUsedUtc,
                 handle.Files.Select(file => new StoredFile(file.Path, file.LastWriteTicks, file.Length)).ToArray()))
             .ToArray());
+    }
 
-        var temporaryPath = $"{StorePath}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
+    private StoreFileStamp TryReadStoreStamp()
+    {
+        try
+        {
+            var info = new FileInfo(StorePath);
+            return info.Exists
+                ? new StoreFileStamp(true, info.LastWriteTimeUtc.Ticks, info.Length)
+                : new StoreFileStamp(false, 0, 0);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return new StoreFileStamp(false, 0, 0);
+        }
+    }
+
+    private (AssemblyHandle[] Handles, StoreFileStamp? Stamp) Load()
+    {
+        for (var attempt = 0; attempt < IoRetryCount; attempt++)
+        {
+            try
+            {
+                using var stream = new FileStream(StorePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                var stamp = new StoreFileStamp(true, File.GetLastWriteTimeUtc(stream.SafeFileHandle).Ticks, stream.Length);
+                Interlocked.Increment(ref _diskLoadCount);
+
+                var store = JsonSerializer.Deserialize<HandleStore>(stream, StoreJsonOptions);
+                if (store is not { Version: StoreVersion, Handles: { } entries })
+                    return ([], stamp);
+
+                var handles = entries
+                    .Where(IsWellFormed)
+                    .Select(entry => new AssemblyHandle(
+                        entry.Id,
+                        entry.Files.Select(file => new AssemblyFileStamp(file.Path, file.LastWriteTicks, file.Length)).ToArray(),
+                        entry.LastUsedUtc))
+                    .ToArray();
+                return (handles, stamp);
+            }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+            {
+                return ([], new StoreFileStamp(false, 0, 0));
+            }
+            catch (JsonException)
+            {
+                _telemetry.Increment("handles.load_failed");
+                return ([], TryReadStoreStamp());
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt + 1 < IoRetryCount)
+                {
+                    Thread.Sleep(15 * (attempt + 1));
+                    continue;
+                }
+                _telemetry.Increment("handles.load_failed");
+                return ([], null);
+            }
+        }
+
+        return ([], null);
+    }
+
+    private static bool IsWellFormed(StoredHandle? entry) =>
+        entry is { Id.Length: > 0, Files.Count: > 0 }
+        && entry.Files.All(file => file is { Path.Length: > 0 });
+
+    private FileStream? TryAcquireStoreLock(out bool acquired)
+    {
         try
         {
             Directory.CreateDirectory(_options.StateDirectory);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            acquired = false;
+            return null;
+        }
+
+        for (var attempt = 0; attempt < LockRetryCount; attempt++)
+        {
+            try
+            {
+                var stream = new FileStream(LockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                acquired = true;
+                return stream;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt + 1 < LockRetryCount)
+                    Thread.Sleep(Math.Min(50, 10 + attempt * 5));
+            }
+        }
+
+        acquired = false;
+        return null;
+    }
+
+    private bool WriteStore(HandleStore store, out StoreFileStamp stamp)
+    {
+        var temporaryPath = $"{StorePath}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
+        try
+        {
             File.WriteAllText(temporaryPath, JsonSerializer.Serialize(store, StoreJsonOptions));
-            File.Move(temporaryPath, StorePath, overwrite: true);
+            MoveWithRetry(temporaryPath, StorePath);
+            stamp = TryReadStoreStamp();
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _telemetry.Increment("handles.persist_failed");
             TryDelete(temporaryPath);
+            stamp = default;
+            return false;
+        }
+    }
+
+    private static void MoveWithRetry(string sourcePath, string destinationPath)
+    {
+        for (var attempt = 0; attempt < IoRetryCount; attempt++)
+        {
+            try
+            {
+                File.Move(sourcePath, destinationPath, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && attempt + 1 < IoRetryCount)
+            {
+                Thread.Sleep(15 * (attempt + 1));
+            }
         }
     }
 

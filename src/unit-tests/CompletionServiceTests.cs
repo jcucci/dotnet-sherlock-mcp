@@ -239,6 +239,124 @@ public class CompletionServiceTests
         Assert.Equal([Path.GetFullPath(_testAssemblyPath)], registry.GetRecent());
     }
 
+    [Fact]
+    public void CompleteAssemblyPath_RootDirectory_ReturnsEntries()
+    {
+        var root = Path.GetPathRoot(Path.GetTempPath())!;
+
+        var result = _completions.CompleteAssemblyPath(root);
+
+        Assert.NotEmpty(result.Values);
+        Assert.All(result.Values, value => Assert.StartsWith(root, value, PathComparers.Comparison));
+    }
+
+    [Fact]
+    public void CompleteAssemblyPath_RelativePath_DeduplicatesAgainstRecent()
+    {
+        var relative = Path.GetRelativePath(Environment.CurrentDirectory, _testAssemblyPath);
+        if (Path.IsPathRooted(relative)) return;
+
+        if (!relative.Contains(Path.DirectorySeparatorChar) && !relative.Contains(Path.AltDirectorySeparatorChar))
+            relative = "." + Path.DirectorySeparatorChar + relative;
+
+        var fullPath = Path.GetFullPath(_testAssemblyPath);
+        _recent.Record(fullPath);
+
+        var result = _completions.CompleteAssemblyPath(relative);
+
+        Assert.Equal(1, result.Values.Count(v => string.Equals(v, fullPath, PathComparers.Comparison)));
+    }
+
+    [Fact]
+    public void CompleteTypeNameAndMemberId_TildePath_ExpandsHome()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var fullPath = Path.GetFullPath(_testAssemblyPath);
+        var prefix = home.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        if (!fullPath.StartsWith(prefix, PathComparers.Comparison)) return;
+
+        var tildePath = "~" + fullPath[home.TrimEnd(Path.DirectorySeparatorChar).Length..];
+
+        var types = _completions.CompleteTypeName(tildePath, "Sherlock.MCP.Tests.TestSample");
+        var members = _completions.CompleteMemberId(tildePath, "T:Sherlock.MCP.Tests.TestSample");
+
+        Assert.Contains(typeof(TestSampleClass).FullName!, types.Values);
+        Assert.Contains("T:Sherlock.MCP.Tests.TestSampleClass", members.Values);
+    }
+
+    [Fact]
+    public void CompleteTypeName_CorruptAssembly_ReturnsEmptyWithoutThrowing()
+    {
+        using var dir = new TempDir();
+        var corrupt = Path.Combine(dir.Path, "Corrupt.dll");
+        File.WriteAllText(corrupt, "not a managed assembly");
+
+        var result = _completions.CompleteTypeName(corrupt, "Foo");
+
+        Assert.Empty(result.Values);
+    }
+
+    [Fact]
+    public void CompletePackageId_CachesDirectoryListingAcrossKeystrokes()
+    {
+        using var cache = new TempDir();
+        Directory.CreateDirectory(Path.Combine(cache.Path, "newtonsoft.json"));
+        Directory.CreateDirectory(Path.Combine(cache.Path, "serilog"));
+        using var _ = new EnvVar("NUGET_PACKAGES", cache.Path);
+        var clock = new ManualTimeProvider(DateTimeOffset.UtcNow);
+        var completions = new CompletionService(new SharedInspectionContextProvider(new RuntimeOptions()), new XmlDocService(), new RecentAssemblyRegistry(), clock);
+
+        Assert.Equal(["serilog"], completions.CompletePackageId("seri").Values);
+        Assert.Equal(["newtonsoft.json"], completions.CompletePackageId("newton").Values);
+        Assert.Equal(1, completions.PackageIdScanCount);
+
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(["serilog"], completions.CompletePackageId("ser").Values);
+        Assert.Equal(2, completions.PackageIdScanCount);
+    }
+
+    [Fact]
+    public void CompleteTypeName_OverCapacity_EvictsOnlyLeastRecentlyUsed()
+    {
+        using var dir = new TempDir();
+        using var inner = new SharedInspectionContextProvider(new RuntimeOptions());
+        var counting = new CountingProvider(inner);
+        var completions = new CompletionService(counting, new XmlDocService(), new RecentAssemblyRegistry());
+
+        var files = new List<string>();
+        for (var i = 0; i < CompletionService.MaxCachedTypeNameLists + 1; i++)
+        {
+            var path = Path.Combine(dir.Path, $"Copy_{i}.dll");
+            File.Copy(_testAssemblyPath, path);
+            files.Add(path);
+            completions.CompleteTypeName(path, "Outer");
+        }
+
+        Assert.Equal(CompletionService.MaxCachedTypeNameLists, completions.CachedTypeNameCount);
+        var acquisitionsBefore = counting.Acquisitions;
+        completions.CompleteTypeName(files[^1], "Outer");
+        completions.CompleteTypeName(files[1], "Outer");
+        Assert.Equal(acquisitionsBefore, counting.Acquisitions);
+    }
+
+    private sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
+    {
+        private DateTimeOffset _now = start;
+        private long _ticks;
+
+        public override DateTimeOffset GetUtcNow() => _now;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => _ticks;
+
+        public void Advance(TimeSpan delta)
+        {
+            _now += delta;
+            _ticks += delta.Ticks;
+        }
+    }
+
     private sealed class CountingProvider(IInspectionContextProvider inner) : IInspectionContextProvider
     {
         public int Acquisitions { get; private set; }

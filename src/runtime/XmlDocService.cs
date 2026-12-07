@@ -13,7 +13,7 @@ public class XmlDocService : IXmlDocService
 
     private sealed record CachedDoc(long StampTicks, long Length, Dictionary<string, XElement> MembersById);
 
-    private readonly ConcurrentDictionary<string, Lazy<CachedDoc?>> _docs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, Lazy<CachedDoc?>> _docs = new(PathComparers.Comparer);
 
     public XmlDocInfo? GetXmlDocsForType(Type type)
     {

@@ -12,14 +12,22 @@ public sealed class MetadataOnlyInspectionContext : IAssemblyInspectionContext
         var (resolver, framework) = MetadataResolverFactory.Create(assemblyPath, additionalSearchDirectories);
         Framework = framework;
         _mlc = new MetadataLoadContext(resolver, framework.CoreAssemblyName);
-        Assembly = AssemblyLocations.LoadInMemory(_mlc, Path.GetFullPath(assemblyPath));
+        try
+        {
+            Assembly = AssemblyLocations.LoadInMemory(_mlc, Path.GetFullPath(assemblyPath));
+        }
+        catch
+        {
+            _mlc.Dispose();
+            throw;
+        }
     }
 
     public Assembly Assembly { get; }
 
     public FrameworkResolution Framework { get; }
 
-    public IReadOnlyList<string> UnresolvedDependencies => _unresolvedDependencies;
+    public IReadOnlyList<string> UnresolvedDependencies => Volatile.Read(ref _unresolvedDependencies);
 
     public IEnumerable<Type> GetTypes()
     {
@@ -29,7 +37,7 @@ public sealed class MetadataOnlyInspectionContext : IAssemblyInspectionContext
         }
         catch (ReflectionTypeLoadException ex)
         {
-            _unresolvedDependencies = DependencyDiagnostics.ExtractUnresolved(ex);
+            Volatile.Write(ref _unresolvedDependencies, DependencyDiagnostics.ExtractUnresolved(ex));
             return ex.Types.Where(t => t != null).Cast<Type>();
         }
     }

@@ -1,61 +1,87 @@
+using System.Collections.Concurrent;
 using System.Reflection;
 
 namespace Sherlock.MCP.Runtime.Inspection;
 
+internal readonly record struct AssemblyCandidate(string Path, int Tier);
+
 internal sealed class InMemoryAssemblyResolver : MetadataAssemblyResolver
 {
-    private readonly Dictionary<string, List<string>> _pathsByName = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<AssemblyCandidate>> _candidatesByName = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, AssemblyName?> _nameCache = new(PathComparers.Comparer);
 
     public InMemoryAssemblyResolver(IEnumerable<string> assemblyPaths)
+        : this(assemblyPaths.Select(path => new AssemblyCandidate(path, Tier: 0)))
     {
-        foreach (var path in assemblyPaths)
+    }
+
+    public InMemoryAssemblyResolver(IEnumerable<AssemblyCandidate> candidates)
+    {
+        foreach (var candidate in candidates)
         {
-            var name = Path.GetFileNameWithoutExtension(path);
-            if (!_pathsByName.TryGetValue(name, out var paths))
-                _pathsByName[name] = paths = [];
-            paths.Add(path);
+            var name = Path.GetFileNameWithoutExtension(candidate.Path);
+            if (!_candidatesByName.TryGetValue(name, out var list))
+                _candidatesByName[name] = list = [];
+            list.Add(candidate);
+        }
+
+        foreach (var list in _candidatesByName.Values)
+        {
+            if (list.Count > 1)
+                list.Sort(static (left, right) => left.Tier.CompareTo(right.Tier));
         }
     }
 
     public override Assembly? Resolve(MetadataLoadContext context, AssemblyName assemblyName)
     {
-        if (assemblyName.Name is not { } simpleName || !_pathsByName.TryGetValue(simpleName, out var paths))
+        if (assemblyName.Name is not { } simpleName || !_candidatesByName.TryGetValue(simpleName, out var candidates))
             return null;
 
-        var winner = SelectCandidate(assemblyName, paths);
+        var winner = SelectCandidate(assemblyName, candidates);
         return winner == null ? null : AssemblyLocations.LoadInMemory(context, winner);
     }
 
-    private static string? SelectCandidate(AssemblyName requested, IEnumerable<string> paths)
+    private string? SelectCandidate(AssemblyName requested, List<AssemblyCandidate> candidates)
     {
         var requestedToken = requested.GetPublicKeyToken() ?? [];
-        (string Path, Version? Version)? sameToken = null;
-        (string Path, Version? Version)? ignoringToken = null;
+        (string Path, int Tier, Version? Version)? sameToken = null;
+        (string Path, int Tier, Version? Version)? ignoringToken = null;
 
-        foreach (var path in paths)
+        foreach (var entry in candidates)
         {
-            if (TryReadName(path) is not { } candidate) continue;
+            if (sameToken != null && entry.Tier > sameToken.Value.Tier)
+                break;
+
+            if (TryReadName(entry.Path) is not { } candidate) continue;
             if (!string.Equals(candidate.Name, requested.Name, StringComparison.OrdinalIgnoreCase)) continue;
 
             var candidateToken = candidate.GetPublicKeyToken() ?? [];
             if (requestedToken.AsSpan().SequenceEqual(candidateToken))
             {
-                if (sameToken == null || candidate.Version > sameToken.Value.Version)
-                    sameToken = (path, candidate.Version);
+                if (IsBetter(entry.Tier, candidate.Version, sameToken))
+                    sameToken = (entry.Path, entry.Tier, candidate.Version);
             }
             else if (sameToken == null && requestedToken.Length == 0)
             {
-                if (ignoringToken == null || candidate.Version > ignoringToken.Value.Version)
-                    ignoringToken = (path, candidate.Version);
+                if (IsBetter(entry.Tier, candidate.Version, ignoringToken))
+                    ignoringToken = (entry.Path, entry.Tier, candidate.Version);
             }
         }
 
         return (sameToken ?? ignoringToken)?.Path;
     }
 
-    private static AssemblyName? TryReadName(string path)
+    private static bool IsBetter(int tier, Version? version, (string Path, int Tier, Version? Version)? current)
     {
-        try { return AssemblyName.GetAssemblyName(path); }
-        catch (Exception ex) when (ex is IOException or BadImageFormatException or UnauthorizedAccessException) { return null; }
+        if (current is null) return true;
+        if (tier != current.Value.Tier) return tier < current.Value.Tier;
+        return version != null && (current.Value.Version == null || version > current.Value.Version);
     }
+
+    private AssemblyName? TryReadName(string path) =>
+        _nameCache.GetOrAdd(path, static p =>
+        {
+            try { return AssemblyName.GetAssemblyName(p); }
+            catch (Exception ex) when (ex is IOException or BadImageFormatException or UnauthorizedAccessException) { return null; }
+        });
 }

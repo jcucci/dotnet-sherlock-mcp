@@ -151,6 +151,119 @@ public class MetadataReaderCacheTests
         Assert.All(results, r => Assert.Equal(expected, r));
     }
 
+    [Fact]
+    public void Acquire_AfterDispose_ThrowsObjectDisposedException()
+    {
+        var provider = new SharedInspectionContextProvider(new RuntimeOptions());
+        provider.Dispose();
+        provider.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() => provider.Acquire(_testAssemblyPath));
+        Assert.Throws<ObjectDisposedException>(() => provider.AcquireMetadata(_testAssemblyPath));
+    }
+
+    [Fact]
+    public void Acquire_DeferredEvictionOnRelease_EvictsWhenOverCapacityBecomesIdle()
+    {
+        using var provider = new SharedInspectionContextProvider(new RuntimeOptions { MaxLoadedAssemblies = 1 });
+
+        var first = provider.Acquire(_testAssemblyPath);
+        var second = provider.Acquire(_runtimeAssemblyPath);
+        Assert.Equal(2, provider.CachedContextCount);
+
+        first.Dispose();
+        Assert.Equal(1, provider.CachedContextCount);
+
+        second.Dispose();
+        Assert.Equal(1, provider.CachedContextCount);
+    }
+
+    [Fact]
+    public void AcquireMetadata_DeferredEvictionOnRelease_EvictsWhenOverCapacityBecomesIdle()
+    {
+        using var provider = new SharedInspectionContextProvider(new RuntimeOptions { MaxLoadedAssemblies = 1 });
+
+        var first = provider.AcquireMetadata(_testAssemblyPath);
+        var second = provider.AcquireMetadata(_runtimeAssemblyPath);
+        Assert.Equal(2, provider.CachedMetadataCount);
+
+        first.Dispose();
+        Assert.Equal(1, provider.CachedMetadataCount);
+
+        second.Dispose();
+        Assert.Equal(1, provider.CachedMetadataCount);
+    }
+
+    [Fact]
+    public void Acquire_CaseDistinctPaths_DoNotCollideOnCaseSensitiveFileSystem()
+    {
+        if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()) return;
+
+        var dir = Path.Combine(Path.GetTempPath(), $"sherlock-case-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        using var provider = new SharedInspectionContextProvider(new RuntimeOptions());
+        try
+        {
+            var upper = Path.Combine(dir, "Sample.dll");
+            var lower = Path.Combine(dir, "sample.dll");
+            File.Copy(_testAssemblyPath, upper);
+            File.Copy(_runtimeAssemblyPath, lower);
+
+            using var upperLease = provider.Acquire(upper);
+            using var lowerLease = provider.Acquire(lower);
+            using var upperMd = provider.AcquireMetadata(upper);
+            using var lowerMd = provider.AcquireMetadata(lower);
+
+            Assert.NotSame(upperLease.Context, lowerLease.Context);
+            Assert.Equal(Assembly.GetExecutingAssembly().GetName().Name, upperLease.Assembly.GetName().Name);
+            Assert.Equal(typeof(RuntimeOptions).Assembly.GetName().Name, lowerLease.Assembly.GetName().Name);
+            Assert.NotSame(upperMd.Reader, lowerMd.Reader);
+            Assert.Equal(Assembly.GetExecutingAssembly().GetName().Name, AssemblyName(upperMd.Reader));
+            Assert.Equal(typeof(RuntimeOptions).Assembly.GetName().Name, AssemblyName(lowerMd.Reader));
+        }
+        finally
+        {
+            provider.Dispose();
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task Dispose_RacingWithConcurrentAcquires_DoesNotHangOrCorruptState()
+    {
+        for (var iteration = 0; iteration < 10; iteration++)
+        {
+            var provider = new SharedInspectionContextProvider(new RuntimeOptions { MaxLoadedAssemblies = 2 });
+            var paths = new[] { _testAssemblyPath, _runtimeAssemblyPath };
+            using var start = new ManualResetEventSlim();
+
+            var tasks = Enumerable.Range(0, 6).Select(i => Task.Run(() =>
+            {
+                start.Wait();
+                try
+                {
+                    using var lease = i % 2 == 0
+                        ? (IDisposable)provider.Acquire(paths[i % paths.Length])
+                        : provider.AcquireMetadata(paths[i % paths.Length]);
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+            })).ToArray();
+
+            var disposeTask = Task.Run(() =>
+            {
+                start.Wait();
+                provider.Dispose();
+            });
+
+            start.Set();
+            await Task.WhenAll([.. tasks, disposeTask]);
+            Assert.Equal(0, provider.CachedContextCount);
+            Assert.Equal(0, provider.CachedMetadataCount);
+        }
+    }
+
     private static string AssemblyName(MetadataReader reader) =>
         reader.GetString(reader.GetAssemblyDefinition().Name);
 
