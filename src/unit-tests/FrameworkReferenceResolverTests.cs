@@ -49,6 +49,18 @@ public sealed class FrameworkReferenceResolverTests : IDisposable
     }
 
     [Fact]
+    public void NetCore_BuildMetadataWithHyphen_IsTreatedAsStable()
+    {
+        AddPack(NetCoreRef, "8.0.1", "net8.0");
+        var expected = AddPack(NetCoreRef, "8.0.10+abc-def", "net8.0");
+
+        var resolution = Resolve(Emit(".NETCoreApp,Version=v8.0"));
+
+        var pack = Assert.Single(resolution.Packs);
+        Assert.Equal(new FrameworkPack(NetCoreRef, "8.0.10+abc-def", expected), pack);
+    }
+
+    [Fact]
     public void NetCore_FindsTargetingPackDownloadedToTheNuGetCache()
     {
         var expected = AddCachedPack("microsoft.netcore.app.ref", "7.0.20", "ref", "net7.0");

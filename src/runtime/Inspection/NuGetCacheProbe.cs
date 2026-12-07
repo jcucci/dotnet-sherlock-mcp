@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Sherlock.MCP.Runtime.ProjectAssets;
 
 namespace Sherlock.MCP.Runtime.Inspection;
 
@@ -102,7 +103,7 @@ public static class NuGetCacheProbe
         {
             try
             {
-                var version = PickHighestVersion(SafeEnumerateDirectories(packageDir).Select(Path.GetFileName).Where(n => n is not null).Cast<string>().ToArray());
+                var version = NuGetVersions.PickHighest(SafeEnumerateDirectories(packageDir).Select(Path.GetFileName).Where(n => n is not null).Cast<string>());
                 if (version is null) continue;
 
                 var libDir = Path.Combine(packageDir, version, "lib");
@@ -121,7 +122,7 @@ public static class NuGetCacheProbe
         var candidates = new List<CandidateDll>();
         foreach (var package in packages)
         {
-            var tfm = PickCompatibleTfm(package.Tfms, consumingTfm);
+            var tfm = TargetFrameworkNames.PickCompatible(package.Tfms, consumingTfm);
             if (tfm is null) continue;
 
             try
@@ -198,113 +199,4 @@ public static class NuGetCacheProbe
 
     private static string EnsureTrailingSeparator(string path) =>
         path.EndsWith(Path.DirectorySeparatorChar) ? path : path + Path.DirectorySeparatorChar;
-
-    private static string? PickHighestVersion(string[] versions)
-    {
-        if (versions.Length == 0) return null;
-        var parsed = versions
-            .Select(v => (raw: v, parsed: TryParseVersion(v), isStable: !v.Contains('-')))
-            .Where(p => p.parsed is not null)
-            .ToArray();
-        if (parsed.Length > 0)
-            return parsed
-                .OrderByDescending(p => p.isStable)
-                .ThenByDescending(p => p.parsed!)
-                .ThenByDescending(p => p.raw, StringComparer.OrdinalIgnoreCase)
-                .First().raw;
-        return versions.OrderByDescending(v => v, StringComparer.OrdinalIgnoreCase).First();
-    }
-
-    private static Version? TryParseVersion(string raw)
-    {
-        var core = raw.AsSpan();
-        var cut = core.IndexOfAny('-', '+');
-        if (cut >= 0) core = core[..cut];
-        return Version.TryParse(core, out var v) ? v : null;
-    }
-
-    private static string? PickCompatibleTfm(string[] availableTfms, string requested)
-    {
-        var exact = availableTfms.FirstOrDefault(t => t.Equals(requested, StringComparison.OrdinalIgnoreCase));
-        if (exact is not null) return exact;
-
-        var target = ParseTfm(requested);
-        return availableTfms
-            .Select(t => (raw: t, parsed: ParseTfm(t)))
-            .Where(t => IsCompatible(t.parsed, target))
-            .OrderByDescending(t => CompatibilityRank(t.parsed.family, target.family))
-            .ThenByDescending(t => t.parsed.version)
-            .ThenBy(t => t.raw, StringComparer.OrdinalIgnoreCase)
-            .Select(t => t.raw)
-            .FirstOrDefault();
-    }
-
-    private static bool IsCompatible((TfmFamily family, Version version) available, (TfmFamily family, Version version) target) =>
-        target.family switch
-        {
-            TfmFamily.NetCore => available.family switch
-            {
-                TfmFamily.NetCore => available.version <= target.version,
-                TfmFamily.NetCoreApp => true,
-                TfmFamily.NetStandard => available.version <= new Version(2, 1),
-                _ => false
-            },
-            TfmFamily.NetCoreApp => available.family switch
-            {
-                TfmFamily.NetCoreApp => available.version <= target.version,
-                TfmFamily.NetStandard => available.version <= new Version(2, 1),
-                _ => false
-            },
-            TfmFamily.NetStandard => available.family == TfmFamily.NetStandard && available.version <= target.version,
-            TfmFamily.NetFramework => (available.family == TfmFamily.NetFramework && available.version <= target.version)
-                || (available.family == TfmFamily.NetStandard && available.version <= new Version(2, 0)),
-            _ => false
-        };
-
-    private static int CompatibilityRank(TfmFamily available, TfmFamily target)
-    {
-        if (available == target) return 3;
-        return available switch
-        {
-            TfmFamily.NetCore or TfmFamily.NetCoreApp => 2,
-            TfmFamily.NetStandard => 1,
-            _ => 0
-        };
-    }
-
-    private enum TfmFamily { NetCore, NetCoreApp, NetStandard, NetFramework, Unknown }
-
-    private static (TfmFamily family, Version version) ParseTfm(string tfm)
-    {
-        var lower = tfm.ToLowerInvariant();
-        if (lower.StartsWith("netstandard", StringComparison.Ordinal))
-            return (TfmFamily.NetStandard, TryParseVersion(lower[11..]) ?? new Version(0, 0));
-        if (lower.StartsWith("netcoreapp", StringComparison.Ordinal))
-            return (TfmFamily.NetCoreApp, TryParseVersion(lower[10..]) ?? new Version(0, 0));
-        if (lower.StartsWith("net", StringComparison.Ordinal) && !lower.Contains("framework"))
-        {
-            var rest = lower[3..];
-            if (IsFrameworkStyleTfm(rest))
-                return (TfmFamily.NetFramework, ParseFrameworkStyleVersion(rest));
-            var version = TryParseVersion(rest);
-            if (version is not null) return (TfmFamily.NetCore, version);
-        }
-        return (TfmFamily.Unknown, new Version(0, 0));
-    }
-
-    private static bool IsFrameworkStyleTfm(string rest)
-    {
-        if (rest.Length is not (2 or 3)) return false;
-        foreach (var ch in rest)
-            if (!char.IsDigit(ch)) return false;
-        return rest[0] is >= '1' and <= '4';
-    }
-
-    private static Version ParseFrameworkStyleVersion(string rest)
-    {
-        var major = rest[0] - '0';
-        var minor = rest[1] - '0';
-        if (rest.Length == 2) return new Version(major, minor);
-        return new Version(major, minor, rest[2] - '0');
-    }
 }

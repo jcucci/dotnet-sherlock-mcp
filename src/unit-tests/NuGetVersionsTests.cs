@@ -38,4 +38,20 @@ public class NuGetVersionsTests
     {
         Assert.True(NuGetVersions.Compare("1.0.0-1", "1.0.0-alpha") < 0);
     }
+
+    [Theory]
+    [InlineData("10.0.0", false)]
+    [InlineData("10.0.0+abc-def", false)]
+    [InlineData("10.0.0-preview.1", true)]
+    [InlineData("10.0.0-preview.1+abc-def", true)]
+    public void IsPrerelease_IgnoresHyphensInBuildMetadata(string version, bool expected) =>
+        Assert.Equal(expected, NuGetVersions.IsPrerelease(version));
+
+    [Fact]
+    public void PickHighest_UsesSemVerPrereleaseOrderingAndBuildMetadata()
+    {
+        Assert.Equal("1.0.0-preview.10", NuGetVersions.PickHighest(["1.0.0-preview.2", "1.0.0-preview.10"]));
+        Assert.Equal("10.0.0+abc-def", NuGetVersions.PickHighest(["9.0.0", "10.0.0+abc-def"]));
+        Assert.Equal("1.2.3", NuGetVersions.PickHighest(["1.2.3", "1.2.4-preview.1"]));
+    }
 }

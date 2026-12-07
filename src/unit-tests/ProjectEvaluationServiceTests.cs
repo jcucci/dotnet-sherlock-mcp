@@ -335,6 +335,134 @@ public sealed class ProjectEvaluationServiceTests : IDisposable
     public void TryParseProjectEvaluation_RejectsUnknownValues(string? value) =>
         Assert.False(RuntimeOptions.TryParseProjectEvaluation(value, out _));
 
+    [Fact]
+    public async Task AnalyzeProject_EvaluatedVersionOverride_TakesPrecedenceOverVersion()
+    {
+        var evaluator = new FakeProjectEvaluator(call => call.Properties.Contains("TargetDir")
+            ? Output(call)
+            : Result(
+                properties: new() { ["TargetFramework"] = "net10.0" },
+                items: new()
+                {
+                    ["PackageReference"] =
+                    [
+                        Item("Dual.Package", ("Version", "1.0.0"), ("VersionOverride", "2.3.4"))
+                    ]
+                }));
+
+        var result = await Service(evaluator).AnalyzeProjectFileAsync(_projectPath);
+
+        var package = Assert.Single(result.PackageReferences);
+        Assert.Equal("2.3.4", package.Version);
+    }
+
+    [Fact]
+    public async Task AnalyzeProject_EvaluatedNoTargetFramework_ReturnsEmptyTargetFrameworks()
+    {
+        var evaluator = new FakeProjectEvaluator(call => call.Properties.Contains("TargetDir")
+            ? Output(call)
+            : Result(properties: new() { ["AssemblyName"] = "NoTfm" }));
+
+        var result = await Service(evaluator).AnalyzeProjectFileAsync(_projectPath);
+
+        Assert.Equal(string.Empty, result.TargetFramework);
+        Assert.Empty(result.TargetFrameworks);
+    }
+
+    [Fact]
+    public async Task AnalyzeProject_EvaluatedProjectReferenceWithoutFullPath_NormalizesBackslashes()
+    {
+        var evaluator = new FakeProjectEvaluator(call => call.Properties.Contains("TargetDir")
+            ? Output(call)
+            : Result(
+                properties: new() { ["TargetFramework"] = "net10.0" },
+                items: new()
+                {
+                    ["ProjectReference"] = [Item("..\\Lib\\Lib.csproj")]
+                }));
+
+        var result = await Service(evaluator).AnalyzeProjectFileAsync(_projectPath);
+
+        var reference = Assert.Single(result.ProjectReferences);
+        Assert.Equal("Lib", reference.Name);
+        Assert.Equal(Path.GetFullPath(Path.Combine(_temp.Path, "..", "Lib", "Lib.csproj")), reference.FullPath);
+    }
+
+    [Fact]
+    public async Task GetProjectOutputPaths_CapsConcurrentEvaluations()
+    {
+        var inFlight = 0;
+        var maxInFlight = 0;
+        var evaluator = new AsyncFakeProjectEvaluator(async (call, ct) =>
+        {
+            if (!call.Properties.Contains("TargetDir"))
+            {
+                return Result(properties: new()
+                {
+                    ["TargetFrameworks"] = "net6.0;net7.0;net8.0;net9.0;net10.0;net11.0"
+                });
+            }
+
+            var current = Interlocked.Increment(ref inFlight);
+            int observed;
+            while (current > (observed = Volatile.Read(ref maxInFlight)))
+                Interlocked.CompareExchange(ref maxInFlight, current, observed);
+
+            await Task.Delay(30, ct);
+            Interlocked.Decrement(ref inFlight);
+            return Output(call);
+        });
+
+        var outputs = await Service(evaluator).GetProjectOutputPathsAsync(_projectPath);
+
+        Assert.Equal(ProjectEvaluationInfo.MsBuild, outputs.Evaluation);
+        Assert.Equal(12, outputs.Paths.Length);
+        Assert.InRange(maxInFlight, 1, ProjectAnalysisService.DefaultMaxConcurrentEvaluations);
+    }
+
+    [Fact]
+    public async Task GetProjectOutputPaths_FailFastCancelsSiblingsWhenOneEvaluationFails()
+    {
+        var cancelledCount = 0;
+        var outputCallIndex = 0;
+        var siblingStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var evaluator = new AsyncFakeProjectEvaluator(async (call, ct) =>
+        {
+            if (!call.Properties.Contains("TargetDir"))
+            {
+                return Result(properties: new()
+                {
+                    ["TargetFrameworks"] = "net6.0;net7.0;net8.0;net9.0;net10.0;net11.0"
+                });
+            }
+
+            var n = Interlocked.Increment(ref outputCallIndex);
+            if (n == 1)
+            {
+                await siblingStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+                return ProjectEvaluationResult.Failed("boom");
+            }
+
+            siblingStarted.TrySetResult();
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(30), ct);
+                return Output(call);
+            }
+            catch (OperationCanceledException)
+            {
+                Interlocked.Increment(ref cancelledCount);
+                throw;
+            }
+        });
+
+        var outputs = await Service(evaluator).GetProjectOutputPathsAsync(_projectPath);
+
+        Assert.Equal(ProjectEvaluationInfo.Xml("boom"), outputs.Evaluation);
+        Assert.True(Volatile.Read(ref cancelledCount) >= 1);
+        Assert.True(evaluator.Calls.Count < 13);
+    }
+
     private static ProjectAnalysisService Service(IProjectEvaluator evaluator) =>
         new(new RuntimeOptions { ProjectEvaluation = ProjectEvaluationMode.Auto }, evaluator);
 
@@ -382,5 +510,27 @@ internal sealed class FakeProjectEvaluator(Func<EvaluationCall, ProjectEvaluatio
         var call = new EvaluationCall(projectPath, globalProperties, properties, items);
         lock (_calls) _calls.Add(call);
         return Task.FromResult(respond(call));
+    }
+}
+
+internal sealed class AsyncFakeProjectEvaluator(Func<EvaluationCall, CancellationToken, Task<ProjectEvaluationResult>> respond) : IProjectEvaluator
+{
+    private readonly List<EvaluationCall> _calls = [];
+
+    public IReadOnlyList<EvaluationCall> Calls
+    {
+        get { lock (_calls) return _calls.ToArray(); }
+    }
+
+    public Task<ProjectEvaluationResult> EvaluateAsync(
+        string projectPath,
+        IReadOnlyDictionary<string, string> globalProperties,
+        IReadOnlyList<string> properties,
+        IReadOnlyList<string> items,
+        CancellationToken cancellationToken = default)
+    {
+        var call = new EvaluationCall(projectPath, globalProperties, properties, items);
+        lock (_calls) _calls.Add(call);
+        return respond(call, cancellationToken);
     }
 }

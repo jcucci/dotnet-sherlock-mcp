@@ -186,4 +186,146 @@ public class DotnetCliProjectEvaluatorTests
         Assert.Equal(4, result.OutputPaths.Length);
         Assert.Contains(result.OutputPaths, path => path.EndsWith(Path.Combine("src", "App", "bin", "Release", "netstandard2.0"), StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void Parse_HandlesPreJsonBracesUnrelatedJsonAndTrailingText()
+    {
+        var withGuidAndTrailing = """
+            Building project {FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}...
+            {"banner": "ignore me"}
+            {
+              "Properties": { "TargetFramework": "net10.0", "AssemblyName": "Demo" }
+            }
+            Build succeeded with 0 warnings.
+            """;
+
+        var result = DotnetCliProjectEvaluator.Parse(withGuidAndTrailing);
+
+        Assert.True(result.Success);
+        Assert.Equal("net10.0", result.GetProperty("TargetFramework"));
+        Assert.Equal("Demo", result.GetProperty("AssemblyName"));
+    }
+
+    [Fact]
+    public void Parse_JsonWithoutPropertiesOrItems_Fails()
+    {
+        var result = DotnetCliProjectEvaluator.Parse("{\"unrelated\": 123}");
+
+        Assert.False(result.Success);
+        Assert.NotNull(result.FailureReason);
+    }
+
+    [Fact]
+    public void BuildStartInfo_SingleMsBuildProjectFullPath_DoesNotDuplicateSentinel()
+    {
+        var startInfo = DotnetCliProjectEvaluator.BuildStartInfo(
+            "dotnet",
+            "/tmp/App.csproj",
+            NoGlobalProperties,
+            ["MSBuildProjectFullPath"],
+            []);
+
+        var getProperties = startInfo.ArgumentList
+            .Where(a => a.StartsWith("-getProperty:", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.Equal(2, getProperties.Length);
+        Assert.Equal(2, getProperties.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Contains("-getProperty:MSBuildProjectFullPath", getProperties);
+        Assert.Contains("-getProperty:MSBuildProjectName", getProperties);
+    }
+
+    [Fact]
+    public void BuildStartInfo_EmptyPropertiesAndItems_AppendsTwoSentinelsForJsonOutput()
+    {
+        var startInfo = DotnetCliProjectEvaluator.BuildStartInfo(
+            "dotnet",
+            "/tmp/App.csproj",
+            NoGlobalProperties,
+            [],
+            []);
+
+        var getProperties = startInfo.ArgumentList
+            .Where(a => a.StartsWith("-getProperty:", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.Equal(2, getProperties.Length);
+        Assert.Contains("-getProperty:MSBuildProjectFullPath", getProperties);
+        Assert.Contains("-getProperty:MSBuildProjectName", getProperties);
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_NonMissingExecutableStartFailure_ReportsActualErrorInsteadOfSdkNotFound()
+    {
+        using var temp = new TempDir();
+        var nonExecutable = Path.Combine(temp.Path, "not-executable-dotnet");
+        await File.WriteAllTextAsync(nonExecutable, "not a binary");
+        var projPath = Path.Combine(temp.Path, "App.csproj");
+        await File.WriteAllTextAsync(projPath, "<Project />");
+
+        using var evaluator = new DotnetCliProjectEvaluator(locateDotnet: () => nonExecutable);
+        var result = await evaluator.EvaluateAsync(projPath, NoGlobalProperties, ["TargetFramework"], []);
+
+        Assert.False(result.Success);
+        Assert.NotEqual(DotnetCliProjectEvaluator.SdkNotFoundReason, result.FailureReason);
+        Assert.StartsWith("Failed to start dotnet msbuild:", result.FailureReason);
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_Timeout_KillsProcessAndReturnsTimeoutFailure()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+
+        var sleepPath = File.Exists("/bin/sleep") ? "/bin/sleep" : "/usr/bin/sleep";
+        if (!File.Exists(sleepPath))
+            return;
+
+        using var temp = new TempDir();
+        var scriptPath = Path.Combine(temp.Path, "slow-dotnet.sh");
+        await File.WriteAllTextAsync(scriptPath, "#!/bin/sh\necho starting\nexec sleep 30\n");
+        File.SetUnixFileMode(scriptPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var projPath = Path.Combine(temp.Path, "App.csproj");
+        await File.WriteAllTextAsync(projPath, "<Project />");
+
+        using var evaluator = new DotnetCliProjectEvaluator(timeout: TimeSpan.FromMilliseconds(200), locateDotnet: () => scriptPath);
+        var result = await evaluator.EvaluateAsync(projPath, NoGlobalProperties, ["TargetFramework"], []);
+
+        Assert.False(result.Success);
+        Assert.Contains("timed out", result.FailureReason, StringComparison.OrdinalIgnoreCase);
+    }
+}
+
+[Collection(nameof(EnvVarCollection))]
+public class DotnetCliProjectEvaluatorCacheTests
+{
+    [Fact]
+    public void LocateDotnet_CachesResolvedPathUntilCacheResetOrEnvChange()
+    {
+        using var temp = new TempDir();
+        var executable = OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet";
+        var fakeDotnet = Path.Combine(temp.Path, executable);
+        File.WriteAllText(fakeDotnet, "");
+
+        using var _host = new EnvVar("DOTNET_HOST_PATH", fakeDotnet);
+        DotnetCliProjectEvaluator.ResetDotnetLocationCache();
+        try
+        {
+            var first = DotnetCliProjectEvaluator.LocateDotnet();
+            Assert.Equal(fakeDotnet, first);
+
+            File.Delete(fakeDotnet);
+
+            var cached = DotnetCliProjectEvaluator.LocateDotnet();
+            Assert.Equal(fakeDotnet, cached);
+
+            DotnetCliProjectEvaluator.ResetDotnetLocationCache();
+            var afterReset = DotnetCliProjectEvaluator.LocateDotnet();
+            Assert.NotEqual(fakeDotnet, afterReset);
+        }
+        finally
+        {
+            DotnetCliProjectEvaluator.ResetDotnetLocationCache();
+        }
+    }
 }

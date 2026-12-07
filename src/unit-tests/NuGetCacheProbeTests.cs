@@ -245,6 +245,36 @@ public class NuGetCacheProbeTests
         Assert.Contains(newer, NuGetCacheProbe.EnumerateCandidateDependencyDlls("net8.0", "pkga"));
     }
 
+    [Fact]
+    public void EnumerateCandidateDependencyDlls_OsSpecificTfm_NotSelectedForPlatformNeutralConsumer()
+    {
+        using var cache = new TempCache();
+        cache.AddPackageDll("pkga", "1.0.0", "net9.0", "PkgA.dll");
+        var neutral = cache.AddPackageDll("depb", "1.0.0", "net8.0", "DepB.dll");
+        var android = cache.AddPackageDll("depb", "1.0.0", "net9.0-android", "DepB.dll");
+
+        var candidates = NuGetCacheProbe.EnumerateCandidateDependencyDlls("net9.0", "pkga");
+
+        Assert.Contains(neutral, candidates);
+        Assert.DoesNotContain(android, candidates);
+    }
+
+    [Fact]
+    public void EnumerateCandidateDependencyDlls_UsesSemVerPrereleaseAndBuildMetadata()
+    {
+        using var cache = new TempCache();
+        cache.AddPackageDll("pkga", "1.0.0", "net10.0", "PkgA.dll");
+        cache.AddPackageDll("prepkg", "1.0.0-preview.2", "net10.0", "Pre.dll");
+        var expectedPre = cache.AddPackageDll("prepkg", "1.0.0-preview.10", "net10.0", "Pre.dll");
+        cache.AddPackageDll("metapkg", "9.0.0", "net10.0", "Meta.dll");
+        var expectedMeta = cache.AddPackageDll("metapkg", "10.0.0+abc-def", "net10.0", "Meta.dll");
+
+        var candidates = NuGetCacheProbe.EnumerateCandidateDependencyDlls("net10.0", "pkga");
+
+        Assert.Contains(expectedPre, candidates);
+        Assert.Contains(expectedMeta, candidates);
+    }
+
     private sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
     {
         private DateTimeOffset _now = start;

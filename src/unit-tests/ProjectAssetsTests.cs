@@ -252,6 +252,16 @@ public sealed class ProjectAssetsTests : IDisposable
     public void BestMatch_PrefersExactAlias(string[] aliases, string shortName, string? expected) =>
         Assert.Equal(expected, TargetFrameworkNames.BestMatch(aliases, shortName));
 
+    [Theory]
+    [InlineData(new[] { "net8.0", "net8.0-windows" }, "net8.0-windows7.0", "net8.0-windows")]
+    [InlineData(new[] { "net8.0-windows" }, "net8.0-windows10.0.19041.0", "net8.0-windows")]
+    [InlineData(new[] { "net45" }, "net451", null)]
+    [InlineData(new[] { "net4" }, "net48", null)]
+    [InlineData(new[] { "net45", "net451" }, "net451", "net451")]
+    [InlineData(new[] { "net8.0-windows7.0" }, "net8.0-windows7.0.1", null)]
+    public void AliasForTargetKey_OnlyMatchesUnversionedPlatformAliases(string[] aliases, string framework, string? expected) =>
+        Assert.Equal(expected, TargetFrameworkNames.AliasForTargetKey(aliases, framework));
+
     [Fact]
     public void Locate_AssemblyOutsideBin_IsNotMatched()
     {
