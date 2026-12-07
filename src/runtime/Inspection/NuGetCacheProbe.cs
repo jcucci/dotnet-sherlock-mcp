@@ -2,9 +2,9 @@ using System.Collections.Concurrent;
 
 namespace Sherlock.MCP.Runtime.Inspection;
 
-internal static class NuGetCacheProbe
+public static class NuGetCacheProbe
 {
-    public static string GetCacheRoot()
+    internal static string GetCacheRoot()
     {
         var overridePath = Environment.GetEnvironmentVariable("NUGET_PACKAGES");
         if (!string.IsNullOrWhiteSpace(overridePath)) return overridePath;
@@ -12,7 +12,7 @@ internal static class NuGetCacheProbe
         return Path.Combine(userProfile, ".nuget", "packages");
     }
 
-    public static bool TryParseCacheLayout(string fullAssemblyPath, out string consumingTfm, out string packageId)
+    internal static bool TryParseCacheLayout(string fullAssemblyPath, out string consumingTfm, out string packageId)
     {
         consumingTfm = "";
         packageId = "";
@@ -37,35 +37,60 @@ internal static class NuGetCacheProbe
         return true;
     }
 
-    public static List<string> EnumerateCandidateDependencyDlls(string consumingTfm, string excludePackageId)
+    internal static List<string> EnumerateCandidateDependencyDlls(string consumingTfm, string excludePackageId)
     {
         var cacheRoot = GetCacheRoot();
         if (string.IsNullOrWhiteSpace(cacheRoot) || !Directory.Exists(cacheRoot)) return [];
 
         var snapshot = GetSnapshot(Path.GetFullPath(cacheRoot));
         var cached = snapshot.Results.GetOrAdd(
-            (consumingTfm, excludePackageId),
-            key => new Lazy<string[]>(() => ResolveCandidates(snapshot.Packages, key.Tfm, key.Exclude)));
-        return new List<string>(cached.Value);
+            consumingTfm,
+            tfm => new Lazy<CandidateDll[]>(() => ResolveCandidates(snapshot.Packages, tfm), LazyThreadSafetyMode.ExecutionAndPublication));
+        var all = cached.Value;
+        var hasExclude = !string.IsNullOrEmpty(excludePackageId);
+        var result = new List<string>(all.Length);
+        foreach (var candidate in all)
+        {
+            if (!hasExclude || !candidate.PackageId.Equals(excludePackageId, StringComparison.OrdinalIgnoreCase))
+                result.Add(candidate.Path);
+        }
+        return result;
     }
+
+    public static void InvalidateCache()
+    {
+        var state = CurrentState;
+        Volatile.Write(ref state.Snapshot, null);
+        Interlocked.Increment(ref state.InvalidationCount);
+    }
+
+    internal static long InvalidationCount => Volatile.Read(ref CurrentState.InvalidationCount);
 
     internal static TimeProvider Clock { get; set; } = TimeProvider.System;
 
-    internal static void ResetCache() => Volatile.Write(ref _snapshot, null);
+    internal static void ResetCache() => InvalidateCache();
+
+    internal static IDisposable BeginTestScope()
+    {
+        var previous = ScopedState.Value;
+        ScopedState.Value = new ProbeState();
+        return new ScopeRestorer(previous);
+    }
 
     private static CacheSnapshot GetSnapshot(string root)
     {
+        var state = CurrentState;
         var rootWriteTime = SafeGetLastWriteTimeUtc(root);
-        var current = Volatile.Read(ref _snapshot);
+        var current = Volatile.Read(ref state.Snapshot);
         if (current is not null && current.IsValidFor(root, rootWriteTime)) return current;
 
-        lock (SnapshotLock)
+        lock (state.Lock)
         {
-            current = Volatile.Read(ref _snapshot);
+            current = Volatile.Read(ref state.Snapshot);
             if (current is not null && current.IsValidFor(root, rootWriteTime)) return current;
 
             var rebuilt = new CacheSnapshot(root, rootWriteTime, Clock.GetTimestamp(), BuildPackageIndex(root));
-            Volatile.Write(ref _snapshot, rebuilt);
+            Volatile.Write(ref state.Snapshot, rebuilt);
             return rebuilt;
         }
     }
@@ -91,19 +116,20 @@ internal static class NuGetCacheProbe
         return [.. packages];
     }
 
-    private static string[] ResolveCandidates(PackageEntry[] packages, string consumingTfm, string excludePackageId)
+    private static CandidateDll[] ResolveCandidates(PackageEntry[] packages, string consumingTfm)
     {
-        var candidates = new List<string>();
+        var candidates = new List<CandidateDll>();
         foreach (var package in packages)
         {
-            if (package.PackageId.Equals(excludePackageId, StringComparison.OrdinalIgnoreCase)) continue;
-
             var tfm = PickCompatibleTfm(package.Tfms, consumingTfm);
             if (tfm is null) continue;
 
             try
             {
-                candidates.AddRange(Directory.GetFiles(Path.Combine(package.LibDir, tfm), "*.dll", SearchOption.TopDirectoryOnly).OrderBy(f => f, StringComparer.Ordinal));
+                var dlls = Directory.GetFiles(Path.Combine(package.LibDir, tfm), "*.dll", SearchOption.TopDirectoryOnly);
+                Array.Sort(dlls, StringComparer.Ordinal);
+                foreach (var dll in dlls)
+                    candidates.Add(new CandidateDll(package.PackageId, dll));
             }
             catch { }
         }
@@ -124,9 +150,25 @@ internal static class NuGetCacheProbe
 
     private static readonly TimeSpan SnapshotTtl = TimeSpan.FromMinutes(5);
 
-    private static readonly object SnapshotLock = new();
+    private static readonly ProbeState GlobalState = new();
 
-    private static CacheSnapshot? _snapshot;
+    private static readonly AsyncLocal<ProbeState?> ScopedState = new();
+
+    private static ProbeState CurrentState => ScopedState.Value ?? GlobalState;
+
+    private sealed class ProbeState
+    {
+        public readonly object Lock = new();
+        public CacheSnapshot? Snapshot;
+        public long InvalidationCount;
+    }
+
+    private sealed class ScopeRestorer(ProbeState? previous) : IDisposable
+    {
+        public void Dispose() => ScopedState.Value = previous;
+    }
+
+    private readonly record struct CandidateDll(string PackageId, string Path);
 
     private sealed record PackageEntry(string PackageId, string LibDir, string[] Tfms);
 
@@ -134,23 +176,12 @@ internal static class NuGetCacheProbe
     {
         public PackageEntry[] Packages { get; } = packages;
 
-        public ConcurrentDictionary<(string Tfm, string Exclude), Lazy<string[]>> Results { get; } = new(CandidateKeyComparer.Instance);
+        public ConcurrentDictionary<string, Lazy<CandidateDll[]>> Results { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public bool IsValidFor(string candidateRoot, DateTime candidateWriteTimeUtc) =>
             string.Equals(root, candidateRoot, PathComparers.Comparison)
             && rootWriteTimeUtc == candidateWriteTimeUtc
             && Clock.GetElapsedTime(builtAtTimestamp) < SnapshotTtl;
-    }
-
-    private sealed class CandidateKeyComparer : IEqualityComparer<(string Tfm, string Exclude)>
-    {
-        public static readonly CandidateKeyComparer Instance = new();
-
-        public bool Equals((string Tfm, string Exclude) x, (string Tfm, string Exclude) y) =>
-            StringComparer.OrdinalIgnoreCase.Equals(x.Tfm, y.Tfm) && StringComparer.OrdinalIgnoreCase.Equals(x.Exclude, y.Exclude);
-
-        public int GetHashCode((string Tfm, string Exclude) key) =>
-            HashCode.Combine(StringComparer.OrdinalIgnoreCase.GetHashCode(key.Tfm), StringComparer.OrdinalIgnoreCase.GetHashCode(key.Exclude));
     }
 
     private static string[] SafeEnumerateDirectories(string directory)

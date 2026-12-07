@@ -49,20 +49,32 @@ public static partial class ToolErrors
             suggestion: "The handle was never issued here or has been evicted. Call open_assembly with the assembly path to get a handle, or pass assemblyPath directly.",
             alternativeTools: ["open_assembly"]);
 
-    public static string StaleAssemblyHandle(AssemblyHandle handle) =>
-        handle.MissingFiles is { Count: > 0 } missingFiles
+    public static string StaleAssemblyHandle(
+        AssemblyHandle handle,
+        IReadOnlyList<string>? changedFiles = null,
+        IReadOnlyList<string>? missingFiles = null)
+    {
+        if (changedFiles is null || missingFiles is null)
+        {
+            var inspected = handle.InspectChanges();
+            changedFiles ??= inspected.ChangedFiles;
+            missingFiles ??= inspected.MissingFiles;
+        }
+
+        return missingFiles.Count > 0
             ? JsonHelpers.ErrorWithGuidance(
                 "StaleAssemblyHandle",
                 $"Assembly handle {handle.Id} is stale: {string.Join(", ", missingFiles)} no longer exists",
                 suggestion: "The assembly was moved or deleted. Locate its current path, then call open_assembly with it.",
                 alternativeTools: [.. AssemblyDiscoveryTools, "open_assembly"],
                 details: new { missingFiles })
-            : RebuiltAssemblyHandle(handle);
+            : RebuiltAssemblyHandle(handle, changedFiles);
+    }
 
-    private static string RebuiltAssemblyHandle(AssemblyHandle handle) =>
+    private static string RebuiltAssemblyHandle(AssemblyHandle handle, IReadOnlyList<string> changedFiles) =>
         JsonHelpers.ErrorWithGuidance(
             "StaleAssemblyHandle",
-            $"Assembly handle {handle.Id} is stale: {string.Join(", ", handle.ChangedFiles)} changed since it was opened",
+            $"Assembly handle {handle.Id} is stale: {string.Join(", ", changedFiles)} changed since it was opened",
             suggestion: "The assembly was rebuilt. Call open_assembly again with recommendedParams to get a fresh handle.",
             alternativeTools: ["open_assembly"],
             recommendedParams: new { assemblyPath = handle.AssemblyPath, additionalAssemblies = handle.AdditionalAssemblies });

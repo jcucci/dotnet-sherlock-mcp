@@ -1,4 +1,7 @@
 using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
 using System.Text.Json;
 using Sherlock.MCP.Runtime.Inspection;
 using Sherlock.MCP.Server.Tools;
@@ -135,6 +138,77 @@ public class AssemblyLocatorTests : IDisposable
 
         Assert.Equal("error", root.GetProperty("kind").GetString());
         Assert.Equal("InvalidArgument", root.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public void FindByFileName_MatchesCaseInsensitivelyOnLinux()
+    {
+        var binCopy = Place("proj/bin/Debug/net10.0");
+
+        var result = AssemblyLocator.FindByFileName(_root, AssemblyFileName.ToLowerInvariant());
+
+        Assert.Equal([binCopy], result);
+    }
+
+    [Fact]
+    public void FindByClassName_FindsManagedExeInSingleTraversal()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(_root, "proj", "bin", "Debug", "net10.0")).FullName;
+        var exePath = Path.Combine(dir, "AppHost.exe");
+        File.Copy(SourceAssembly, exePath);
+
+        var result = AssemblyLocator.FindByClassName(_root, "TestSampleClass");
+
+        Assert.Equal([exePath], result);
+    }
+
+    [Fact]
+    public void TryGetVisibleName_NilDeclaringTypeAndCyclicNesting_ReturnsFalseSafely()
+    {
+        var metadata = new MetadataBuilder();
+        metadata.AddModule(0, metadata.GetOrAddString("Malformed.dll"), metadata.GetOrAddGuid(Guid.NewGuid()), default, default);
+        metadata.AddAssembly(metadata.GetOrAddString("Malformed"), new Version(1, 0), default, default, 0, AssemblyHashAlgorithm.Sha1);
+
+        var orphanNested = metadata.AddTypeDefinition(
+            TypeAttributes.NestedPublic,
+            default,
+            metadata.GetOrAddString("OrphanNested"),
+            default,
+            MetadataTokens.FieldDefinitionHandle(1),
+            MetadataTokens.MethodDefinitionHandle(1));
+
+        var cycleA = metadata.AddTypeDefinition(
+            TypeAttributes.NestedPublic,
+            default,
+            metadata.GetOrAddString("CycleA"),
+            default,
+            MetadataTokens.FieldDefinitionHandle(1),
+            MetadataTokens.MethodDefinitionHandle(1));
+
+        var cycleB = metadata.AddTypeDefinition(
+            TypeAttributes.NestedPublic,
+            default,
+            metadata.GetOrAddString("CycleB"),
+            default,
+            MetadataTokens.FieldDefinitionHandle(1),
+            MetadataTokens.MethodDefinitionHandle(1));
+
+        metadata.AddNestedType(cycleA, cycleB);
+        metadata.AddNestedType(cycleB, cycleA);
+
+        var peBuilder = new ManagedPEBuilder(
+            PEHeaderBuilder.CreateLibraryHeader(),
+            new MetadataRootBuilder(metadata),
+            ilStream: new BlobBuilder());
+        var blob = new BlobBuilder();
+        peBuilder.Serialize(blob);
+
+        using var pe = new PEReader(blob.ToImmutableArray());
+        var reader = pe.GetMetadataReader();
+        Assert.False(AssemblyLocator.TryGetVisibleName(reader, default, out _));
+        Assert.False(AssemblyLocator.TryGetVisibleName(reader, orphanNested, out _));
+        Assert.False(AssemblyLocator.TryGetVisibleName(reader, cycleA, out _));
+        Assert.False(AssemblyLocator.TryGetVisibleName(reader, cycleB, out _));
     }
 
     [Fact]

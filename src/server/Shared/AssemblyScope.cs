@@ -1,4 +1,5 @@
 using Sherlock.MCP.Runtime.Handles;
+using Sherlock.MCP.Runtime.Inspection;
 
 namespace Sherlock.MCP.Server.Shared;
 
@@ -43,7 +44,7 @@ internal static class AssemblyScope
             Path = handle.AssemblyPath,
             AdditionalAssemblies = MergeAdditional(handle.AdditionalAssemblies, additionalAssemblies)
         },
-        { Status: HandleStatus.Stale, Handle: { } handle } => Failed(ToolErrors.StaleAssemblyHandle(handle)),
+        { Status: HandleStatus.Stale, Handle: { } handle } => Failed(ToolErrors.StaleAssemblyHandle(handle, lookup.ChangedFiles, lookup.MissingFiles)),
         _ => Failed(ToolErrors.UnknownAssemblyHandle(handleId))
     };
 
@@ -62,10 +63,7 @@ internal static class AssemblyScope
         if (!File.Exists(assemblyPath))
             return new ScopeResult { Error = ToolErrors.AssemblyNotFound(assemblyPath) };
 
-        var pathComparer = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
-            ? StringComparer.OrdinalIgnoreCase
-            : StringComparer.Ordinal;
-        var seen = new HashSet<string>(pathComparer);
+        var seen = new HashSet<string>(PathComparers.Comparer);
         var paths = new List<string>();
 
         var normalizedPrimary = Path.GetFullPath(assemblyPath);

@@ -1,3 +1,5 @@
+using Sherlock.MCP.Runtime.Inspection;
+
 namespace Sherlock.MCP.Server.Shared;
 
 internal sealed record DependencyScope(string Stamp, string[]? SearchDirectories, string? Error)
@@ -16,7 +18,7 @@ internal sealed record DependencyScope(string Stamp, string[]? SearchDirectories
             .Select(Path.GetDirectoryName)
             .OfType<string>()
             .Where(directory => directory.Length > 0)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Distinct(PathComparers.Comparer)
             .ToArray();
         return new DependencyScope(CacheKeyHelper.AssemblyScopeStamp(scope.Paths), directories, null);
     }

@@ -84,6 +84,40 @@ public class CompletionHandlerTests
     }
 
     [Fact]
+    public void Complete_ResourceTemplatePath_UnescapesPercentEncodedArguments()
+    {
+        var encodedPath = Uri.EscapeDataString("/dir with spaces/My App.dll");
+        var context = new Dictionary<string, string> { ["path"] = encodedPath };
+
+        var pathResult = CompletionHandler.Complete(_completions, Request(ResourceUris.TypeTemplate, "path", encodedPath, context: null));
+        var typeResult = CompletionHandler.Complete(_completions, Request(ResourceUris.TypeTemplate, "fullName", "Outer%2BInner%601", context));
+        var memberResult = CompletionHandler.Complete(_completions, Request(ResourceUris.DocsTemplate, "memberId", "M%3AFoo.Bar%28System.Int32%29", context));
+
+        Assert.Equal(["path:/dir with spaces/My App.dll"], pathResult.Completion.Values);
+        Assert.Equal(["type:/dir with spaces/My App.dll:Outer+Inner`1"], typeResult.Completion.Values);
+        Assert.Equal(["member:/dir with spaces/My App.dll:M:Foo.Bar(System.Int32)"], memberResult.Completion.Values);
+    }
+
+    [Fact]
+    public void Complete_CancelledToken_ThrowsOperationCanceledException()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() =>
+            CompletionHandler.Complete(_completions, Request(ResourceUris.NuGetTemplate, "packageId", "x", context: null), cts.Token));
+    }
+
+    [Fact]
+    public void Complete_ServiceThrowsOperationCanceledException_Propagates()
+    {
+        _completions.ThrowCanceled = true;
+
+        Assert.Throws<OperationCanceledException>(() =>
+            CompletionHandler.Complete(_completions, Request(ResourceUris.NuGetTemplate, "packageId", "x", context: null)));
+    }
+
+    [Fact]
     public void Complete_ServiceThrows_ReturnsEmpty()
     {
         _completions.Throw = true;
@@ -111,13 +145,18 @@ public class CompletionHandlerTests
     {
         public bool Throw { get; set; }
 
+        public bool ThrowCanceled { get; set; }
+
         public CompletionValues CompleteAssemblyPath(string value) => Respond($"path:{value}");
         public CompletionValues CompleteTypeName(string assemblyPath, string value) => Respond($"type:{assemblyPath}:{value}");
         public CompletionValues CompleteMemberId(string assemblyPath, string value) => Respond($"member:{assemblyPath}:{value}");
         public CompletionValues CompletePackageId(string value) => Respond($"package:{value}");
         public CompletionValues CompletePackageVersion(string packageId, string value) => Respond($"version:{packageId}:{value}");
 
-        private CompletionValues Respond(string value) =>
-            Throw ? throw new InvalidOperationException("boom") : new CompletionValues([value], 1, false);
+        private CompletionValues Respond(string value)
+        {
+            if (ThrowCanceled) throw new OperationCanceledException();
+            return Throw ? throw new InvalidOperationException("boom") : new CompletionValues([value], 1, false);
+        }
     }
 }

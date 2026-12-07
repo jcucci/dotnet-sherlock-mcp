@@ -1,3 +1,5 @@
+using Sherlock.MCP.Runtime.Inspection;
+
 namespace Sherlock.MCP.Runtime.ProjectAssets;
 
 public sealed record AssetsDependency(string Id, string Range);
@@ -52,8 +54,11 @@ public sealed record ProjectAssetsFile(
         if (!library.IsPackage || string.IsNullOrWhiteSpace(library.Path)) return [];
 
         var resolved = new List<string>();
+        var seen = new HashSet<string>(PathComparers.Comparer);
         foreach (var asset in assets)
         {
+            if (!seen.Add(asset)) continue;
+
             var match = PackageFolders
                 .Select(folder => System.IO.Path.GetFullPath(System.IO.Path.Combine(folder, library.Path, asset)))
                 .FirstOrDefault(File.Exists);

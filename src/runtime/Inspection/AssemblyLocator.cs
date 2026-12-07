@@ -11,6 +11,8 @@ public static class AssemblyLocator
     public static readonly IReadOnlyList<string> ExcludedDirectoryNames =
         ["obj", "ref", "refint", "node_modules", "packages", "TestResults"];
 
+    private const int MaxNestedTypeDepth = 64;
+
     private static readonly HashSet<string> ExcludedDirectories =
         new(ExcludedDirectoryNames, StringComparer.OrdinalIgnoreCase);
 
@@ -18,6 +20,7 @@ public static class AssemblyLocator
     {
         IgnoreInaccessible = true,
         RecurseSubdirectories = false,
+        MatchCasing = MatchCasing.CaseInsensitive,
         AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System
     };
 
@@ -29,9 +32,7 @@ public static class AssemblyLocator
         string root, string className,
         IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default)
     {
-        var files = EnumerateAssemblyFiles(root, "*.dll", cancellationToken)
-            .Concat(EnumerateAssemblyFiles(root, "*.exe", cancellationToken))
-            .ToList();
+        var files = EnumerateAllAssemblies(root, cancellationToken).ToList();
 
         var counter = new ProgressCounter(progress, files.Count);
         var matches = new ConcurrentBag<string>();
@@ -51,6 +52,27 @@ public static class AssemblyLocator
     private static IEnumerable<string> EnumerateAssemblyFiles(
         string root, string pattern, CancellationToken cancellationToken)
     {
+        foreach (var directory in EnumerateDirectoriesToScan(root, cancellationToken))
+        {
+            foreach (var file in SafeEnumerate(() => Directory.EnumerateFiles(directory, pattern, SingleLevel)))
+                yield return file;
+        }
+    }
+
+    private static IEnumerable<string> EnumerateAllAssemblies(string root, CancellationToken cancellationToken)
+    {
+        foreach (var directory in EnumerateDirectoriesToScan(root, cancellationToken))
+        {
+            foreach (var file in SafeEnumerate(() => Directory.EnumerateFiles(directory, "*", SingleLevel)))
+            {
+                if (IsAssemblyFile(file))
+                    yield return file;
+            }
+        }
+    }
+
+    private static IEnumerable<string> EnumerateDirectoriesToScan(string root, CancellationToken cancellationToken)
+    {
         var pending = new Stack<string>();
         pending.Push(root);
 
@@ -58,9 +80,7 @@ public static class AssemblyLocator
         {
             cancellationToken.ThrowIfCancellationRequested();
             var directory = pending.Pop();
-
-            foreach (var file in SafeEnumerate(() => Directory.EnumerateFiles(directory, pattern, SingleLevel)))
-                yield return file;
+            yield return directory;
 
             foreach (var child in SafeEnumerate(() => Directory.EnumerateDirectories(directory, "*", SingleLevel)))
             {
@@ -69,6 +89,10 @@ public static class AssemblyLocator
             }
         }
     }
+
+    private static bool IsAssemblyFile(string path) =>
+        path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
 
     private static List<string> SafeEnumerate(Func<IEnumerable<string>> enumerate)
     {
@@ -126,15 +150,18 @@ public static class AssemblyLocator
                 TryGetVisibleName(md, handle, out var name) &&
                 MetadataTypeNameMatcher.Matches(name, className, caseSensitive: false));
         }
-        catch (Exception ex) when (ex is BadImageFormatException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is BadImageFormatException or IOException or UnauthorizedAccessException or ArgumentOutOfRangeException)
         {
             return false;
         }
     }
 
-    private static bool TryGetVisibleName(MetadataReader md, TypeDefinitionHandle handle, out string name)
+    internal static bool TryGetVisibleName(MetadataReader md, TypeDefinitionHandle handle, out string name)
     {
         name = string.Empty;
+        if (handle.IsNil)
+            return false;
+
         var type = md.GetTypeDefinition(handle);
         var visibility = type.Attributes & TypeAttributes.VisibilityMask;
 
@@ -149,10 +176,35 @@ public static class AssemblyLocator
         if (visibility != TypeAttributes.NestedPublic)
             return false;
 
-        if (!TryGetVisibleName(md, type.GetDeclaringType(), out var parentName))
-            return false;
+        var nestedNames = new List<string> { md.GetString(type.Name) };
+        var visited = new HashSet<TypeDefinitionHandle> { handle };
+        var current = type.GetDeclaringType();
 
-        name = $"{parentName}+{md.GetString(type.Name)}";
-        return true;
+        while (!current.IsNil && nestedNames.Count < MaxNestedTypeDepth)
+        {
+            if (!visited.Add(current))
+                return false;
+
+            var parent = md.GetTypeDefinition(current);
+            var parentVisibility = parent.Attributes & TypeAttributes.VisibilityMask;
+
+            if (parentVisibility == TypeAttributes.Public)
+            {
+                var ns = md.GetString(parent.Namespace);
+                var rootName = md.GetString(parent.Name);
+                var fullRoot = ns.Length == 0 ? rootName : $"{ns}.{rootName}";
+                nestedNames.Reverse();
+                name = $"{fullRoot}+{string.Join('+', nestedNames)}";
+                return true;
+            }
+
+            if (parentVisibility != TypeAttributes.NestedPublic)
+                return false;
+
+            nestedNames.Add(md.GetString(parent.Name));
+            current = parent.GetDeclaringType();
+        }
+
+        return false;
     }
 }

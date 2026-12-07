@@ -105,7 +105,7 @@ internal static class AssemblyScanner
     private static void ForEachAssembly(
         string[] assemblyPaths, Action<string> scan, IProgress<ScanProgress>? progress, CancellationToken cancellationToken)
     {
-        var paths = assemblyPaths.Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var paths = assemblyPaths.Where(File.Exists).Distinct(PathComparers.Comparer).ToArray();
         var counter = new ProgressCounter(progress, paths.Length);
         Parallel.ForEach(
             paths,

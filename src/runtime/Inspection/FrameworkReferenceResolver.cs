@@ -128,9 +128,47 @@ public static class FrameworkReferenceResolver
     public static string RuntimeConfigStamp(string assemblyPath) =>
         string.Join(";", RuntimeConfigPaths(Path.GetFullPath(assemblyPath)).Select(FileStamp));
 
-    public static bool PacksChanged(string assemblyPath, FrameworkResolution resolved) =>
-        resolved.MissingFrameworks.Count > 0
-        && !Resolve(assemblyPath, ProjectAssetsLocator.Locate(assemblyPath)).Packs.SequenceEqual(resolved.Packs);
+    public static bool PacksChanged(string assemblyPath, FrameworkResolution resolved)
+    {
+        if (resolved.MissingFrameworks.Count == 0 || resolved.TargetFramework is not { } tfm)
+            return false;
+
+        var parsed = ParseShortName(tfm);
+        if (parsed is null)
+            return false;
+
+        var assets = ProjectAssetsLocator.Locate(assemblyPath, knownTargetFramework: tfm);
+        var packageFolders = PackageFolders(assets);
+        return parsed.Value switch
+        {
+            ("netcoreapp", var version) => AnyNetCoreMissingPackFound(tfm, version, resolved, PinnedPackVersions(assets), packageFolders),
+            ("netstandard", var version) => ResolveNetStandard(tfm, version, packageFolders).Packs.Count > 0,
+            _ => false
+        };
+    }
+
+    private static bool AnyNetCoreMissingPackFound(
+        string tfm,
+        Version version,
+        FrameworkResolution resolved,
+        Dictionary<string, string> pins,
+        IReadOnlyList<string> packageFolders)
+    {
+        var relativeDirectory = Path.Combine("ref", tfm);
+        if (resolved.Kind == FrameworkResolutionKind.HostRuntime)
+        {
+            var corePack = NetCoreApp + RefPackSuffix;
+            return FindPack(corePack, relativeDirectory, candidate => SameMajorMinor(candidate, version), pins.GetValueOrDefault(corePack), packageFolders) != null;
+        }
+
+        foreach (var framework in resolved.MissingFrameworks)
+        {
+            var packName = framework + RefPackSuffix;
+            if (FindPack(packName, relativeDirectory, candidate => SameMajorMinor(candidate, version), pins.GetValueOrDefault(packName), packageFolders) != null)
+                return true;
+        }
+        return false;
+    }
 
     private static string[] RuntimeConfigFrameworks(string assemblyPath) =>
         RuntimeConfigPaths(assemblyPath).SelectMany(ReadRuntimeConfigFrameworks).ToArray();
@@ -159,7 +197,11 @@ public static class FrameworkReferenceResolver
         try
         {
             var directory = Path.GetDirectoryName(assemblyPath);
-            return directory is null ? [] : Directory.GetFiles(directory, "*.runtimeconfig.json", SearchOption.TopDirectoryOnly);
+            if (directory is null) return [];
+
+            var files = Directory.GetFiles(directory, "*.runtimeconfig.json", SearchOption.TopDirectoryOnly);
+            Array.Sort(files, PathComparers.Comparer);
+            return files;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -244,9 +286,11 @@ public static class FrameworkReferenceResolver
     internal static IEnumerable<string> DotnetRoots()
     {
         if (!string.IsNullOrWhiteSpace(DotnetRootOverride))
-            return [DotnetRootOverride];
+            return [Path.GetFullPath(DotnetRootOverride)];
 
-        var roots = new List<string> { HostDotnetRoot() };
+        var roots = new List<string>();
+        if (TryGetHostDotnetRoot(HostRuntimeDirectory()) is { } hostRoot)
+            roots.Add(hostRoot);
         var environmentRoot = Environment.GetEnvironmentVariable("DOTNET_ROOT");
         if (!string.IsNullOrWhiteSpace(environmentRoot)) roots.Add(environmentRoot);
         return roots.Select(Path.GetFullPath).Distinct(PathComparers.Comparer);
@@ -255,18 +299,44 @@ public static class FrameworkReferenceResolver
     public static string HostRuntimeDirectory() =>
         Path.GetFullPath(RuntimeEnvironment.GetRuntimeDirectory()).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
-    private static string HostDotnetRoot() => Path.GetFullPath(Path.Combine(HostRuntimeDirectory(), "..", "..", ".."));
-
-    private static string? HostSharedDirectory(string framework)
+    internal static string? TryGetHostDotnetRoot(string runtimeDirectory)
     {
-        if (framework.Equals(NetCoreApp, StringComparison.OrdinalIgnoreCase)) return HostRuntimeDirectory();
+        try
+        {
+            var trimmed = Path.GetFullPath(runtimeDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var versionDirectory = new DirectoryInfo(trimmed);
+            var frameworkDirectory = versionDirectory.Parent;
+            var sharedDirectory = frameworkDirectory?.Parent;
+            var rootDirectory = sharedDirectory?.Parent;
+            if (rootDirectory is null
+                || !string.Equals(frameworkDirectory!.Name, NetCoreApp, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(sharedDirectory!.Name, "shared", StringComparison.OrdinalIgnoreCase))
+                return null;
 
-        var hostVersion = Path.GetFileName(HostRuntimeDirectory());
-        var frameworkRoot = Path.Combine(HostDotnetRoot(), "shared", framework);
+            return rootDirectory.FullName;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+    }
+
+    private static string? HostSharedDirectory(string framework) =>
+        HostSharedDirectory(framework, HostRuntimeDirectory());
+
+    internal static string? HostSharedDirectory(string framework, string runtimeDirectory)
+    {
+        if (framework.Equals(NetCoreApp, StringComparison.OrdinalIgnoreCase)) return runtimeDirectory;
+        if (TryGetHostDotnetRoot(runtimeDirectory) is not { } dotnetRoot) return null;
+
+        var hostVersion = Path.GetFileName(runtimeDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        var frameworkRoot = Path.Combine(dotnetRoot, "shared", framework);
         var exact = Path.Combine(frameworkRoot, hostVersion);
         if (Directory.Exists(exact)) return exact;
 
-        var hostMajor = NuGetVersions.TryParse(hostVersion)?.Major;
+        if (NuGetVersions.TryParse(hostVersion)?.Major is not { } hostMajor)
+            return null;
+
         return SafeEnumerateDirectories(frameworkRoot)
             .Where(directory => NuGetVersions.TryParse(Path.GetFileName(directory))?.Major == hostMajor)
             .OrderByDescending(directory => Path.GetFileName(directory), NuGetVersions.Comparer)

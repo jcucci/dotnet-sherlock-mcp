@@ -247,6 +247,77 @@ public sealed class AssemblyHandleRegistryTests : IDisposable
         Assert.Equal(HandleStatus.Resolved, registry.Resolve(handle.Id).Status);
     }
 
+    [Fact]
+    public void Resolve_StaleHandle_DoesNotBumpLruOrKeepItHot()
+    {
+        var time = new ManualTimeProvider();
+        var options = new RuntimeOptions { StateDirectory = _stateDirectory, MaxAssemblyHandles = 2 };
+        var registry = new AssemblyHandleRegistry(options, new NoopTelemetry(), time);
+
+        var stalePath = CopyAssembly("Stale.dll");
+        var livePath = CopyAssembly("Live.dll");
+        var stale = registry.Open(stalePath);
+        time.Advance();
+        var live = registry.Open(livePath);
+
+        File.SetLastWriteTimeUtc(stalePath, File.GetLastWriteTimeUtc(stalePath).AddMinutes(2));
+        time.Advance(TimeSpan.FromHours(2));
+        var staleLookup = registry.Resolve(stale.Id);
+        Assert.Equal(HandleStatus.Stale, staleLookup.Status);
+        Assert.Equal([Path.GetFullPath(stalePath)], staleLookup.ChangedFiles);
+        Assert.Empty(staleLookup.MissingFiles!);
+
+        time.Advance();
+        var newest = registry.Open(CopyAssembly("Newest.dll"));
+
+        var fresh = Registry();
+        Assert.Equal(HandleStatus.Unknown, fresh.Resolve(stale.Id).Status);
+        Assert.Equal(HandleStatus.Resolved, fresh.Resolve(live.Id).Status);
+        Assert.Equal(HandleStatus.Resolved, fresh.Resolve(newest.Id).Status);
+    }
+
+    [Fact]
+    public void Resolve_DeletedFile_PopulatesMissingAndChangedFilesOnLookup()
+    {
+        var copy = CopyAssembly("Deleted.dll");
+        var registry = Registry();
+        var handle = registry.Open(copy);
+        File.Delete(copy);
+
+        var lookup = registry.Resolve(handle.Id);
+
+        Assert.Equal(HandleStatus.Stale, lookup.Status);
+        Assert.Equal([Path.GetFullPath(copy)], lookup.MissingFiles);
+        Assert.Equal([Path.GetFullPath(copy)], lookup.ChangedFiles);
+    }
+
+    [Fact]
+    public void Resolve_UnknownHandles_DoesNotReloadUnchangedStoreFromDisk()
+    {
+        Registry().Open(CopyAssembly("Seed.dll"));
+        var reader = Registry();
+
+        Assert.Equal(HandleStatus.Unknown, reader.Resolve("asm_000000000001").Status);
+        Assert.Equal(HandleStatus.Unknown, reader.Resolve("asm_000000000002").Status);
+        Assert.Equal(HandleStatus.Unknown, reader.Resolve("asm_000000000003").Status);
+
+        Assert.Equal(1, reader.DiskLoadCount);
+    }
+
+    [Fact]
+    public void Open_ConcurrentInstancesSharingStateDirectory_DoNotLoseHandles()
+    {
+        var paths = Enumerable.Range(0, 8).Select(i => CopyAssembly($"Concurrent_{i}.dll")).ToArray();
+        var opened = new AssemblyHandle[paths.Length];
+
+        Parallel.For(0, paths.Length, i =>
+            opened[i] = Registry().Open(paths[i]));
+
+        var fresh = Registry();
+        foreach (var handle in opened)
+            Assert.Equal(HandleStatus.Resolved, fresh.Resolve(handle.Id).Status);
+    }
+
     private AssemblyHandleRegistry Registry() => TestHandles.Create(_stateDirectory);
 
     private string CopyAssembly(string fileName)

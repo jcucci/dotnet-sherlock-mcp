@@ -4,17 +4,32 @@ namespace Sherlock.MCP.Runtime.ProjectAssets;
 
 public sealed record ProjectAssetsMatch(ProjectAssetsFile Assets, AssetsTarget Target, string AssemblyPath)
 {
+    internal ProjectAssetsLocator.Layout? CachedLayout { get; init; }
+
     public IReadOnlyList<string> ResolveDependencyPaths()
     {
         var paths = new List<string>();
+        ProjectAssetsLocator.Layout? layout = CachedLayout;
+        var layoutResolved = layout is not null;
+
         foreach (var library in Target.Libraries)
         {
             if (library.IsPackage)
+            {
                 paths.AddRange(Assets.ResolvePackageAssets(library, library.CompileAssets.Concat(library.RuntimeAssets)));
-            else if (library.IsProject && ProjectAssetsLocator.ResolveProjectOutput(this, library) is { } output)
-                paths.Add(output);
+            }
+            else if (library.IsProject)
+            {
+                if (!layoutResolved)
+                {
+                    layout = ProjectAssetsLocator.FindLayout(AssemblyPath);
+                    layoutResolved = true;
+                }
+                if (layout is not null && ProjectAssetsLocator.ResolveProjectOutput(this, library, layout) is { } output)
+                    paths.Add(output);
+            }
         }
-        return paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        return paths.Distinct(PathComparers.Comparer).ToArray();
     }
 }
 
@@ -74,15 +89,18 @@ public static class ProjectAssetsLocator
         return null;
     }
 
-    public static ProjectAssetsMatch? Locate(string assemblyPath)
+    public static ProjectAssetsMatch? Locate(string assemblyPath) =>
+        Locate(assemblyPath, knownTargetFramework: null);
+
+    internal static ProjectAssetsMatch? Locate(string assemblyPath, string? knownTargetFramework)
     {
         try
         {
             if (FindLayout(assemblyPath) is not { } layout || !File.Exists(layout.AssetsPath)) return null;
 
             var assets = ProjectAssetsReader.Read(layout.AssetsPath);
-            return SelectTarget(assets, layout.PivotSegments, assemblyPath) is { } target
-                ? new ProjectAssetsMatch(assets, target, Path.GetFullPath(assemblyPath))
+            return SelectTarget(assets, layout.PivotSegments, assemblyPath, knownTargetFramework) is { } target
+                ? new ProjectAssetsMatch(assets, target, Path.GetFullPath(assemblyPath)) { CachedLayout = layout }
                 : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException)
@@ -91,11 +109,10 @@ public static class ProjectAssetsLocator
         }
     }
 
-    internal static string? ResolveProjectOutput(ProjectAssetsMatch match, AssetsLibrary library)
+    internal static string? ResolveProjectOutput(ProjectAssetsMatch match, AssetsLibrary library, Layout layout)
     {
         var fileName = library.CompileAssets.Concat(library.RuntimeAssets).Select(Path.GetFileName).FirstOrDefault(name => !string.IsNullOrEmpty(name));
         if (fileName is null || match.Assets.ResolveProjectFile(library) is not { } referencedProject) return null;
-        if (FindLayout(match.AssemblyPath) is not { } layout) return null;
 
         var outputRoot = layout.IsArtifacts
             ? Path.Combine(layout.BinDirectory, Path.GetFileNameWithoutExtension(referencedProject))
@@ -140,11 +157,12 @@ public static class ProjectAssetsLocator
         if (consumer.RuntimeIdentifier != null) yield return Qualify(token => !IsRid(token));
     }
 
-    private static AssetsTarget? SelectTarget(ProjectAssetsFile assets, IReadOnlyList<string> pivotSegments, string assemblyPath)
+    private static AssetsTarget? SelectTarget(
+        ProjectAssetsFile assets, IReadOnlyList<string> pivotSegments, string assemblyPath, string? knownTargetFramework)
     {
         var tokens = pivotSegments.SelectMany(segment => segment.Split('_')).ToArray();
         var alias = assets.Aliases.FirstOrDefault(candidate => tokens.Contains(candidate, StringComparer.OrdinalIgnoreCase))
-            ?? AliasFromAttribute(assets, assemblyPath)
+            ?? (knownTargetFramework != null ? TargetFrameworkNames.BestMatch(assets.Aliases, knownTargetFramework) : AliasFromAttribute(assets, assemblyPath))
             ?? (assets.Aliases.Count == 1 ? assets.Aliases[0] : null);
         if (alias is null) return null;
 
@@ -160,7 +178,7 @@ public static class ProjectAssetsLocator
             ? TargetFrameworkNames.BestMatch(assets.Aliases, shortName)
             : null;
 
-    private static Layout? FindLayout(string assemblyPath)
+    internal static Layout? FindLayout(string assemblyPath)
     {
         var fullPath = Path.GetFullPath(assemblyPath);
         if (NuGetCacheProbe.TryParseCacheLayout(fullPath, out _, out _)) return null;
@@ -190,5 +208,5 @@ public static class ProjectAssetsLocator
             : new Layout(standard, binDirectory.FullName, pivot, IsArtifacts: false);
     }
 
-    private sealed record Layout(string AssetsPath, string BinDirectory, IReadOnlyList<string> PivotSegments, bool IsArtifacts);
+    internal sealed record Layout(string AssetsPath, string BinDirectory, IReadOnlyList<string> PivotSegments, bool IsArtifacts);
 }

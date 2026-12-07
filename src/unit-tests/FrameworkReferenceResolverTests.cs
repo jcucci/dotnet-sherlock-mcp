@@ -324,18 +324,149 @@ public sealed class FrameworkReferenceResolverTests : IDisposable
     [Fact]
     public void SharedProvider_InstallingAMissingPack_RebuildsTheContext()
     {
+        using var _ = NuGetCacheProbe.BeginTestScope();
         AddPack(NetCoreRef, "8.0.10", "net8.0");
         var assembly = Emit(".NETCoreApp,Version=v8.0");
         WriteRuntimeConfig(assembly, "Microsoft.AspNetCore.App");
-        using var provider = new SharedInspectionContextProvider(new Sherlock.MCP.Runtime.RuntimeOptions());
+        var clock = new ManualTimeProvider(DateTimeOffset.UtcNow);
+        using var provider = new SharedInspectionContextProvider(new Sherlock.MCP.Runtime.RuntimeOptions(), recentAssemblies: null, clock);
 
         var before = WithFakeRoots(() => { using var lease = provider.Acquire(assembly); return lease.Framework; });
         AddPack(AspNetCoreRef, "8.0.10", "net8.0");
+
+        var throttled = WithFakeRoots(() => { using var lease = provider.Acquire(assembly); return lease.Framework; });
+        clock.Advance(SharedInspectionContextProvider.DefaultPacksRecheckInterval + TimeSpan.FromSeconds(1));
+        var after = WithFakeRoots(() => { using var lease = provider.Acquire(assembly); return lease.Framework; });
+
+        Assert.Equal(["Microsoft.AspNetCore.App"], before.MissingFrameworks);
+        Assert.Equal(["Microsoft.AspNetCore.App"], throttled.MissingFrameworks);
+        Assert.Empty(after.MissingFrameworks);
+        Assert.Contains(after.Packs, pack => pack.Name == AspNetCoreRef);
+    }
+
+    [Fact]
+    public void SharedProvider_InstallingAMissingPack_RebuildsImmediatelyAfterCacheInvalidation()
+    {
+        using var _ = NuGetCacheProbe.BeginTestScope();
+        AddPack(NetCoreRef, "8.0.10", "net8.0");
+        var assembly = Emit(".NETCoreApp,Version=v8.0");
+        WriteRuntimeConfig(assembly, "Microsoft.AspNetCore.App");
+        var clock = new ManualTimeProvider(DateTimeOffset.UtcNow);
+        using var provider = new SharedInspectionContextProvider(new Sherlock.MCP.Runtime.RuntimeOptions(), recentAssemblies: null, clock);
+
+        var before = WithFakeRoots(() => { using var lease = provider.Acquire(assembly); return lease.Framework; });
+        AddPack(AspNetCoreRef, "8.0.10", "net8.0");
+        NuGetCacheProbe.InvalidateCache();
         var after = WithFakeRoots(() => { using var lease = provider.Acquire(assembly); return lease.Framework; });
 
         Assert.Equal(["Microsoft.AspNetCore.App"], before.MissingFrameworks);
         Assert.Empty(after.MissingFrameworks);
         Assert.Contains(after.Packs, pack => pack.Name == AspNetCoreRef);
+    }
+
+    [Fact]
+    public void PacksChanged_HostRuntimeWithOnlySecondaryPackInstalled_ReturnsFalseUntilCorePackExists()
+    {
+        var assembly = Emit(".NETCoreApp,Version=v8.0");
+        WriteRuntimeConfig(assembly, "Microsoft.AspNetCore.App");
+
+        var initial = Resolve(assembly);
+        Assert.Equal(FrameworkResolutionKind.HostRuntime, initial.Kind);
+        Assert.Contains("Microsoft.NETCore.App", initial.MissingFrameworks);
+        Assert.Contains("Microsoft.AspNetCore.App", initial.MissingFrameworks);
+
+        AddPack(AspNetCoreRef, "8.0.10", "net8.0");
+        Assert.False(WithFakeRoots(() => FrameworkReferenceResolver.PacksChanged(assembly, initial)));
+
+        AddPack(NetCoreRef, "8.0.10", "net8.0");
+        Assert.True(WithFakeRoots(() => FrameworkReferenceResolver.PacksChanged(assembly, initial)));
+    }
+
+    [Fact]
+    public void RuntimeConfigStamp_SiblingConfigs_AreSortedDeterministically()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(_root, "siblings")).FullName;
+        var assembly = Emit(".NETCoreApp,Version=v8.0", dir);
+        File.WriteAllText(Path.Combine(dir, "Zebra.runtimeconfig.json"), "{}");
+        File.WriteAllText(Path.Combine(dir, "Alpha.runtimeconfig.json"), "{}");
+
+        var stamp = FrameworkReferenceResolver.RuntimeConfigStamp(assembly);
+        var parts = stamp.Split(';');
+
+        Assert.Equal(2, parts.Length);
+        Assert.Contains("Alpha.runtimeconfig.json", parts[0]);
+        Assert.Contains("Zebra.runtimeconfig.json", parts[1]);
+    }
+
+    [Fact]
+    public void TryGetHostDotnetRoot_ValidatesSharedFrameworkLayout()
+    {
+        var validRuntime = Path.Combine(_root, "dotnet-valid", "shared", "Microsoft.NETCore.App", "10.0.0");
+        var selfContained = Path.Combine(_root, "app", "publish");
+
+        Assert.Equal(Path.GetFullPath(Path.Combine(_root, "dotnet-valid")), FrameworkReferenceResolver.TryGetHostDotnetRoot(validRuntime));
+        Assert.Null(FrameworkReferenceResolver.TryGetHostDotnetRoot(selfContained));
+        Assert.Null(FrameworkReferenceResolver.HostSharedDirectory("Microsoft.AspNetCore.App", selfContained));
+    }
+
+    [Fact]
+    public void HostSharedDirectory_NonVersionHostDirectory_DoesNotMatchNonVersionDirectories()
+    {
+        var fakeDotnet = Path.Combine(_root, "dotnet-nonver");
+        var runtimeDir = Directory.CreateDirectory(Path.Combine(fakeDotnet, "shared", "Microsoft.NETCore.App", "notaversion")).FullName;
+        Directory.CreateDirectory(Path.Combine(fakeDotnet, "shared", "Microsoft.AspNetCore.App", "junk"));
+        Directory.CreateDirectory(Path.Combine(fakeDotnet, "shared", "Microsoft.AspNetCore.App", "10.0.0"));
+
+        Assert.Null(FrameworkReferenceResolver.HostSharedDirectory("Microsoft.AspNetCore.App", runtimeDir));
+    }
+
+    [Fact]
+    public void MetadataResolverFactory_DisambiguatesCandidatesByPublicKeyToken()
+    {
+        var appDir = Directory.CreateDirectory(Path.Combine(_root, "pkt-app")).FullName;
+        var signedDir = Directory.CreateDirectory(Path.Combine(_root, "pkt-signed")).FullName;
+        var keyBytes = CreateStrongNameKeyPair();
+
+        var unsignedLib = Emit(null, appDir, "namespace Pkt { public class BaseType { } }", assemblyName: "PktLib", assemblyVersion: "1.0.0.0");
+        var signedLib = EmitSigned(signedDir, "namespace Pkt { public class BaseType { } }", "PktLib", "1.0.0.0", keyBytes);
+        var app = Emit(
+            ".NETCoreApp,Version=v10.0",
+            appDir,
+            "namespace PktApp { public class Derived : Pkt.BaseType { } }",
+            references: [.. PdbFixtures.PlatformReferences(), MetadataReference.CreateFromFile(signedLib)],
+            assemblyName: "PktApp");
+
+        using var context = new MetadataOnlyInspectionContext(app, additionalSearchDirectories: [signedDir]);
+        var baseType = context.Assembly.GetType("PktApp.Derived")!.BaseType!;
+
+        Assert.Equal("Pkt.BaseType", baseType.FullName);
+        Assert.Equal(Path.GetFullPath(signedLib), AssemblyLocations.Of(baseType.Assembly));
+        Assert.NotEqual(Path.GetFullPath(unsignedLib), AssemblyLocations.Of(baseType.Assembly));
+    }
+
+    [Fact]
+    public void MetadataResolverFactory_NuGetCacheProbe_SelectsHighestVersionAcrossPackages()
+    {
+        var v1 = Emit(".NETCoreApp,Version=v10.0", Path.Combine(NuGetRoot, "a_older", "1.0.0", "lib", "net10.0"),
+            "namespace SharedPkg { public class SharedBase { } }", assemblyName: "SharedDep", assemblyVersion: "1.0.0.0");
+        var v2 = Emit(".NETCoreApp,Version=v10.0", Path.Combine(NuGetRoot, "z_newer", "2.0.0", "lib", "net10.0"),
+            "namespace SharedPkg { public class SharedBase { } }", assemblyName: "SharedDep", assemblyVersion: "2.0.0.0");
+        var consumer = Emit(
+            ".NETCoreApp,Version=v10.0",
+            Path.Combine(NuGetRoot, "consumer", "1.0.0", "lib", "net10.0"),
+            "namespace Consumer { public class Child : SharedPkg.SharedBase { } }",
+            references: [.. PdbFixtures.PlatformReferences(), MetadataReference.CreateFromFile(v2)],
+            assemblyName: "Consumer");
+        NuGetCacheProbe.InvalidateCache();
+
+        var resolvedVersion = WithFakeRoots(() =>
+        {
+            using var context = new MetadataOnlyInspectionContext(consumer);
+            return context.Assembly.GetType("Consumer.Child")!.BaseType!.Assembly.GetName().Version;
+        });
+
+        Assert.Equal(new Version(2, 0, 0, 0), resolvedVersion);
+        Assert.True(File.Exists(v1));
     }
 
     [Fact]
@@ -431,6 +562,84 @@ public sealed class FrameworkReferenceResolverTests : IDisposable
             }.ToJsonString());
 
     private static string FrameworkNameFor(string tfm) => $".NETCoreApp,Version=v{tfm["net".Length..]}";
+
+    private string EmitSigned(string directory, string source, string assemblyName, string assemblyVersion, byte[] keyPair)
+    {
+        Directory.CreateDirectory(directory);
+        var assemblyPath = Path.Combine(directory, $"{assemblyName}.dll");
+        var fullSource = $"[assembly: System.Reflection.AssemblyVersion(\"{assemblyVersion}\")]\n{source}";
+        var compilation = CSharpCompilation.Create(
+            assemblyName,
+            [CSharpSyntaxTree.ParseText(fullSource)],
+            PdbFixtures.PlatformReferences(),
+            new CSharpCompilationOptions(
+                OutputKind.DynamicallyLinkedLibrary,
+                cryptoKeyFile: null,
+                strongNameProvider: null,
+                cryptoPublicKey: default));
+        var snkPath = Path.Combine(directory, $"{assemblyName}.snk");
+        File.WriteAllBytes(snkPath, keyPair);
+        compilation = compilation.WithOptions(new CSharpCompilationOptions(
+            OutputKind.DynamicallyLinkedLibrary,
+            cryptoKeyFile: snkPath,
+            strongNameProvider: new DesktopStrongNameProvider()));
+
+        using var peStream = File.Create(assemblyPath);
+        var result = compilation.Emit(peStream);
+        Assert.True(result.Success, string.Join("\n", result.Diagnostics));
+        return assemblyPath;
+    }
+
+    private static byte[] CreateStrongNameKeyPair()
+    {
+        using var rsa = System.Security.Cryptography.RSA.Create(1024);
+        var p = rsa.ExportParameters(includePrivateParameters: true);
+        using var ms = new MemoryStream();
+        using var bw = new BinaryWriter(ms);
+        bw.Write((byte)0x07); // PRIVATEKEYBLOB
+        bw.Write((byte)0x02); // CUR_BLOB_VERSION
+        bw.Write((ushort)0);
+        bw.Write((uint)0x00002400); // CALG_RSA_SIGN
+        bw.Write(0x32415352u); // "RSA2"
+        bw.Write((uint)(p.Modulus!.Length * 8));
+        var exponent = new byte[4];
+        for (var i = 0; i < p.Exponent!.Length; i++)
+            exponent[i] = p.Exponent[p.Exponent.Length - 1 - i];
+        bw.Write(exponent);
+        WriteReversed(bw, p.Modulus);
+        WriteReversed(bw, p.P!);
+        WriteReversed(bw, p.Q!);
+        WriteReversed(bw, p.DP!);
+        WriteReversed(bw, p.DQ!);
+        WriteReversed(bw, p.InverseQ!);
+        WriteReversed(bw, p.D!);
+        return ms.ToArray();
+    }
+
+    private static void WriteReversed(BinaryWriter writer, byte[] data)
+    {
+        var copy = (byte[])data.Clone();
+        Array.Reverse(copy);
+        writer.Write(copy);
+    }
+
+    private sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
+    {
+        private DateTimeOffset _now = start;
+        private long _ticks;
+
+        public override DateTimeOffset GetUtcNow() => _now;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => _ticks;
+
+        public void Advance(TimeSpan delta)
+        {
+            _now += delta;
+            _ticks += delta.Ticks;
+        }
+    }
 
     private static (string Version, string Tfm, string Directory)? InstalledPack(string name, string? version = null)
     {
