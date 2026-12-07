@@ -278,18 +278,22 @@ public class SourceToolsTests
     }
 
     [Fact]
-    public async Task GetMemberSource_ReadsAssemblyAndPdbOpenedForReadWrite()
+    public async Task OriginalSourceService_ReadsAssemblyAndPdbOpenedForReadWrite()
     {
         var assembly = PdbFixtures.Emit(PdbKind.SideBySide);
         var pdbPath = Path.ChangeExtension(assembly.AssemblyPath, ".pdb");
+        using var lease = Contexts.Acquire(assembly.AssemblyPath);
+        var spin = lease.Assembly.GetType(WidgetName)!.GetMethod("Spin")!;
+
         using var dllLock = new FileStream(assembly.AssemblyPath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
         using var pdbLock = new FileStream(pdbPath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
-        var handler = new FakeHandler(_ => Ok(assembly.DocumentBytes));
+        var options = new RuntimeOptions { StateDirectory = TestHandles.NewStateDirectory() };
+        var service = new OriginalSourceService(new SourceFetcher(options, new HttpClient(new FakeHandler(_ => Ok(assembly.DocumentBytes)))));
 
-        var data = Data(await Source(WidgetName, "Spin", assemblyPath: assembly.AssemblyPath, handler: handler));
+        var source = Assert.Single(await service.GetSourcesAsync(assembly.AssemblyPath, [spin]));
 
-        Assert.Equal(SourceOrigins.SourceLink, data.GetProperty("origin").GetString());
-        Assert.Contains("// the original comment", data.GetProperty("source").GetString());
+        Assert.Equal(SourceOrigins.SourceLink, source.Origin);
+        Assert.Contains("// the original comment", source.Text);
     }
 
     [Fact]
