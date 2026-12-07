@@ -95,6 +95,10 @@ public class DecompilationToolsTests
         Assert.Equal(2, all.GetProperty("overloads").GetArrayLength());
         var overload = Assert.Single(parameterless.GetProperty("overloads").EnumerateArray());
         Assert.Equal("DecompileSubject()", overload.GetProperty("signature").GetString());
+
+        var literalSentinel = JsonElement.Parse(Member(".ctor", parameterTypes: "<all>", middleware: middleware));
+        Assert.Equal("error", literalSentinel.GetProperty("kind").GetString());
+        Assert.Equal("OverloadNotFound", literalSentinel.GetProperty("code").GetString());
     }
 
     [Fact]

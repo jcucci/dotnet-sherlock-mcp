@@ -113,10 +113,8 @@ public static class IlAnalysisTools
                         fieldAccesses = analysis.FieldAccesses.Select(f => new { target = f.Target, access = f.Access, sourceMethod = f.SourceMethod }).ToArray()
                     };
 
-                var sizeError = ResponseSizeHelper.ValidateResponseSize(result, "get_method_calls");
-                if (sizeError != null) return sizeError;
-
-                return JsonHelpers.Envelope("il.methodCalls", result);
+                var envelope = JsonHelpers.Envelope("il.methodCalls", result);
+                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_method_calls") ?? envelope;
             }, noCache));
         }
         catch (AmbiguousTypeNameException ex)
@@ -132,7 +130,7 @@ public static class IlAnalysisTools
     private static string CallGraphDiagram(CallGraph graph, int maxNodes)
     {
         var diagram = Mermaid.Flowchart(graph);
-        return JsonHelpers.Envelope("il.methodCalls", new
+        var result = new
         {
             declaringType = graph.DeclaringTypeFullName,
             methodName = graph.MethodName,
@@ -145,6 +143,9 @@ public static class IlAnalysisTools
             edgeCount = diagram.EdgeCount,
             truncated = diagram.Truncated,
             note = diagram.Truncated ? Mermaid.TruncationNote(maxNodes) : null
-        });
+        };
+
+        var envelope = JsonHelpers.Envelope("il.methodCalls", result);
+        return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_method_calls") ?? envelope;
     }
 }

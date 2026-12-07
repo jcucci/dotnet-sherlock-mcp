@@ -40,11 +40,16 @@ public static class ReflectionTools
                 return target.Error;
             assemblyPath = target.Path;
 
-            var pageSize = Math.Max(1, maxItems ?? runtimeOptions.GetMaxItemsForTool("analyze_assembly"));
-            var saltSeed = $"analyze_assembly_{CacheKeyHelper.AssemblyStamp(assemblyPath)}_{pageSize}";
+            var assemblyStamp = CacheKeyHelper.AssemblyStamp(assemblyPath);
+            var saltSeed = CacheKeyHelper.Build("reflection.assembly.salt", assemblyStamp);
+            if (!PageRequest.TryCreate(
+                runtimeOptions, "analyze_assembly", saltSeed, maxItems, continuationToken,
+                out var paging, out var pagingError, skip: skip))
+                return pagingError!;
+
             var cacheKey = CacheKeyHelper.Build(
                 "reflection.assembly",
-                CacheKeyHelper.AssemblyStamp(assemblyPath), pageSize, skip, continuationToken);
+                assemblyStamp, paging.PageSize, paging.Offset);
 
             return middleware.Execute(cacheKey, () =>
             {
@@ -61,24 +66,8 @@ public static class ReflectionTools
                 }
                 allTypes = [.. allTypes.Where(t => !ExtensionMemberReader.IsSkeletonType(t))];
 
-                var offset = 0;
-                var salt = TokenHelper.MakeSalt(saltSeed);
-
-                if (!string.IsNullOrWhiteSpace(continuationToken))
-                {
-                    if (!TokenHelper.TryParse(continuationToken, out offset, out var parsedSalt) || parsedSalt != salt)
-                        return JsonHelpers.Error("InvalidContinuationToken", "The continuation token is invalid or expired.");
-                }
-                else if (skip.HasValue && skip.Value > 0)
-                {
-                    offset = skip.Value;
-                }
-
-                var types = allTypes.Skip(offset).Take(pageSize).ToArray();
-                string? nextToken = null;
-                var nextOffset = offset + types.Length;
-                if (nextOffset < allTypes.Length)
-                    nextToken = TokenHelper.Make(nextOffset, salt);
+                var types = allTypes.Skip(paging.Offset).Take(paging.PageSize).ToArray();
+                var nextToken = paging.NextToken(types.Length, allTypes.Length);
 
                 var result = new
                 {
@@ -318,6 +307,7 @@ public static class ReflectionTools
     public static string AnalyzeType(
         IInspectionContextProvider contexts,
         ToolMiddleware middleware,
+        RuntimeOptions runtimeOptions,
         IAssemblyHandleRegistry handles,
         [Description("Type name to analyze. Prefer full name (e.g., 'System.String'); simple names are also accepted")] string typeName,
         [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
@@ -341,11 +331,18 @@ public static class ReflectionTools
                 return target.Error;
             assemblyPath = target.Path;
 
-            var pageSize = Math.Max(1, maxItems ?? 25);
-            var saltSeed = $"analyze_type_{CacheKeyHelper.AssemblyStamp(assemblyPath)}_{typeName}_{pageSize}";
+            var assemblyStamp = CacheKeyHelper.AssemblyStamp(assemblyPath);
+            var saltSeed = CacheKeyHelper.Build(
+                "reflection.type.salt",
+                assemblyStamp, typeName, includeConstructors, includeMethods, includeProperties, includeFields);
+            if (!PageRequest.TryCreate(
+                runtimeOptions, "analyze_type", saltSeed, maxItems, continuationToken,
+                out var paging, out var pagingError, skip: skip))
+                return pagingError!;
+
             var cacheKey = CacheKeyHelper.Build(
                 "reflection.type",
-                CacheKeyHelper.AssemblyStamp(assemblyPath), typeName, pageSize, skip, continuationToken,
+                assemblyStamp, typeName, paging.PageSize, paging.Offset,
                 includeConstructors, includeMethods, includeProperties, includeFields);
 
             return middleware.Execute(cacheKey, () =>
@@ -367,19 +364,6 @@ public static class ReflectionTools
 
                 if (type == null)
                     return ToolErrors.TypeNotFound(lease.Context, typeName, searchedTypes: exportedTypes);
-
-                var offset = 0;
-                var salt = TokenHelper.MakeSalt(saltSeed);
-
-                if (!string.IsNullOrWhiteSpace(continuationToken))
-                {
-                    if (!TokenHelper.TryParse(continuationToken, out offset, out var parsedSalt) || parsedSalt != salt)
-                        return JsonHelpers.Error("InvalidContinuationToken", "The continuation token is invalid or expired.");
-                }
-                else if (skip.HasValue && skip.Value > 0)
-                {
-                    offset = skip.Value;
-                }
 
                 // Get all constructors if requested
                 var allConstructors = includeConstructors ?
@@ -407,13 +391,8 @@ public static class ReflectionTools
                     includeConstructors, includeMethods, includeProperties, includeFields);
 
                 var totalMembers = allMembers.Count;
-                var pagedMembers = allMembers.Skip(offset).Take(pageSize).ToArray();
-
-                // Calculate next token
-                var nextOffset = offset + pagedMembers.Length;
-                string? nextToken = null;
-                if (nextOffset < totalMembers)
-                    nextToken = TokenHelper.Make(nextOffset, salt);
+                var pagedMembers = allMembers.Skip(paging.Offset).Take(paging.PageSize).ToArray();
+                var nextToken = paging.NextToken(pagedMembers.Length, totalMembers);
 
                 // Separate members by type for response
                 var constructors = pagedMembers.Where(m => m.memberType == "constructor").ToArray();

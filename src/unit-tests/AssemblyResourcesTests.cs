@@ -148,7 +148,7 @@ public class AssemblyResourcesTests
     [Fact]
     public void GetTypesFromAssembly_LinksEveryTypeOnThePage()
     {
-        var result = TypeAnalysisTools.GetTypesFromAssembly(_typeAnalysis, TestMiddleware.Fresh, TestHandles.Registry, assemblyPath: _testAssemblyPath, maxItems: 5);
+        var result = TypeAnalysisTools.GetTypesFromAssembly(_typeAnalysis, TestMiddleware.Fresh, _runtimeOptions, TestHandles.Registry, assemblyPath: _testAssemblyPath, maxItems: 5);
 
         var data = JsonElement.Parse(result.Text()).GetProperty("data");
         Assert.Equal(data.GetProperty("returnedTypeCount").GetInt32(), result.Links().Length);
@@ -195,12 +195,30 @@ public class AssemblyResourcesTests
     [Fact]
     public void GetTypesFromAssembly_GenericTypeLink_UsesMetadataNameWithoutExposingIt()
     {
-        var result = TypeAnalysisTools.GetTypesFromAssembly(_typeAnalysis, TestMiddleware.Fresh, TestHandles.Registry, assemblyPath: _testAssemblyPath, maxItems: 1000, projection: "full");
-
         var metadataName = typeof(GenericOuter<>).FullName!;
-        var link = Assert.Single(result.Links(), l => l.Name == metadataName);
+        ResourceLinkBlock? link = null;
+        string? continuationToken = null;
+
+        do
+        {
+            var result = TypeAnalysisTools.GetTypesFromAssembly(
+                _typeAnalysis,
+                TestMiddleware.Fresh,
+                _runtimeOptions,
+                TestHandles.Registry,
+                assemblyPath: _testAssemblyPath,
+                maxItems: 5,
+                continuationToken: continuationToken,
+                projection: "full");
+
+            Assert.DoesNotContain("MetadataName", result.Text());
+            link = result.Links().SingleOrDefault(l => l.Name == metadataName);
+            continuationToken = JsonElement.Parse(result.Text()).GetProperty("data").GetProperty("nextToken").GetString();
+        }
+        while (link == null && continuationToken != null);
+
+        Assert.NotNull(link);
         AssertLinkResolves(link);
-        Assert.DoesNotContain("MetadataName", result.Text());
     }
 
     [Fact]
@@ -211,6 +229,7 @@ public class AssemblyResourcesTests
         var result = TypeAnalysisTools.GetTypesFromAssembly(
             _typeAnalysis,
             TestMiddleware.Fresh,
+            _runtimeOptions,
             TestHandles.Registry,
             assemblyPath: _testAssemblyPath,
             maxItems: 5,

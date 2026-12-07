@@ -15,7 +15,6 @@ namespace Sherlock.MCP.Server.Tools;
 [McpServerToolType]
 public static class DecompilationTools
 {
-    private const string AllOverloads = "<all>";
     private static readonly string[] OverloadDiscoveryTools = ["analyze_method", "get_type_members"];
     private static readonly string[] AssemblyDiscoveryTools = ["find_assembly_by_class_name"];
 
@@ -59,7 +58,7 @@ public static class DecompilationTools
                 return ToolResponse.Result(scope.Error);
 
             var cacheKey = CacheKeyHelper.Build(
-                "decompile.member", scope.Stamp, typeName, memberName, parameterTypes ?? AllOverloads, caseSensitive, includeNonPublic);
+                "decompile.member", scope.Stamp, typeName, memberName, parameterTypes, caseSensitive, includeNonPublic);
             var salt = TokenHelper.MakeSalt(cacheKey);
             if (!SourcePager.TryReadOffset(continuationToken, salt, out var offset))
                 return ToolResponse.Result(SourcePager.InvalidToken());

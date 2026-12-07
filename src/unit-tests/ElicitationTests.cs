@@ -71,6 +71,21 @@ public class ElicitationTests
     }
 
     [Fact]
+    public void Answer_MalformedInputResponse_ReturnsNullWithoutThrowing()
+    {
+        var malformed = JsonSerializer.Deserialize<InputResponse>("42", ModelContextProtocol.McpJsonUtilities.DefaultOptions)!;
+        var elicitation = new ElicitationContext(
+            CanElicit: true,
+            Responses: new Dictionary<string, InputResponse> { [Elicitation.TypeNameKey] = malformed });
+
+        Assert.Null(elicitation.Answer(Elicitation.TypeNameKey));
+        Assert.Equal("DuplicateWidget", Elicitation.ApplyTypeChoice(elicitation, "DuplicateWidget"));
+
+        var json = Elicitation.AmbiguousType(elicitation, Ambiguity);
+        AssertAmbiguousError(json);
+    }
+
+    [Fact]
     public void GetTypeInfo_AmbiguousName_WithoutContext_ReturnsAmbiguousTypeName()
     {
         var json = TypeAnalysisTools.GetTypeInfo(new TypeAnalysisService(), Contexts, TestMiddleware.Fresh, TestHandles.Registry, assemblyPath: TestAssemblyPath, typeName: "DuplicateWidget").Text();

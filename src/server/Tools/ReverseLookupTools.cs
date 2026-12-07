@@ -16,6 +16,8 @@ namespace Sherlock.MCP.Server.Tools;
 [McpServerToolType]
 public static class ReverseLookupTools
 {
+    private const int MaxFindReferencesHardCap = 10_000;
+
     [McpServerTool(Title = "Find Implementations Of", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<ReverseLookupData<ImplementationItem>>))]
     [Description("Finds types that implement an interface or derive from a base type, across one or more assemblies. Returns a lean summary ({ typeFullName, kind }) by default. Pass projection='full' for matchedInterfaces[] and baseTypeChain[]. Matches by simple name, full name, or open-generic form (e.g., 'IEnumerable', 'IEnumerable<T>', 'IEnumerable<>', 'IEnumerable`1').")]
     public static CallToolResult FindImplementationsOf(
@@ -55,35 +57,22 @@ public static class ReverseLookupTools
             var saltSeed = CacheKeyHelper.Build(
                 "reverselookup.implementations.salt",
                 scopeKey, typeName, caseSensitive, includeNonPublic);
+            if (!PageRequest.TryCreate(
+                runtimeOptions, "find_implementations_of", saltSeed, maxItems, continuationToken,
+                out var paging, out var pagingError, skip: skip))
+                return ToolResponse.Result(pagingError!);
 
             var cacheKey = CacheKeyHelper.Build(
                 "reverselookup.implementations",
-                scopeKey, typeName, caseSensitive, includeNonPublic, maxItems, continuationToken, skip, normalizedProjection);
+                scopeKey, typeName, caseSensitive, includeNonPublic, paging.PageSize, paging.Offset, normalizedProjection);
 
             return middleware.Execute(cacheKey, () =>
             {
                 var options = new ReverseLookupOptions(CaseSensitive: caseSensitive, IncludeNonPublic: includeNonPublic);
                 var allHits = reverseLookup.FindImplementations(scope.Paths, typeName, options, ProgressAdapter.ForPhase(progress), cancellationToken);
 
-                var defaultPageSize = runtimeOptions.GetMaxItemsForTool("find_implementations_of");
-                var pageSize = Math.Max(1, maxItems ?? defaultPageSize);
-                var offset = 0;
-                var salt = TokenHelper.MakeSalt(saltSeed);
-
-                if (!string.IsNullOrWhiteSpace(continuationToken))
-                {
-                    if (!TokenHelper.TryParse(continuationToken!, out offset, out var parsedSalt) || parsedSalt != salt)
-                        return JsonHelpers.Error("InvalidContinuationToken", "The continuation token is invalid or expired.");
-                }
-                else if (skip.HasValue && skip.Value > 0)
-                {
-                    offset = skip.Value;
-                }
-
-                var page = allHits.Skip(offset).Take(pageSize).ToArray();
-                string? nextToken = null;
-                var nextOffset = offset + page.Length;
-                if (nextOffset < allHits.Length) nextToken = TokenHelper.Make(nextOffset, salt);
+                var page = allHits.Skip(paging.Offset).Take(paging.PageSize).ToArray();
+                var nextToken = paging.NextToken(page.Length, allHits.Length);
 
                 object results = normalizedProjection == "summary"
                     ? page.Select(h => new { typeFullName = h.TypeFullName, kind = h.Kind }).ToArray()
@@ -108,7 +97,12 @@ public static class ReverseLookupTools
                     pagination = PaginationMetadata.Create(allHits.Length, page.Length, nextToken, resultsJson.Length),
                     results
                 };
-                return new ToolResponse(JsonHelpers.Envelope("reverselookup.implementations", result, ToolHints.ForTypeName(typeName)), ResourceUris.TypeLinks(page.Select(h => (h.AssemblyPath, h.TypeMetadataName ?? h.TypeFullName))));
+                var envelope = JsonHelpers.Envelope("reverselookup.implementations", result, ToolHints.ForTypeName(typeName));
+                var links = ResourceUris.TypeLinks(page.Select(h => (h.AssemblyPath, h.TypeMetadataName ?? h.TypeFullName)));
+                if (ResponseSizeHelper.ValidateEnvelopeSize(envelope, links, "find_implementations_of") is { } sizeError)
+                    return sizeError;
+
+                return new ToolResponse(envelope, links);
             }, noCache);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -156,35 +150,22 @@ public static class ReverseLookupTools
             var saltSeed = CacheKeyHelper.Build(
                 "reverselookup.returning.salt",
                 scopeKey, typeName, caseSensitive, includeNonPublic);
+            if (!PageRequest.TryCreate(
+                runtimeOptions, "find_methods_returning", saltSeed, maxItems, continuationToken,
+                out var paging, out var pagingError, skip: skip))
+                return ToolResponse.Result(pagingError!);
 
             var cacheKey = CacheKeyHelper.Build(
                 "reverselookup.returning",
-                scopeKey, typeName, caseSensitive, includeNonPublic, maxItems, continuationToken, skip, normalizedProjection);
+                scopeKey, typeName, caseSensitive, includeNonPublic, paging.PageSize, paging.Offset, normalizedProjection);
 
             return middleware.Execute(cacheKey, () =>
             {
                 var options = new ReverseLookupOptions(CaseSensitive: caseSensitive, IncludeNonPublic: includeNonPublic);
                 var allHits = reverseLookup.FindMethodsReturning(scope.Paths, typeName, options, ProgressAdapter.ForPhase(progress), cancellationToken);
 
-                var defaultPageSize = runtimeOptions.GetMaxItemsForTool("find_methods_returning");
-                var pageSize = Math.Max(1, maxItems ?? defaultPageSize);
-                var offset = 0;
-                var salt = TokenHelper.MakeSalt(saltSeed);
-
-                if (!string.IsNullOrWhiteSpace(continuationToken))
-                {
-                    if (!TokenHelper.TryParse(continuationToken!, out offset, out var parsedSalt) || parsedSalt != salt)
-                        return JsonHelpers.Error("InvalidContinuationToken", "The continuation token is invalid or expired.");
-                }
-                else if (skip.HasValue && skip.Value > 0)
-                {
-                    offset = skip.Value;
-                }
-
-                var page = allHits.Skip(offset).Take(pageSize).ToArray();
-                string? nextToken = null;
-                var nextOffset = offset + page.Length;
-                if (nextOffset < allHits.Length) nextToken = TokenHelper.Make(nextOffset, salt);
+                var page = allHits.Skip(paging.Offset).Take(paging.PageSize).ToArray();
+                var nextToken = paging.NextToken(page.Length, allHits.Length);
 
                 object results = normalizedProjection == "summary"
                     ? page.Select(h => new
@@ -215,7 +196,12 @@ public static class ReverseLookupTools
                     pagination = PaginationMetadata.Create(allHits.Length, page.Length, nextToken, resultsJson.Length),
                     results
                 };
-                return new ToolResponse(JsonHelpers.Envelope("reverselookup.returning", result), ResourceUris.TypeLinks(page.Select(h => (h.AssemblyPath, h.TypeMetadataName ?? h.DeclaringTypeFullName))));
+                var envelope = JsonHelpers.Envelope("reverselookup.returning", result);
+                var links = ResourceUris.TypeLinks(page.Select(h => (h.AssemblyPath, h.TypeMetadataName ?? h.DeclaringTypeFullName)));
+                if (ResponseSizeHelper.ValidateEnvelopeSize(envelope, links, "find_methods_returning") is { } sizeError)
+                    return sizeError;
+
+                return new ToolResponse(envelope, links);
             }, noCache);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -263,35 +249,22 @@ public static class ReverseLookupTools
             var saltSeed = CacheKeyHelper.Build(
                 "reverselookup.extensions.salt",
                 scopeKey, typeName, caseSensitive, includeNonPublic);
+            if (!PageRequest.TryCreate(
+                runtimeOptions, "find_extension_methods_for", saltSeed, maxItems, continuationToken,
+                out var paging, out var pagingError, skip: skip))
+                return ToolResponse.Result(pagingError!);
 
             var cacheKey = CacheKeyHelper.Build(
                 "reverselookup.extensions",
-                scopeKey, typeName, caseSensitive, includeNonPublic, maxItems, continuationToken, skip, normalizedProjection);
+                scopeKey, typeName, caseSensitive, includeNonPublic, paging.PageSize, paging.Offset, normalizedProjection);
 
             return middleware.Execute(cacheKey, () =>
             {
                 var options = new ReverseLookupOptions(CaseSensitive: caseSensitive, IncludeNonPublic: includeNonPublic);
                 var allHits = reverseLookup.FindExtensionMethodsFor(scope.Paths, typeName, options, ProgressAdapter.ForPhase(progress), cancellationToken);
 
-                var defaultPageSize = runtimeOptions.GetMaxItemsForTool("find_extension_methods_for");
-                var pageSize = Math.Max(1, maxItems ?? defaultPageSize);
-                var offset = 0;
-                var salt = TokenHelper.MakeSalt(saltSeed);
-
-                if (!string.IsNullOrWhiteSpace(continuationToken))
-                {
-                    if (!TokenHelper.TryParse(continuationToken!, out offset, out var parsedSalt) || parsedSalt != salt)
-                        return JsonHelpers.Error("InvalidContinuationToken", "The continuation token is invalid or expired.");
-                }
-                else if (skip.HasValue && skip.Value > 0)
-                {
-                    offset = skip.Value;
-                }
-
-                var page = allHits.Skip(offset).Take(pageSize).ToArray();
-                string? nextToken = null;
-                var nextOffset = offset + page.Length;
-                if (nextOffset < allHits.Length) nextToken = TokenHelper.Make(nextOffset, salt);
+                var page = allHits.Skip(paging.Offset).Take(paging.PageSize).ToArray();
+                var nextToken = paging.NextToken(page.Length, allHits.Length);
 
                 object results = normalizedProjection == "summary"
                     ? page.Select(ExtensionHitSummary.From).ToArray()
@@ -309,7 +282,12 @@ public static class ReverseLookupTools
                     pagination = PaginationMetadata.Create(allHits.Length, page.Length, nextToken, resultsJson.Length),
                     results
                 };
-                return new ToolResponse(JsonHelpers.Envelope("reverselookup.extensions", result, ToolHints.ForTypeName(typeName)), ResourceUris.TypeLinks(page.Select(h => (h.AssemblyPath, h.TypeMetadataName ?? h.DeclaringTypeFullName))));
+                var envelope = JsonHelpers.Envelope("reverselookup.extensions", result, ToolHints.ForTypeName(typeName));
+                var links = ResourceUris.TypeLinks(page.Select(h => (h.AssemblyPath, h.TypeMetadataName ?? h.DeclaringTypeFullName)));
+                if (ResponseSizeHelper.ValidateEnvelopeSize(envelope, links, "find_extension_methods_for") is { } sizeError)
+                    return sizeError;
+
+                return new ToolResponse(envelope, links);
             }, noCache);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -359,20 +337,21 @@ public static class ReverseLookupTools
             if (normalizedDepth != "signatures" && normalizedDepth != "il")
                 return ToolResponse.Result(JsonHelpers.Error("InvalidAnalysisDepth", "analysisDepth must be 'signatures' or 'il'"));
 
+            var pageSize = PageRequest.ResolvePageSize(runtimeOptions, "find_references_to", maxItems);
+            var hardCap = (int)Math.Clamp((long)pageSize * 4, 500, MaxFindReferencesHardCap);
             var scopeKey = CacheKeyHelper.AssemblyScopeStamp(scope.Paths);
             var saltSeed = CacheKeyHelper.Build(
                 "reverselookup.references.salt",
-                scopeKey, typeName, caseSensitive, includeNonPublic, normalizedDepth);
+                scopeKey, typeName, caseSensitive, includeNonPublic, normalizedDepth, hardCap);
+            if (!PageRequest.TryCreate(pageSize, saltSeed, continuationToken, out var paging, out var pagingError, skip: skip))
+                return ToolResponse.Result(pagingError!);
 
             var cacheKey = CacheKeyHelper.Build(
                 "reverselookup.references",
-                scopeKey, typeName, caseSensitive, includeNonPublic, normalizedDepth, maxItems, continuationToken, skip, normalizedProjection);
+                scopeKey, typeName, caseSensitive, includeNonPublic, normalizedDepth, hardCap, paging.PageSize, paging.Offset, normalizedProjection);
 
             return middleware.Execute(cacheKey, () =>
             {
-                var defaultPageSize = runtimeOptions.GetMaxItemsForTool("find_references_to");
-                var pageSize = Math.Max(1, maxItems ?? defaultPageSize);
-                var hardCap = Math.Max(pageSize * 4, 500);
                 var options = new ReverseLookupOptions(
                     CaseSensitive: caseSensitive,
                     IncludeNonPublic: includeNonPublic,
@@ -412,23 +391,8 @@ public static class ReverseLookupTools
                     truncated = truncated || inbound.Length >= options.HardCap;
                 }
 
-                var offset = 0;
-                var salt = TokenHelper.MakeSalt(saltSeed);
-
-                if (!string.IsNullOrWhiteSpace(continuationToken))
-                {
-                    if (!TokenHelper.TryParse(continuationToken!, out offset, out var parsedSalt) || parsedSalt != salt)
-                        return JsonHelpers.Error("InvalidContinuationToken", "The continuation token is invalid or expired.");
-                }
-                else if (skip.HasValue && skip.Value > 0)
-                {
-                    offset = skip.Value;
-                }
-
-                var page = allHits.Skip(offset).Take(pageSize).ToArray();
-                string? nextToken = null;
-                var nextOffset = offset + page.Length;
-                if (nextOffset < allHits.Length) nextToken = TokenHelper.Make(nextOffset, salt);
+                var page = allHits.Skip(paging.Offset).Take(paging.PageSize).ToArray();
+                var nextToken = paging.NextToken(page.Length, allHits.Length);
 
                 object results = normalizedProjection == "summary"
                     ? page.Select(h => new
@@ -464,11 +428,12 @@ public static class ReverseLookupTools
                     results
                 };
 
+                var envelope = JsonHelpers.Envelope("reverselookup.references", result, ToolHints.ForTypeName(typeName));
                 var links = ResourceUris.TypeLinks(page.Select(h => (h.AssemblyPath, h.TypeMetadataName ?? h.DeclaringTypeFullName)));
-                var sizeError = ResponseSizeHelper.ValidateResponseSize(new { result, links }, "find_references_to");
-                if (sizeError != null) return sizeError;
+                if (ResponseSizeHelper.ValidateEnvelopeSize(envelope, links, "find_references_to") is { } sizeError)
+                    return sizeError;
 
-                return new ToolResponse(JsonHelpers.Envelope("reverselookup.references", result, ToolHints.ForTypeName(typeName)), links);
+                return new ToolResponse(envelope, links);
             }, noCache);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

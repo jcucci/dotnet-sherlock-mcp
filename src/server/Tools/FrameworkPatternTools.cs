@@ -215,28 +215,18 @@ public static class FrameworkPatternTools
             var scopeKey = CacheKeyHelper.AssemblyScopeStamp(scope.Paths);
             var filtersKey = JsonSerializer.Serialize(request.Filters, JsonHelpers.DefaultOptions);
             var saltSeed = CacheKeyHelper.Build($"{request.Kind}.salt", scopeKey, filtersKey);
-            var cacheKey = CacheKeyHelper.Build(request.Kind, scopeKey, filtersKey, request.MaxItems, request.ContinuationToken, request.Skip, projection);
+            if (!PageRequest.TryCreate(
+                runtimeOptions, request.ToolName, saltSeed, request.MaxItems, request.ContinuationToken,
+                out var paging, out var pagingError, skip: request.Skip))
+                return ToolResponse.Result(pagingError!);
+
+            var cacheKey = CacheKeyHelper.Build(request.Kind, scopeKey, filtersKey, paging.PageSize, paging.Offset, projection);
 
             return middleware.Execute(cacheKey, () =>
             {
                 var allHits = scan(scope.Paths);
-                var pageSize = Math.Max(1, request.MaxItems ?? runtimeOptions.GetMaxItemsForTool(request.ToolName));
-                var salt = TokenHelper.MakeSalt(saltSeed);
-                var offset = 0;
-
-                if (!string.IsNullOrWhiteSpace(request.ContinuationToken))
-                {
-                    if (!TokenHelper.TryParse(request.ContinuationToken!, out offset, out var parsedSalt) || parsedSalt != salt)
-                        return JsonHelpers.Error("InvalidContinuationToken", "The continuation token is invalid or expired.");
-                }
-                else if (request.Skip is > 0)
-                {
-                    offset = request.Skip.Value;
-                }
-
-                var page = allHits.Skip(offset).Take(pageSize).ToArray();
-                var nextOffset = offset + page.Length;
-                var nextToken = nextOffset < allHits.Length ? TokenHelper.Make(nextOffset, salt) : null;
+                var page = allHits.Skip(paging.Offset).Take(paging.PageSize).ToArray();
+                var nextToken = paging.NextToken(page.Length, allHits.Length);
                 var results = page.Select(projection == "summary" ? summary : full).ToArray();
 
                 var resultsJson = JsonSerializer.Serialize(results, JsonHelpers.DefaultOptions);
@@ -252,11 +242,12 @@ public static class FrameworkPatternTools
                     results
                 };
 
+                var envelope = JsonHelpers.Envelope(request.Kind, result);
                 var links = ResourceUris.TypeLinks(page.Select(link).Where(l => l.TypeName is not null).Select(l => (l.AssemblyPath, l.TypeName!)));
-                var sizeError = ResponseSizeHelper.ValidateResponseSize(new { result, links }, request.ToolName);
-                if (sizeError != null) return sizeError;
+                if (ResponseSizeHelper.ValidateEnvelopeSize(envelope, links, request.ToolName) is { } sizeError)
+                    return sizeError;
 
-                return new ToolResponse(JsonHelpers.Envelope(request.Kind, result), links);
+                return new ToolResponse(envelope, links);
             }, request.NoCache);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

@@ -2,6 +2,8 @@ namespace Sherlock.MCP.Server.Shared;
 
 public static class PaginationMetadata
 {
+    private const int DefaultRecommendedPageSize = 10;
+
     public static object Create(
         int total,
         int count,
@@ -9,11 +11,15 @@ public static class PaginationMetadata
         int currentResponseChars,
         int warningThreshold = ResponseSizeHelper.WarningThreshold)
     {
-        var estimatedTotalChars = count > 0 ? (currentResponseChars / count) * total : 0;
+        var estimatedTotalChars = count > 0
+            ? (int)Math.Min(int.MaxValue, ((long)Math.Max(0, currentResponseChars) * Math.Max(0, total)) / count)
+            : 0;
         var paginationAdvised = estimatedTotalChars > warningThreshold;
-        var recommendedPageSize = paginationAdvised && count > 10
-            ? Math.Max(10, count / 2)
-            : count;
+        var recommendedPageSize = count <= 0
+            ? DefaultRecommendedPageSize
+            : paginationAdvised && count > 10
+                ? Math.Max(10, count / 2)
+                : count;
 
         return new
         {
@@ -33,3 +39,4 @@ public static class PaginationMetadata
             returned = count
         };
 }
+

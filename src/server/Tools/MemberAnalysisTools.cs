@@ -66,11 +66,15 @@ public static class MemberAnalysisTools
                 "member.methods.salt",
                 assemblyStamp, typeName, includePublic, includeNonPublic, includeStatic, includeInstance,
                 caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder);
+            if (!PageRequest.TryCreate(
+                runtimeOptions, "get_type_methods", saltSeed, maxItems, continuationToken,
+                out var paging, out var pagingError, skip: skip, take: take))
+                return ToolResponse.Result(pagingError!);
 
             var cacheKey = CacheKeyHelper.Build(
                 "member.methods",
                 assemblyStamp, typeName, includePublic, includeNonPublic, includeStatic, includeInstance,
-                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder, maxItems, continuationToken, skip, take, normalizedProjection);
+                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder, paging.PageSize, paging.Offset, normalizedProjection);
 
             return ToolResponse.Result(middleware.Execute(cacheKey, () =>
             {
@@ -88,26 +92,10 @@ public static class MemberAnalysisTools
                     SortOrder = sortOrder
                 };
 
-                var defaultPageSize = runtimeOptions.GetMaxItemsForTool("get_type_methods");
-                var pageSize = Math.Max(1, maxItems ?? take ?? defaultPageSize);
-                var offset = 0;
-                string salt = TokenHelper.MakeSalt(saltSeed);
-                if (!string.IsNullOrWhiteSpace(continuationToken))
-                {
-                    if (!TokenHelper.TryParse(continuationToken!, out offset, out var parsedSalt) || parsedSalt != salt)
-                    {
-                        return JsonHelpers.Error("InvalidContinuationToken", "The continuation token is invalid or expired.");
-                    }
-                }
-                else if (skip.HasValue && skip.Value > 0)
-                {
-                    offset = skip.Value;
-                }
-
                 Sherlock.MCP.Runtime.Contracts.Common.PagedResult<MethodDetails> page;
                 try
                 {
-                    page = memberAnalysisService.GetMethodsPage(assemblyPath, typeName, options, offset, pageSize);
+                    page = memberAnalysisService.GetMethodsPage(assemblyPath, typeName, options, paging.Offset, paging.PageSize);
                 }
                 catch (ArgumentException)
                 {
@@ -115,12 +103,7 @@ public static class MemberAnalysisTools
                 }
 
                 var pageItems = page.Items;
-                string? nextToken = null;
-                var nextOffset = offset + pageItems.Length;
-                if (nextOffset < page.Total)
-                {
-                    nextToken = TokenHelper.Make(nextOffset, salt);
-                }
+                var nextToken = paging.NextToken(pageItems.Length, page.Total);
 
                 object methods = normalizedProjection == "summary"
                     ? pageItems.Select(m => new
@@ -171,7 +154,8 @@ public static class MemberAnalysisTools
                     methods
                 };
 
-                return JsonHelpers.Envelope("member.methods", result);
+                var envelope = JsonHelpers.Envelope("member.methods", result);
+                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_type_methods") ?? envelope;
             }, noCache));
         }
         catch (AmbiguousTypeNameException ex)
@@ -254,11 +238,15 @@ public static class MemberAnalysisTools
                 "member.members.salt",
                 assemblyStamp, typeName, normalizedKinds, includePublic, includeNonPublic, includeStatic, includeInstance,
                 caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder);
+            if (!PageRequest.TryCreate(
+                runtimeOptions, "get_type_members", saltSeed, maxItems, continuationToken,
+                out var paging, out var pagingError, skip: skip, take: take))
+                return ToolResponse.Result(pagingError!);
 
             var cacheKey = CacheKeyHelper.Build(
                 "member.members",
                 assemblyStamp, typeName, normalizedKinds, includePublic, includeNonPublic, includeStatic, includeInstance,
-                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder, maxItems, continuationToken, skip, take,
+                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder, paging.PageSize, paging.Offset,
                 normalizedProjection);
 
             return ToolResponse.Result(middleware.Execute(cacheKey, () =>
@@ -276,29 +264,17 @@ public static class MemberAnalysisTools
                     SortOrder = sortOrder
                 };
 
-                var pageSize = Math.Max(1, maxItems ?? take ?? runtimeOptions.GetMaxItemsForTool("get_type_members"));
-                var offset = 0;
-                var salt = TokenHelper.MakeSalt(saltSeed);
-                if (!string.IsNullOrWhiteSpace(continuationToken))
-                {
-                    if (!TokenHelper.TryParse(continuationToken!, out offset, out var parsedSalt) || parsedSalt != salt)
-                        return JsonHelpers.Error("InvalidContinuationToken", "The continuation token is invalid or expired.");
-                }
-                else if (skip is > 0)
-                    offset = skip.Value;
-
                 TypeMembersPage page;
                 try
                 {
-                    page = memberAnalysisService.GetMembersPage(assemblyPath, typeName, selectedKinds, options, offset, pageSize);
+                    page = memberAnalysisService.GetMembersPage(assemblyPath, typeName, selectedKinds, options, paging.Offset, paging.PageSize);
                 }
                 catch (ArgumentException)
                 {
                     return ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
                 }
 
-                var nextOffset = offset + page.Items.Length;
-                var nextToken = nextOffset < page.Total ? TokenHelper.Make(nextOffset, salt) : null;
+                var nextToken = paging.NextToken(page.Items.Length, page.Total);
 
                 object members = normalizedProjection == "summary"
                     ? page.Items.Select(m => WithReceiver(new { kind = KindName(m.Kind), name = m.Name, signature = m.Signature }, m.Receiver)).ToArray()
@@ -319,8 +295,8 @@ public static class MemberAnalysisTools
                     members
                 };
 
-                return ResponseSizeHelper.ValidateResponseSize(result, "get_type_members")
-                    ?? JsonHelpers.Envelope("member.members", result);
+                var envelope = JsonHelpers.Envelope("member.members", result);
+                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_type_members") ?? envelope;
             }, noCache));
         }
         catch (AmbiguousTypeNameException ex)
@@ -622,11 +598,15 @@ public static class MemberAnalysisTools
                 "member.properties.salt",
                 assemblyStamp, typeName, includePublic, includeNonPublic, includeStatic, includeInstance,
                 caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder);
+            if (!PageRequest.TryCreate(
+                runtimeOptions, "get_type_properties", saltSeed, maxItems, continuationToken,
+                out var paging, out var pagingError, skip: skip, take: take))
+                return pagingError!;
 
             var cacheKey = CacheKeyHelper.Build(
                 "member.properties",
                 assemblyStamp, typeName, includePublic, includeNonPublic, includeStatic, includeInstance,
-                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder, maxItems, continuationToken, skip, take);
+                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder, paging.PageSize, paging.Offset);
 
             return middleware.Execute(cacheKey, () =>
             {
@@ -644,26 +624,10 @@ public static class MemberAnalysisTools
                     SortOrder = sortOrder
                 };
 
-                var defaultPageSize = runtimeOptions.GetMaxItemsForTool("get_type_properties");
-                var pageSize = Math.Max(1, maxItems ?? take ?? defaultPageSize);
-                var offset = 0;
-                string salt = TokenHelper.MakeSalt(saltSeed);
-                if (!string.IsNullOrWhiteSpace(continuationToken))
-                {
-                    if (!TokenHelper.TryParse(continuationToken!, out offset, out var parsedSalt) || parsedSalt != salt)
-                    {
-                        return JsonHelpers.Error("InvalidContinuationToken", "The continuation token is invalid or expired.");
-                    }
-                }
-                else if (skip.HasValue && skip.Value > 0)
-                {
-                    offset = skip.Value;
-                }
-
                 Sherlock.MCP.Runtime.Contracts.Common.PagedResult<PropertyDetails> page;
                 try
                 {
-                    page = memberAnalysisService.GetPropertiesPage(assemblyPath, typeName, options, offset, pageSize);
+                    page = memberAnalysisService.GetPropertiesPage(assemblyPath, typeName, options, paging.Offset, paging.PageSize);
                 }
                 catch (ArgumentException)
                 {
@@ -671,12 +635,7 @@ public static class MemberAnalysisTools
                 }
 
                 var pageItems = page.Items;
-                string? nextToken = null;
-                var nextOffset = offset + pageItems.Length;
-                if (nextOffset < page.Total)
-                {
-                    nextToken = TokenHelper.Make(nextOffset, salt);
-                }
+                var nextToken = paging.NextToken(pageItems.Length, page.Total);
 
                 var result = new
                 {
@@ -713,7 +672,8 @@ public static class MemberAnalysisTools
                     }).ToArray()
                 };
 
-                return JsonHelpers.Envelope("member.properties", result);
+                var envelope = JsonHelpers.Envelope("member.properties", result);
+                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_type_properties") ?? envelope;
             }, noCache);
         }
         catch (AmbiguousTypeNameException ex)
@@ -767,11 +727,15 @@ public static class MemberAnalysisTools
                 "member.fields.salt",
                 assemblyStamp, typeName, includePublic, includeNonPublic, includeStatic, includeInstance,
                 caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder);
+            if (!PageRequest.TryCreate(
+                runtimeOptions, "get_type_fields", saltSeed, maxItems, continuationToken,
+                out var paging, out var pagingError, skip: skip, take: take))
+                return pagingError!;
 
             var cacheKey = CacheKeyHelper.Build(
                 "member.fields",
                 assemblyStamp, typeName, includePublic, includeNonPublic, includeStatic, includeInstance,
-                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder, maxItems, continuationToken, skip, take);
+                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder, paging.PageSize, paging.Offset);
 
             return middleware.Execute(cacheKey, () =>
             {
@@ -789,26 +753,10 @@ public static class MemberAnalysisTools
                     SortOrder = sortOrder
                 };
 
-                var defaultPageSize = runtimeOptions.GetMaxItemsForTool("get_type_fields");
-                var pageSize = Math.Max(1, maxItems ?? take ?? defaultPageSize);
-                var offset = 0;
-                string salt = TokenHelper.MakeSalt(saltSeed);
-                if (!string.IsNullOrWhiteSpace(continuationToken))
-                {
-                    if (!TokenHelper.TryParse(continuationToken!, out offset, out var parsedSalt) || parsedSalt != salt)
-                    {
-                        return JsonHelpers.Error("InvalidContinuationToken", "The continuation token is invalid or expired.");
-                    }
-                }
-                else if (skip.HasValue && skip.Value > 0)
-                {
-                    offset = skip.Value;
-                }
-
                 Sherlock.MCP.Runtime.Contracts.Common.PagedResult<FieldDetails> page;
                 try
                 {
-                    page = memberAnalysisService.GetFieldsPage(assemblyPath, typeName, options, offset, pageSize);
+                    page = memberAnalysisService.GetFieldsPage(assemblyPath, typeName, options, paging.Offset, paging.PageSize);
                 }
                 catch (ArgumentException)
                 {
@@ -816,12 +764,7 @@ public static class MemberAnalysisTools
                 }
 
                 var pageItems = page.Items;
-                string? nextToken = null;
-                var nextOffset = offset + pageItems.Length;
-                if (nextOffset < page.Total)
-                {
-                    nextToken = TokenHelper.Make(nextOffset, salt);
-                }
+                var nextToken = paging.NextToken(pageItems.Length, page.Total);
 
                 var result = new
                 {
@@ -846,7 +789,8 @@ public static class MemberAnalysisTools
                     }).ToArray()
                 };
 
-                return JsonHelpers.Envelope("member.fields", result);
+                var envelope = JsonHelpers.Envelope("member.fields", result);
+                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_type_fields") ?? envelope;
             }, noCache);
         }
         catch (AmbiguousTypeNameException ex)
@@ -899,11 +843,15 @@ public static class MemberAnalysisTools
                 "member.events.salt",
                 assemblyStamp, typeName, includePublic, includeNonPublic, includeStatic, includeInstance,
                 caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder);
+            if (!PageRequest.TryCreate(
+                runtimeOptions, "get_type_events", saltSeed, maxItems, continuationToken,
+                out var paging, out var pagingError, skip: skip, take: take))
+                return pagingError!;
 
             var cacheKey = CacheKeyHelper.Build(
                 "member.events",
                 assemblyStamp, typeName, includePublic, includeNonPublic, includeStatic, includeInstance,
-                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder, maxItems, continuationToken, skip, take);
+                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder, paging.PageSize, paging.Offset);
 
             return middleware.Execute(cacheKey, () =>
             {
@@ -920,26 +868,10 @@ public static class MemberAnalysisTools
                     SortOrder = sortOrder
                 };
 
-                var defaultPageSize = runtimeOptions.GetMaxItemsForTool("get_type_events");
-                var pageSize = Math.Max(1, maxItems ?? take ?? defaultPageSize);
-                var offset = 0;
-                string salt = TokenHelper.MakeSalt(saltSeed);
-                if (!string.IsNullOrWhiteSpace(continuationToken))
-                {
-                    if (!TokenHelper.TryParse(continuationToken!, out offset, out var parsedSalt) || parsedSalt != salt)
-                    {
-                        return JsonHelpers.Error("InvalidContinuationToken", "The continuation token is invalid or expired.");
-                    }
-                }
-                else if (skip.HasValue && skip.Value > 0)
-                {
-                    offset = skip.Value;
-                }
-
                 Sherlock.MCP.Runtime.Contracts.Common.PagedResult<EventDetails> page;
                 try
                 {
-                    page = memberAnalysisService.GetEventsPage(assemblyPath, typeName, options, offset, pageSize);
+                    page = memberAnalysisService.GetEventsPage(assemblyPath, typeName, options, paging.Offset, paging.PageSize);
                 }
                 catch (ArgumentException)
                 {
@@ -947,12 +879,7 @@ public static class MemberAnalysisTools
                 }
 
                 var pageItems = page.Items;
-                string? nextToken = null;
-                var nextOffset = offset + pageItems.Length;
-                if (nextOffset < page.Total)
-                {
-                    nextToken = TokenHelper.Make(nextOffset, salt);
-                }
+                var nextToken = paging.NextToken(pageItems.Length, page.Total);
 
                 var result = new
                 {
@@ -978,7 +905,8 @@ public static class MemberAnalysisTools
                     }).ToArray()
                 };
 
-                return JsonHelpers.Envelope("member.events", result);
+                var envelope = JsonHelpers.Envelope("member.events", result);
+                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_type_events") ?? envelope;
             }, noCache);
         }
         catch (AmbiguousTypeNameException ex)
@@ -1032,11 +960,15 @@ public static class MemberAnalysisTools
                 "member.constructors.salt",
                 assemblyStamp, typeName, includePublic, includeNonPublic, includeStatic, includeInstance,
                 caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder);
+            if (!PageRequest.TryCreate(
+                runtimeOptions, "get_type_constructors", saltSeed, maxItems, continuationToken,
+                out var paging, out var pagingError, skip: skip, take: take))
+                return pagingError!;
 
             var cacheKey = CacheKeyHelper.Build(
                 "member.constructors",
                 assemblyStamp, typeName, includePublic, includeNonPublic, includeStatic, includeInstance,
-                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder, maxItems, continuationToken, skip, take);
+                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder, paging.PageSize, paging.Offset);
 
             return middleware.Execute(cacheKey, () =>
             {
@@ -1053,26 +985,10 @@ public static class MemberAnalysisTools
                     SortOrder = sortOrder
                 };
 
-                var defaultPageSize = runtimeOptions.GetMaxItemsForTool("get_type_constructors");
-                var pageSize = Math.Max(1, maxItems ?? take ?? defaultPageSize);
-                var offset = 0;
-                string salt = TokenHelper.MakeSalt(saltSeed);
-                if (!string.IsNullOrWhiteSpace(continuationToken))
-                {
-                    if (!TokenHelper.TryParse(continuationToken!, out offset, out var parsedSalt) || parsedSalt != salt)
-                    {
-                        return JsonHelpers.Error("InvalidContinuationToken", "The continuation token is invalid or expired.");
-                    }
-                }
-                else if (skip.HasValue && skip.Value > 0)
-                {
-                    offset = skip.Value;
-                }
-
                 Sherlock.MCP.Runtime.Contracts.Common.PagedResult<ConstructorDetails> page;
                 try
                 {
-                    page = memberAnalysisService.GetConstructorsPage(assemblyPath, typeName, options, offset, pageSize);
+                    page = memberAnalysisService.GetConstructorsPage(assemblyPath, typeName, options, paging.Offset, paging.PageSize);
                 }
                 catch (ArgumentException)
                 {
@@ -1080,12 +996,7 @@ public static class MemberAnalysisTools
                 }
 
                 var pageItems = page.Items;
-                string? nextToken = null;
-                var nextOffset = offset + pageItems.Length;
-                if (nextOffset < page.Total)
-                {
-                    nextToken = TokenHelper.Make(nextOffset, salt);
-                }
+                var nextToken = paging.NextToken(pageItems.Length, page.Total);
 
                 var result = new
                 {
@@ -1113,7 +1024,8 @@ public static class MemberAnalysisTools
                     }).ToArray()
                 };
 
-                return JsonHelpers.Envelope("member.constructors", result);
+                var envelope = JsonHelpers.Envelope("member.constructors", result);
+                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_type_constructors") ?? envelope;
             }, noCache);
         }
         catch (AmbiguousTypeNameException ex)

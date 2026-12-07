@@ -13,7 +13,7 @@ public static class ToolGroupTools
     private const string LoadNote =
         "The loaded tools now appear in tools/list. If your client does not show them (it may not refresh its tool list), call them through invoke_tool with the name and arguments listed here.";
 
-    [McpServerTool(Title = "Load Tools", ReadOnly = true, Destructive = false, OpenWorld = false, Idempotent = true)]
+    [McpServerTool(Title = "Load Tools", ReadOnly = false, Destructive = false, OpenWorld = false, Idempotent = true)]
     [Description("Loads optional tool groups that the core profile leaves out. Call with no arguments to list every group, its tools and whether it is loaded; pass groups to add them to tools/list. Groups: 'frameworks' (ASP.NET Core endpoints, dependency-injection registrations, EF Core entities, MediatR handlers), 'project' (solution/project structure, package references, the restored NuGet package graph, deps.json), 'metadata' (assembly-wide type listing, generic parameters and constraints, nested types, type/member/parameter attributes), 'decompile' (decompile a whole type), 'config' (server runtime options), 'legacy' (deprecated per-kind member listings). Loaded tools can always be called through invoke_tool, even if the client does not refresh its tool list.")]
     public static string LoadTools(
         ToolGroupRegistry registry,
@@ -50,7 +50,8 @@ public static class ToolGroupTools
             MatchedPrimitive = tool
         };
 
-        return await tool.InvokeAsync(request, cancellationToken);
+        var result = await tool.InvokeAsync(request, cancellationToken);
+        return StructuredOutput.Apply(ToolErrorFlag.Apply(result), tool);
     }
 
     public static string? Resolve(McpServerPrimitiveCollection<McpServerTool>? tools, string toolName, out McpServerTool tool)
@@ -76,9 +77,15 @@ public static class ToolGroupTools
             }).ToArray()
         });
 
-    public static string Load(ToolGroupRegistry registry, string[] groups, McpServerPrimitiveCollection<McpServerTool>? tools)
+    public static string Load(ToolGroupRegistry registry, string[]? groups, McpServerPrimitiveCollection<McpServerTool>? tools)
     {
-        var unknown = groups.Where(name => ToolGroups.TryGet(name) is null).ToArray();
+        if (groups is not { Length: > 0 })
+            return ListGroups(registry);
+
+        var unknown = groups
+            .Where(name => ToolGroups.TryGet(name) is null)
+            .Select(name => string.IsNullOrWhiteSpace(name) ? "<empty>" : name)
+            .ToArray();
         if (unknown.Length > 0)
             return JsonHelpers.ErrorWithGuidance(
                 "InvalidArgument",

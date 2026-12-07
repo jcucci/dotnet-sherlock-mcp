@@ -125,6 +125,28 @@ public class ToolGroupTests
     }
 
     [Fact]
+    public void Load_NullOrWhitespaceGroup_ReturnsInvalidArgumentWithoutThrowing()
+    {
+        var registry = new ToolGroupRegistry(ToolProfile.Core);
+        var root = Root(ToolGroupTools.Load(registry, ["frameworks", null!, "  "], ToolCatalog.NewCollection()));
+
+        Assert.Equal("InvalidArgument", root.GetProperty("code").GetString());
+        Assert.Null(ToolGroups.TryGet(null));
+        Assert.Null(ToolGroups.TryGet("  "));
+        Assert.Equal("toolgroups.list", Root(ToolGroupTools.Load(registry, null, ToolCatalog.NewCollection())).GetProperty("kind").GetString());
+    }
+
+    [Fact]
+    public void LoadTools_IsNotMarkedReadOnly()
+    {
+        var annotations = ToolCatalog.ByMethodName[nameof(ToolGroupTools.LoadTools)].ProtocolTool.Annotations;
+
+        Assert.NotNull(annotations);
+        Assert.Equal(false, annotations.ReadOnlyHint);
+        Assert.Equal(true, annotations.IdempotentHint);
+    }
+
+    [Fact]
     public void Resolve_NamesTheGroupOfAnUnloadedTool()
     {
         var tools = ToolCatalog.NewCollection();
