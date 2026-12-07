@@ -430,7 +430,8 @@ public static class MemberAnalysisTools
         attributes = p.CustomAttributes
     };
 
-
+    private const BindingFlags AllMemberFlags =
+        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
     [McpServerTool(Title = "Get Member Attributes", ReadOnly = true, Destructive = false, OpenWorld = false)]
     [Description("Gets custom attributes for a specific member (method, property, field, event, constructor). Returns attribute types and values. Use after identifying the member via get_type_members or search_members.")]
@@ -457,7 +458,13 @@ public static class MemberAnalysisTools
                 return target.Error;
             assemblyPath = target.Path;
 
-            var cacheKey = CacheKeyHelper.Build("member.attributes", CacheKeyHelper.AssemblyStamp(assemblyPath), typeName, memberKind, memberName, caseSensitive);
+            var normalizedKind = memberKind?.Trim().ToLowerInvariant();
+            if (string.IsNullOrEmpty(normalizedKind) || !KindsByName.ContainsKey(normalizedKind))
+                return JsonHelpers.Error(
+                    "InvalidArgument",
+                    $"Unknown memberKind '{memberKind}'. Valid: method, property, field, event, constructor.");
+
+            var cacheKey = CacheKeyHelper.Build("member.attributes", CacheKeyHelper.AssemblyStamp(assemblyPath), typeName, normalizedKind, memberName, caseSensitive);
             return middleware.Execute(cacheKey, () =>
             {
                 using var lease = contexts.Acquire(assemblyPath);
@@ -465,18 +472,18 @@ public static class MemberAnalysisTools
                 var type = TypeNameResolver.Resolve(lease.Assembly, typeName, comparison).OrThrowIfAmbiguous(typeName);
                 if (type == null)
                     return ToolErrors.TypeNotFound(lease.Context, typeName);
-                MemberInfo? member = memberKind.ToLowerInvariant() switch
+                MemberInfo? member = normalizedKind switch
                 {
-                    "method" => type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static).FirstOrDefault(m => string.Equals(m.Name, memberName, comparison)),
-                    "property" => type.GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static).FirstOrDefault(p => string.Equals(p.Name, memberName, comparison))
+                    "method" => type.GetMethods(AllMemberFlags).FirstOrDefault(m => string.Equals(m.Name, memberName, comparison)),
+                    "property" => type.GetProperties(AllMemberFlags).FirstOrDefault(p => string.Equals(p.Name, memberName, comparison))
                         ?? ExtensionMemberReader.Read(type).Named(memberName, comparison).Select(e => e.Skeleton).OfType<PropertyInfo>().FirstOrDefault(),
-                    "field" => type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static).FirstOrDefault(f => string.Equals(f.Name, memberName, comparison)),
-                    "event" => type.GetEvents(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static).FirstOrDefault(e => string.Equals(e.Name, memberName, comparison)),
-                    "constructor" => type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static).FirstOrDefault() as MemberInfo,
+                    "field" => type.GetFields(AllMemberFlags).FirstOrDefault(f => string.Equals(f.Name, memberName, comparison)),
+                    "event" => type.GetEvents(AllMemberFlags).FirstOrDefault(e => string.Equals(e.Name, memberName, comparison)),
+                    "constructor" => FindConstructor(type, memberName, comparison),
                     _ => null
                 };
                 if (member == null)
-                    return ToolErrors.MemberNotFound(type, memberName, memberKind, message: $"Member '{memberName}' of kind '{memberKind}' not found");
+                    return ToolErrors.MemberNotFound(type, memberName, normalizedKind, message: $"Member '{memberName}' of kind '{normalizedKind}' not found");
                 if (member is MethodInfo implementation && ExtensionMemberReader.Read(type).ForImplementation(implementation) is { Skeleton: MethodInfo skeleton })
                     member = skeleton;
                 var attrs = Sherlock.MCP.Runtime.AttributeUtils.FromMember(member)
@@ -484,7 +491,7 @@ public static class MemberAnalysisTools
                     .ToArray();
                 return JsonHelpers.Envelope(
                     "member.attributes",
-                    new { assemblyPath, typeName, memberKind, memberName, attributeCount = attrs.Length, attributes = attrs }
+                    new { assemblyPath, typeName, memberKind = normalizedKind, memberName, attributeCount = attrs.Length, attributes = attrs }
                 );
             }, noCache);
         }
@@ -530,10 +537,9 @@ public static class MemberAnalysisTools
                 var type = TypeNameResolver.Resolve(lease.Assembly, typeName, comparison).OrThrowIfAmbiguous(typeName);
                 if (type == null)
                     return ToolErrors.TypeNotFound(lease.Context, typeName);
-                var method = type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static)
-                                 .FirstOrDefault(m => string.Equals(m.Name, methodName, comparison))
-                            ?? (MethodBase?)type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static)
-                                 .FirstOrDefault();
+                MethodBase? method = type.GetMethods(AllMemberFlags)
+                    .FirstOrDefault(m => string.Equals(m.Name, methodName, comparison))
+                    ?? (MethodBase?)FindConstructor(type, methodName, comparison);
                 if (method == null)
                     return ToolErrors.MemberNotFound(type, methodName, "method", message: $"Method/Constructor '{methodName}' not found");
                 var parameters = method.GetParameters();
@@ -555,6 +561,31 @@ public static class MemberAnalysisTools
         {
             return ToolErrors.FromException(ex, "get parameter attributes");
         }
+    }
+
+    private static ConstructorInfo? FindConstructor(Type type, string? name, StringComparison comparison)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return null;
+
+        if (string.Equals(name, ".cctor", comparison) || string.Equals(name, "cctor", comparison))
+            return type.GetConstructors(AllMemberFlags).FirstOrDefault(c => c.IsStatic);
+
+        var simpleTypeName = StripGenericArity(type.Name);
+        if (string.Equals(name, ".ctor", comparison)
+            || string.Equals(name, "ctor", comparison)
+            || string.Equals(name, type.Name, comparison)
+            || string.Equals(name, simpleTypeName, comparison))
+        {
+            return type.GetConstructors(AllMemberFlags).FirstOrDefault(c => !c.IsStatic);
+        }
+
+        return null;
+    }
+
+    private static string StripGenericArity(string name)
+    {
+        var tick = name.IndexOf('`');
+        return tick > 0 ? name[..tick] : name;
     }
 
     [McpServerTool(Title = "Get Type Properties", ReadOnly = true, Destructive = false, OpenWorld = false)]

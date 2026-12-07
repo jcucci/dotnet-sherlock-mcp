@@ -217,34 +217,6 @@
               ],
               "GenericParameters": [],
               "NestedTypes": []
-            },
-            {
-              "FullName": "Golden.Shapes.OrderProcessor+<FlushAsync>d__18",
-              "Name": "<FlushAsync>d__18",
-              "Namespace": "Golden.Shapes",
-              "Kind": 0,
-              "Accessibility": 1,
-              "IsAbstract": false,
-              "IsSealed": true,
-              "IsStatic": false,
-              "IsGeneric": false,
-              "IsNested": true,
-              "AssemblyName": "Sherlock.Golden",
-              "BaseType": "System.Object",
-              "Interfaces": [
-                "System.Runtime.CompilerServices.IAsyncStateMachine"
-              ],
-              "Attributes": [
-                {
-                  "AttributeType": "System.Runtime.CompilerServices.CompilerGeneratedAttribute",
-                  "ConstructorArguments": [],
-                  "NamedArguments": {},
-                  "AllowMultiple": false,
-                  "ValidOn": 32767
-                }
-              ],
-              "GenericParameters": [],
-              "NestedTypes": []
             }
           ]
         },

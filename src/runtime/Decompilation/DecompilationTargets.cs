@@ -81,7 +81,13 @@ public static class DecompilationTargets
         var type = Safe(() => parameter.ParameterType);
         if (type == null) return false;
 
-        string?[] names = [TypeNameFormatter.FriendlyName(type), TypeNameFormatter.FriendlyFullName(type), type.Name, type.FullName];
+        string?[] names =
+        [
+            Safe(() => TypeNameFormatter.FriendlyName(type)),
+            Safe(() => TypeNameFormatter.FriendlyFullName(type)),
+            Safe(() => type.Name),
+            Safe(() => type.FullName)
+        ];
         return names.Any(name => name != null && string.Equals(Normalize(name), wanted, comparison));
     }
 
@@ -107,8 +113,8 @@ public static class DecompilationTargets
     private static string FormatParameter(ParameterInfo parameter) =>
         $"{SafeName(() => parameter.ParameterType)} {parameter.Name}";
 
-    private static string SafeName(Func<Type> type) =>
-        Safe(type) is { } resolved ? TypeNameFormatter.FriendlyName(resolved) : "?";
+    private static string SafeName(Func<Type?> type) =>
+        Safe(() => type() is { } resolved ? TypeNameFormatter.FriendlyName(resolved) : null) ?? "?";
 
     private static string Normalize(string typeName) =>
         string.Concat(typeName.Where(c => !char.IsWhiteSpace(c)));

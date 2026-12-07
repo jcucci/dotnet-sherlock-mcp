@@ -1,7 +1,9 @@
 using System.Reflection;
+using Sherlock.MCP.Runtime.Contracts.Common;
 using DerivedTypeRef = Sherlock.MCP.Runtime.Contracts.TypeAnalysis.DerivedTypeRef;
 using Sherlock.MCP.Runtime.Inspection;
 using TypeAnalysisInfo = Sherlock.MCP.Runtime.Contracts.TypeAnalysis.TypeInfo;
+using TypeAnalysisSummary = Sherlock.MCP.Runtime.Contracts.TypeAnalysis.TypeSummary;
 using TypeAnalysisHierarchy = Sherlock.MCP.Runtime.Contracts.TypeAnalysis.TypeHierarchy;
 using TypeAnalysisGenericTypeInfo = Sherlock.MCP.Runtime.Contracts.TypeAnalysis.GenericTypeInfo;
 using TypeAnalysisAttributeInfo = Sherlock.MCP.Runtime.Contracts.TypeAnalysis.AttributeInfo;
@@ -23,8 +25,11 @@ public class TypeAnalysisService : ITypeAnalysisService
 
     public TypeAnalysisService(IInspectionContextProvider contexts) => _contexts = contexts;
 
-    public TypeAnalysisInfo GetTypeInfo(Type type)
+    public TypeAnalysisInfo GetTypeInfo(Type type) => BuildTypeInfo(type, publicNestedOnly: false);
+
+    private TypeAnalysisInfo BuildTypeInfo(Type type, bool publicNestedOnly)
     {
+        var customAttributes = AttributeUtils.GetCustomAttributesDataSafe(type);
         return new TypeAnalysisInfo(
             FullName: TypeNameFormatter.FriendlyFullName(type),
             MetadataName: type.FullName,
@@ -40,11 +45,24 @@ public class TypeAnalysisService : ITypeAnalysisService
             AssemblyName: type.Assembly.GetName().Name,
             BaseType: type.BaseType is null ? null : TypeNameFormatter.FriendlyFullName(type.BaseType),
             Interfaces: [.. type.GetInterfaces().Select(TypeNameFormatter.FriendlyFullName)],
-            Attributes: GetTypeAttributes(type),
+            Attributes: AttributeUtils.ConvertAll(customAttributes),
             GenericParameters: type.IsGenericType ? GetGenericParameters(type) : [],
-            NestedTypes: GetNestedTypes(type),
-            UnionCases: FriendlyNames(CompilerTypeShapes.UnionCases(type)),
-            ClosedDerivedTypes: FriendlyNames(CompilerTypeShapes.ClosedDerivedTypes(type))
+            NestedTypes: GetNestedTypes(type, publicNestedOnly),
+            UnionCases: FriendlyNames(CompilerTypeShapes.UnionCases(type, customAttributes)),
+            ClosedDerivedTypes: FriendlyNames(CompilerTypeShapes.ClosedDerivedTypes(customAttributes))
+        );
+    }
+
+    private static TypeAnalysisSummary BuildTypeSummary(Type type)
+    {
+        var customAttributes = AttributeUtils.GetCustomAttributesDataSafe(type);
+        return new TypeAnalysisSummary(
+            FullName: TypeNameFormatter.FriendlyFullName(type),
+            Namespace: type.Namespace,
+            Kind: GetTypeKind(type),
+            MetadataName: type.FullName,
+            IsUnion: CompilerTypeShapes.HasUnionAttribute(customAttributes) ? true : null,
+            IsClosed: CompilerTypeShapes.HasClosedAttribute(customAttributes) ? true : null
         );
     }
 
@@ -106,12 +124,13 @@ public class TypeAnalysisService : ITypeAnalysisService
             .ToArray();
 
         var closedDerived = CompilerTypeShapes.ClosedDerivedTypes(type);
+        var derivedKind = type.IsInterface ? "interface" : "baseType";
         return new TypeAnalysisHierarchy(
             TypeName: TypeNameFormatter.FriendlyFullName(type),
             InheritanceChain: inheritanceChain.ToArray(),
             AllInterfaces: allInterfaces,
             BaseTypes: baseTypes.ToArray(),
-            DerivedTypes: closedDerived?.Select(d => new DerivedTypeRef(TypeNameFormatter.FriendlyFullName(d), AssemblyLocations.Of(d.Assembly), "baseType")).ToArray(),
+            DerivedTypes: closedDerived?.Select(d => new DerivedTypeRef(TypeNameFormatter.FriendlyFullName(d), AssemblyLocations.Of(d.Assembly), derivedKind)).ToArray(),
             Note: closedDerived == null ? null : ClosedHierarchyNote(closedDerived)
         );
     }
@@ -154,25 +173,18 @@ public class TypeAnalysisService : ITypeAnalysisService
         );
     }
 
-    public TypeAnalysisAttributeInfo[] GetTypeAttributes(Type type)
-    {
-        try
-        {
-            return type.GetCustomAttributesData().Select(AttributeUtils.Convert).ToArray();
-        }
-        catch (Exception)
-        {
-            return [];
-        }
-    }
+    public TypeAnalysisAttributeInfo[] GetTypeAttributes(Type type) => AttributeUtils.FromMember(type);
 
-    public TypeAnalysisInfo[] GetNestedTypes(Type parentType)
+    public TypeAnalysisInfo[] GetNestedTypes(Type parentType) => GetNestedTypes(parentType, publicOnly: false);
+
+    private TypeAnalysisInfo[] GetNestedTypes(Type parentType, bool publicOnly)
     {
         try
         {
-            return parentType.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic)
-                .Where(t => !ExtensionMemberReader.IsSkeletonType(t))
-                .Select(GetTypeInfo)
+            var flags = publicOnly ? BindingFlags.Public : BindingFlags.Public | BindingFlags.NonPublic;
+            return parentType.GetNestedTypes(flags)
+                .Where(t => (!publicOnly || t.IsVisible) && !IsHiddenNestedType(t))
+                .Select(t => BuildTypeInfo(t, publicOnly))
                 .ToArray();
         }
         catch (Exception)
@@ -181,16 +193,31 @@ public class TypeAnalysisService : ITypeAnalysisService
         }
     }
 
-    public TypeAnalysisInfo[] GetTypesFromAssembly(string assemblyPath, IReadOnlyList<string>? additionalSearchDirectories = null)
+    public TypeAnalysisInfo[] GetTypesFromAssembly(string assemblyPath, IReadOnlyList<string>? additionalSearchDirectories = null) =>
+        GetTypesPage(assemblyPath, 0, int.MaxValue, additionalSearchDirectories).Items;
+
+    public PagedResult<TypeAnalysisSummary> GetTypeSummariesPage(
+        string assemblyPath, int offset, int pageSize, IReadOnlyList<string>? additionalSearchDirectories = null) =>
+        LoadPagedTypes(assemblyPath, offset, pageSize, additionalSearchDirectories, BuildTypeSummary);
+
+    public PagedResult<TypeAnalysisInfo> GetTypesPage(
+        string assemblyPath, int offset, int pageSize, IReadOnlyList<string>? additionalSearchDirectories = null) =>
+        LoadPagedTypes(assemblyPath, offset, pageSize, additionalSearchDirectories, t => BuildTypeInfo(t, publicNestedOnly: true));
+
+    private PagedResult<T> LoadPagedTypes<T>(
+        string assemblyPath, int offset, int pageSize, IReadOnlyList<string>? additionalSearchDirectories, Func<Type, T> project)
     {
         using var lease = _contexts.Acquire(assemblyPath, additionalSearchDirectories: additionalSearchDirectories);
         var context = lease.Context;
-        TypeAnalysisInfo[] types;
+        Type[] listed;
+        T[] page;
         try
         {
-            types = context.GetTypes()
-                .Where(IsListedType)
-                .Select(GetTypeInfo)
+            listed = context.GetTypes().Where(IsListedType).ToArray();
+            page = listed
+                .Skip(Math.Max(0, offset))
+                .Take(Math.Max(0, pageSize))
+                .Select(project)
                 .ToArray();
         }
         catch (ReflectionTypeLoadException ex)
@@ -198,9 +225,14 @@ public class TypeAnalysisService : ITypeAnalysisService
             var unresolved = Combine(context.UnresolvedDependencies, DependencyDiagnostics.ExtractUnresolved(ex));
             if (unresolved.Length > 0)
                 throw new DependencyResolutionException(assemblyPath, unresolved);
-            types = ex.Types
+            listed = ex.Types
                 .Where(t => t != null && IsListedType(t))
-                .Select(t => GetTypeInfo(t!))
+                .Cast<Type>()
+                .ToArray();
+            page = listed
+                .Skip(Math.Max(0, offset))
+                .Take(Math.Max(0, pageSize))
+                .Select(project)
                 .ToArray();
         }
         catch (Exception ex)
@@ -210,14 +242,19 @@ public class TypeAnalysisService : ITypeAnalysisService
             throw new DependencyResolutionException(assemblyPath, unresolved);
         }
 
-        if (types.Length == 0 && context.UnresolvedDependencies.Count > 0)
+        if (listed.Length == 0 && context.UnresolvedDependencies.Count > 0)
             throw new DependencyResolutionException(assemblyPath, context.UnresolvedDependencies);
 
-        return types;
+        return new PagedResult<T>(listed.Length, page);
     }
 
     private static bool IsListedType(Type type) =>
-        (type.IsPublic || type.IsNestedPublic) && !ExtensionMemberReader.IsSkeletonType(type);
+        type.IsVisible && !type.Name.Contains('<') && !ExtensionMemberReader.IsSkeletonType(type);
+
+    private static bool IsHiddenNestedType(Type type) =>
+        type.Name.Contains('<')
+        || ExtensionMemberReader.IsSkeletonType(type)
+        || AttributeUtils.HasAttribute(type, "System.Runtime.CompilerServices.CompilerGeneratedAttribute");
 
     private static string[] Combine(IReadOnlyList<string> existing, params string?[] extras)
     {

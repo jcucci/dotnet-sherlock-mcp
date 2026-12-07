@@ -45,7 +45,7 @@ internal static class AssemblyScanner
             if (t == null) continue;
             if (t.IsGenericParameter) continue;
             if (ExtensionMemberReader.IsSkeletonType(t)) continue;
-            if (!options.IncludeNonPublic && !t.IsPublic && !t.IsNestedPublic) continue;
+            if (!options.IncludeNonPublic && !t.IsVisible) continue;
             yield return t;
         }
     }

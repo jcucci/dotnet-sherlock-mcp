@@ -205,7 +205,7 @@
           "memberKind": "property",
           "member": "Getter",
           "breaking": true,
-          "signature": "protected int Getter { get; set; }",
+          "signature": "public int Getter { get; set; }",
           "reason": "getter accessibility reduced from public to protected"
         },
         {
@@ -215,7 +215,7 @@
           "memberKind": "property",
           "member": "Init",
           "breaking": true,
-          "signature": "public string Init { get; set; }",
+          "signature": "public string Init { get; init; }",
           "reason": "setter became init-only; assignments after construction break"
         },
         {

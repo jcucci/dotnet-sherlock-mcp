@@ -12,7 +12,6 @@ using Sherlock.MCP.Server.Shared;
 using System.ComponentModel;
 using System.Reflection;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using TypeInfo = Sherlock.MCP.Runtime.Contracts.TypeAnalysis.TypeInfo;
 
 namespace Sherlock.MCP.Server.Tools;
@@ -80,27 +79,42 @@ public static class TypeAnalysisTools
 
             return middleware.Execute(cacheKey, () =>
             {
-                var allTypes = typeAnalysis.GetTypesFromAssembly(assemblyPath, searchDirectories);
-                var pageTypes = allTypes.Skip(paging.Offset).Take(paging.PageSize).ToArray();
-                var nextToken = paging.NextToken(pageTypes.Length, allTypes.Length);
+                int totalTypeCount;
+                int returnedTypeCount;
+                object types;
+                IEnumerable<(string AssemblyPath, string TypeName)> linkTargets;
 
-                object types = normalizedProjection == "summary"
-                    ? pageTypes.Select(TypeSummary.From).ToArray()
-                    : pageTypes;
+                if (normalizedProjection == "summary")
+                {
+                    var page = typeAnalysis.GetTypeSummariesPage(assemblyPath, paging.Offset, paging.PageSize, searchDirectories);
+                    totalTypeCount = page.Total;
+                    returnedTypeCount = page.Items.Length;
+                    types = page.Items;
+                    linkTargets = page.Items.Select(t => (assemblyPath, t.MetadataName ?? t.FullName));
+                }
+                else
+                {
+                    var page = typeAnalysis.GetTypesPage(assemblyPath, paging.Offset, paging.PageSize, searchDirectories);
+                    totalTypeCount = page.Total;
+                    returnedTypeCount = page.Items.Length;
+                    types = page.Items;
+                    linkTargets = page.Items.Select(t => (assemblyPath, t.MetadataName ?? t.FullName));
+                }
 
+                var nextToken = paging.NextToken(returnedTypeCount, totalTypeCount);
                 var result = new
                 {
                     assemblyPath,
                     projection = normalizedProjection,
-                    totalTypeCount = allTypes.Length,
-                    returnedTypeCount = pageTypes.Length,
+                    totalTypeCount,
+                    returnedTypeCount,
                     nextToken,
                     types
                 };
                 var envelope = JsonHelpers.Envelope("type.list", result);
                 var links = searchDirectories is { Length: > 0 }
                     ? []
-                    : ResourceUris.TypeLinks(pageTypes.Select(t => (assemblyPath, t.MetadataName ?? t.FullName)));
+                    : ResourceUris.TypeLinks(linkTargets);
                 if (ResponseSizeHelper.ValidateEnvelopeSize(envelope, links, "get_types_from_assembly") is { } sizeError)
                     return sizeError;
 
@@ -382,20 +396,5 @@ public static class TypeAnalysisTools
         {
             return ToolErrors.FromException(ex, "get nested types");
         }
-    }
-
-    private sealed record TypeSummary(
-        string FullName,
-        string? Namespace,
-        TypeKind Kind,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? IsUnion,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? IsClosed)
-    {
-        public static TypeSummary From(TypeInfo type) => new(
-            type.FullName,
-            type.Namespace,
-            type.Kind,
-            IsUnion: type.UnionCases != null ? true : null,
-            IsClosed: type.ClosedDerivedTypes != null ? true : null);
     }
 }
