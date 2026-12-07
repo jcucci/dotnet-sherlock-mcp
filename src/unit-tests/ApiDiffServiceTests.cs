@@ -155,15 +155,22 @@ public class ApiDiffServiceTests
     public void RenamedGenericParameter_KeepsItsConstraints() =>
         Assert.DoesNotContain(Diff.Changes, c => c.TypeName.StartsWith("Acme.Lib.Renamed", StringComparison.Ordinal));
 
-    [Theory]
-    [InlineData("Moved")]
-    [InlineData("Promoted")]
-    public void MemberStillInheritedFromBase_IsNotBreaking(string member)
+    [Fact]
+    public void MemberStillInheritedFromBase_IsNotBreaking()
     {
-        var change = MemberChange("Acme.Lib.Derived", member);
+        var change = MemberChange("Acme.Lib.Derived", "Moved");
         Assert.Equal(ApiChangeKind.Removed, change.Change);
         Assert.False(change.Breaking);
         AssertReason(change, "still inherited from a base type", breaking: false);
+    }
+
+    [Fact]
+    public void MemberPromotedToBaseAndOverridden_IsNotBreaking()
+    {
+        var change = MemberChange("Acme.Lib.Derived", "Promoted");
+        Assert.Equal(ApiChangeKind.Changed, change.Change);
+        Assert.False(change.Breaking);
+        AssertReason(change, "became virtual", breaking: false);
     }
 
     [Fact]

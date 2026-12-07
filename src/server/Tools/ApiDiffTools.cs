@@ -64,15 +64,17 @@ public static class ApiDiffTools
             if (!PageRequest.TryCreate(runtimeOptions, ToolName, saltSeed, maxItems, continuationToken, out var paging, out var pagingError))
                 return ToolResponse.Result(pagingError!);
 
-            var cacheKey = CacheKeyHelper.Build(
+            var diffCacheKey = CacheKeyHelper.Build(
+                "api.compare.diff", leftScope.Stamp, rightScope.Stamp, normalizedNamespace);
+            var pageCacheKey = CacheKeyHelper.Build(
                 "api.compare", leftScope.Stamp, rightScope.Stamp, leftSide.Source, rightSide.Source, leftSide.PackageId, leftSide.PackageVersion,
                 rightSide.PackageId, rightSide.PackageVersion, normalizedNamespace, breakingOnly, normalizedProjection, paging.PageSize, paging.Offset);
 
-            return ToolResponse.Result(middleware.Execute(cacheKey, () =>
+            return ToolResponse.Result(middleware.Execute(pageCacheKey, () =>
             {
-                var diff = apiDiff.Compare(
+                var diff = middleware.GetOrCreate(diffCacheKey, () => apiDiff.Compare(
                     leftSide.AssemblyPath, leftScope.SearchDirectories, rightSide.AssemblyPath, rightScope.SearchDirectories,
-                    normalizedNamespace, cancellationToken);
+                    normalizedNamespace, cancellationToken), noCache);
 
                 var listed = diff.Changes
                     .Where(change => change.Breaking || (normalizedProjection == "full" && !breakingOnly))
