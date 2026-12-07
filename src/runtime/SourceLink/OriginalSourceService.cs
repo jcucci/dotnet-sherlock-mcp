@@ -27,8 +27,18 @@ public sealed class OriginalSourceService : IOriginalSourceService
     private const string NoSequencePoints = "The member has no sequence points in the PDB (a field, or an abstract or extern member).";
 
     private readonly ISourceFetcher _fetcher;
+    private readonly Func<string, ParsedSourceDocument> _parseDocument;
 
-    public OriginalSourceService(ISourceFetcher fetcher) => _fetcher = fetcher;
+    public OriginalSourceService(ISourceFetcher fetcher)
+        : this(fetcher, ParsedSourceDocument.Parse)
+    {
+    }
+
+    internal OriginalSourceService(ISourceFetcher fetcher, Func<string, ParsedSourceDocument> parseDocument)
+    {
+        _fetcher = fetcher;
+        _parseDocument = parseDocument;
+    }
 
     public string PolicyStamp => _fetcher.PolicyStamp;
 
@@ -36,7 +46,16 @@ public sealed class OriginalSourceService : IOriginalSourceService
         string assemblyPath, IReadOnlyList<MemberInfo> members, CancellationToken cancellationToken = default)
     {
         var lookup = PdbSourceLocator.Locate(assemblyPath, members, cancellationToken);
-        var texts = new Dictionary<SourceDocument, Task<ResolvedText>>(ReferenceEqualityComparer.Instance);
+        var pending = new Dictionary<SourceDocument, Task<ResolvedText>>(ReferenceEqualityComparer.Instance);
+        foreach (var location in lookup.Locations)
+        {
+            if (location != null && !pending.ContainsKey(location.Document))
+                pending[location.Document] = ResolveTextAsync(location.Document, cancellationToken);
+        }
+
+        if (pending.Count > 1)
+            await Task.WhenAll(pending.Values);
+
         var results = new List<OriginalSource>(members.Count);
         foreach (var location in lookup.Locations)
         {
@@ -46,22 +65,16 @@ public sealed class OriginalSourceService : IOriginalSourceService
                 continue;
             }
 
-            if (!texts.TryGetValue(location.Document, out var pending))
+            var resolved = await pending[location.Document];
+            if (resolved.Parsed == null)
             {
-                pending = ResolveTextAsync(location.Document, cancellationToken);
-                texts[location.Document] = pending;
-            }
-
-            var (text, origin, note, transient) = await pending;
-            if (text == null)
-            {
-                results.Add(Fallback(location.Document, note) with { Transient = transient });
+                results.Add(Fallback(location.Document, resolved.Note) with { Transient = resolved.Transient });
                 continue;
             }
 
-            var slice = SourceSlicer.Slice(text, location);
+            var slice = resolved.Parsed.Slice(location);
             results.Add(new OriginalSource(
-                slice.Text, origin, location.Document.Path, location.Document.Url, slice.StartLine, slice.EndLine, note));
+                slice.Text, resolved.Origin, location.Document.Path, location.Document.Url, slice.StartLine, slice.EndLine, resolved.Note));
         }
         return results;
     }
@@ -72,22 +85,28 @@ public sealed class OriginalSourceService : IOriginalSourceService
         if (document.EmbeddedSource != null)
         {
             if (document.Verify(document.EmbeddedSource) is { } embedded)
-                return new ResolvedText(SourceSlicer.Decode(embedded), SourceOrigins.Embedded, null, false);
+                return Resolved(embedded, SourceOrigins.Embedded, null);
             embeddedNote = "The source embedded in the PDB does not match the checksum recorded for it.";
         }
 
         var localNote = ReadLocal(document, out var local);
         if (local != null)
-            return new ResolvedText(SourceSlicer.Decode(local), SourceOrigins.Local, embeddedNote, false);
+            return Resolved(local, SourceOrigins.Local, embeddedNote);
 
         var fetched = await _fetcher.FetchAsync(document, cancellationToken);
         var notes = string.Join(" ", new[] { embeddedNote, localNote, fetched.Failure }.OfType<string>());
         return fetched.Content != null
-            ? new ResolvedText(SourceSlicer.Decode(fetched.Content), SourceOrigins.SourceLink, NullIfEmpty(string.Join(" ", new[] { embeddedNote, localNote }.OfType<string>())), false)
+            ? Resolved(fetched.Content, SourceOrigins.SourceLink, NullIfEmpty(string.Join(" ", new[] { embeddedNote, localNote }.OfType<string>())))
             : new ResolvedText(null, SourceOrigins.Decompiled, NullIfEmpty(notes), fetched.Transient);
     }
 
-    internal sealed record ResolvedText(string? Text, string Origin, string? Note, bool Transient);
+    internal sealed record ResolvedText(string? Text, string Origin, string? Note, bool Transient, ParsedSourceDocument? Parsed = null);
+
+    private ResolvedText Resolved(byte[] content, string origin, string? note)
+    {
+        var text = SourceSlicer.Decode(content);
+        return new ResolvedText(text, origin, note, Transient: false, Parsed: _parseDocument(text));
+    }
 
     private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
 

@@ -40,7 +40,8 @@ internal static class PdbFixtures
 
     public static EmittedAssembly Emit(
         PdbKind pdb, bool embedSource = false, string sourceLinkUrlPrefix = SourceLinkUrlPrefix,
-        IReadOnlyDictionary<string, string>? documents = null)
+        IReadOnlyDictionary<string, string>? documents = null,
+        SourceHashAlgorithm hashAlgorithm = SourceHashAlgorithm.Sha256)
     {
         documents ??= new Dictionary<string, string> { ["Widget.cs"] = WidgetSource };
         var directory = TestHandles.NewStateDirectory();
@@ -50,7 +51,7 @@ internal static class PdbFixtures
         var pdbPath = Path.ChangeExtension(assemblyPath, ".pdb");
         var texts = documents.ToDictionary(
             document => DocumentDirectory + document.Key,
-            document => SourceText.From(document.Value, Utf8, SourceHashAlgorithm.Sha256));
+            document => SourceText.From(document.Value, Utf8, hashAlgorithm));
         var trees = texts.Select(text => CSharpSyntaxTree.ParseText(text.Value, path: text.Key)).ToArray();
         var compilation = CSharpCompilation.Create(
             assemblyName, trees, PlatformReferences(),
