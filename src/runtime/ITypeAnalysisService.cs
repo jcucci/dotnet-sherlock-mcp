@@ -1,4 +1,6 @@
+using Sherlock.MCP.Runtime.Contracts.Common;
 using TypeAnalysisInfo = Sherlock.MCP.Runtime.Contracts.TypeAnalysis.TypeInfo;
+using TypeAnalysisSummary = Sherlock.MCP.Runtime.Contracts.TypeAnalysis.TypeSummary;
 using TypeAnalysisHierarchy = Sherlock.MCP.Runtime.Contracts.TypeAnalysis.TypeHierarchy;
 using TypeAnalysisGenericTypeInfo = Sherlock.MCP.Runtime.Contracts.TypeAnalysis.GenericTypeInfo;
 using TypeAnalysisAttributeInfo = Sherlock.MCP.Runtime.Contracts.TypeAnalysis.AttributeInfo;
@@ -18,5 +20,7 @@ public interface ITypeAnalysisService
     public TypeAnalysisInfo[] GetNestedTypes(Type parentType);
     public (string TypeFullName, TypeAnalysisInfo[] NestedTypes)? GetNestedTypes(string assemblyPath, string typeName);
     public TypeAnalysisInfo[] GetTypesFromAssembly(string assemblyPath, IReadOnlyList<string>? additionalSearchDirectories = null);
+    public PagedResult<TypeAnalysisSummary> GetTypeSummariesPage(string assemblyPath, int offset, int pageSize, IReadOnlyList<string>? additionalSearchDirectories = null);
+    public PagedResult<TypeAnalysisInfo> GetTypesPage(string assemblyPath, int offset, int pageSize, IReadOnlyList<string>? additionalSearchDirectories = null);
 }
 

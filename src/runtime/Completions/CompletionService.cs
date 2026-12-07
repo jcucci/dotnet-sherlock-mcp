@@ -209,7 +209,7 @@ public sealed class CompletionService : ICompletionService
 
             names = types
                 .OfType<Type>()
-                .Where(type => (type.IsPublic || type.IsNestedPublic) && !ExtensionMemberReader.IsSkeletonType(type))
+                .Where(type => type.IsVisible && !ExtensionMemberReader.IsSkeletonType(type))
                 .Select(type => type.FullName)
                 .OfType<string>()
                 .Distinct(StringComparer.Ordinal)

@@ -257,7 +257,7 @@ public class IlAnalysisService : IIlAnalysisService
                 if (isTruncated()) return;
                 if (stateMachineTypes.Contains(typeHandle)) continue;
                 var typeDef = md.GetTypeDefinition(typeHandle);
-                if (!options.IncludeNonPublic && !IsTypeVisible(typeDef.Attributes)) continue;
+                if (!options.IncludeNonPublic && !IsTypeVisible(md, typeDef)) continue;
 
                 var callerType = resolver.TypeDefName(typeHandle);
 
@@ -523,10 +523,20 @@ public class IlAnalysisService : IIlAnalysisService
         _ => "ilCall"
     };
 
-    private static bool IsTypeVisible(TypeAttributes attributes)
+    private static bool IsTypeVisible(MetadataReader md, TypeDefinition typeDef)
     {
-        var visibility = attributes & TypeAttributes.VisibilityMask;
-        return visibility is TypeAttributes.Public or TypeAttributes.NestedPublic;
+        var current = typeDef;
+        for (var depth = 0; depth < 64; depth++)
+        {
+            var visibility = current.Attributes & TypeAttributes.VisibilityMask;
+            var declaring = current.GetDeclaringType();
+            if (declaring.IsNil)
+                return visibility == TypeAttributes.Public;
+            if (visibility != TypeAttributes.NestedPublic)
+                return false;
+            current = md.GetTypeDefinition(declaring);
+        }
+        return false;
     }
 
     private static bool IsMethodPublic(MethodAttributes attributes) =>

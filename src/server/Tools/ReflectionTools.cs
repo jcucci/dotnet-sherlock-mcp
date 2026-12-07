@@ -154,7 +154,7 @@ public static class ReflectionTools
                         targetFramework = ReadTargetFramework(assembly),
                         frameworkResolution = DescribeFrameworkResolution(lease.Framework),
                         referencedAssemblies,
-                        attributes = assembly.GetCustomAttributesData().Select(AttributeUtils.Convert).ToArray()
+                        attributes = AttributeUtils.FromAssembly(assembly)
                     }
                     : new
                     {

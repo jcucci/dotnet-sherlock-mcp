@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text;
 using Sherlock.MCP.Runtime.Contracts.Common;
@@ -210,18 +211,20 @@ public class MemberAnalysisService : IMemberAnalysisService
 
     internal static MethodDetails BuildMethodDetails(MethodInfo method)
     {
-        var parameters = GetParameterDetails(method.GetParameters());
-        var genericParams = method.IsGenericMethodDefinition ?
-            method.GetGenericArguments().Select(t => t.Name).ToArray() :
-            Array.Empty<string>();
+        var parameters = GetParameterDetails(Safe(() => method.GetParameters()) ?? []);
+        var genericParams = method.IsGenericMethodDefinition
+            ? Safe(() => method.GetGenericArguments().Select(t => t.Name).ToArray()) ?? []
+            : [];
         var isOperator = IsOperatorMethod(method);
-        var isExtensionMethod = IsExtensionMethod(method);
+        var rawAttributes = AttributeUtils.GetCustomAttributesDataSafe(method);
+        var isExtensionMethod = method.IsStatic
+            && AttributeUtils.FindAttribute(rawAttributes, "System.Runtime.CompilerServices.ExtensionAttribute") != null;
         var signature = BuildMethodSignature(method, parameters, genericParams);
-        var customAttributes = AttributeUtils.FromMember(method);
+        var customAttributes = AttributeUtils.ConvertAll(rawAttributes);
 
         return new MethodDetails(
             Name: method.Name,
-            ReturnTypeName: GetFriendlyTypeName(method.ReturnType),
+            ReturnTypeName: SafeFriendlyTypeName(() => method.ReturnType),
             Parameters: parameters,
             GenericTypeParameters: genericParams,
             Attributes: method.Attributes,
@@ -229,7 +232,7 @@ public class MemberAnalysisService : IMemberAnalysisService
             IsStatic: method.IsStatic,
             IsVirtual: method.IsVirtual && !method.IsFinal,
             IsAbstract: method.IsAbstract,
-            IsSealed: method.IsFinal && method.IsVirtual,
+            IsSealed: IsSealedMethod(method),
             IsOverride: IsOverrideMethod(method),
             IsOperator: isOperator,
             IsExtensionMethod: isExtensionMethod,
@@ -241,25 +244,25 @@ public class MemberAnalysisService : IMemberAnalysisService
 
     internal static PropertyDetails BuildPropertyDetails(PropertyInfo property)
     {
-        var indexerParams = GetParameterDetails(property.GetIndexParameters());
+        var indexerParams = GetParameterDetails(Safe(() => property.GetIndexParameters()) ?? []);
         var isIndexer = indexerParams.Length > 0;
         var getMethod = property.GetGetMethod(true);
         var setMethod = property.GetSetMethod(true);
         var getterAccessModifier = getMethod != null ? GetAccessModifier(getMethod) : null;
         var setterAccessModifier = setMethod != null ? GetAccessModifier(setMethod) : null;
-        var primaryMethod = getMethod ?? setMethod;
+        var primaryMethod = SelectMostAccessible(getMethod, setMethod);
         var signature = BuildPropertySignature(property, indexerParams);
         var customAttributes = AttributeUtils.FromMember(property);
 
         return new PropertyDetails(
             Name: property.Name,
-            TypeName: GetFriendlyTypeName(property.PropertyType),
+            TypeName: SafeFriendlyTypeName(() => property.PropertyType),
             Attributes: property.Attributes,
             AccessModifier: primaryMethod != null ? GetAccessModifier(primaryMethod) : "private",
             IsStatic: primaryMethod?.IsStatic ?? false,
             IsVirtual: primaryMethod?.IsVirtual == true && !primaryMethod.IsFinal,
             IsAbstract: primaryMethod?.IsAbstract ?? false,
-            IsSealed: primaryMethod?.IsFinal == true && primaryMethod?.IsVirtual == true,
+            IsSealed: IsSealedMethod(primaryMethod),
             IsOverride: primaryMethod != null && IsOverrideMethod(primaryMethod),
             CanRead: property.CanRead,
             CanWrite: property.CanWrite,
@@ -291,7 +294,7 @@ public class MemberAnalysisService : IMemberAnalysisService
 
         return new FieldDetails(
             Name: field.Name,
-            TypeName: GetFriendlyTypeName(field.FieldType),
+            TypeName: SafeFriendlyTypeName(() => field.FieldType),
             Attributes: field.Attributes,
             AccessModifier: GetAccessModifier(field),
             IsStatic: field.IsStatic,
@@ -311,19 +314,19 @@ public class MemberAnalysisService : IMemberAnalysisService
         var removeMethod = eventInfo.GetRemoveMethod(true);
         var addMethodAccessModifier = addMethod != null ? GetAccessModifier(addMethod) : null;
         var removeMethodAccessModifier = removeMethod != null ? GetAccessModifier(removeMethod) : null;
-        var primaryMethod = addMethod ?? removeMethod;
+        var primaryMethod = SelectMostAccessible(addMethod, removeMethod);
         var signature = BuildEventSignature(eventInfo);
         var customAttributes = AttributeUtils.FromMember(eventInfo);
 
         return new EventDetails(
             Name: eventInfo.Name,
-            EventHandlerTypeName: GetFriendlyTypeName(eventInfo.EventHandlerType!),
+            EventHandlerTypeName: SafeFriendlyTypeName(() => eventInfo.EventHandlerType),
             Attributes: eventInfo.Attributes,
             AccessModifier: primaryMethod != null ? GetAccessModifier(primaryMethod) : "private",
             IsStatic: primaryMethod?.IsStatic ?? false,
             IsVirtual: primaryMethod?.IsVirtual == true && !primaryMethod.IsFinal,
             IsAbstract: primaryMethod?.IsAbstract ?? false,
-            IsSealed: primaryMethod?.IsFinal == true && primaryMethod?.IsVirtual == true,
+            IsSealed: IsSealedMethod(primaryMethod),
             IsOverride: primaryMethod != null && IsOverrideMethod(primaryMethod),
             AddMethodAccessModifier: addMethodAccessModifier,
             RemoveMethodAccessModifier: removeMethodAccessModifier,
@@ -334,7 +337,7 @@ public class MemberAnalysisService : IMemberAnalysisService
 
     internal static ConstructorDetails BuildConstructorDetails(ConstructorInfo constructor)
     {
-        var parameters = GetParameterDetails(constructor.GetParameters());
+        var parameters = GetParameterDetails(Safe(() => constructor.GetParameters()) ?? []);
         var signature = BuildConstructorSignature(constructor, parameters);
         var customAttributes = AttributeUtils.FromMember(constructor);
 
@@ -371,18 +374,32 @@ public class MemberAnalysisService : IMemberAnalysisService
 
     private static ParameterDetails[] GetParameterDetails(ParameterInfo[] parameters)
     {
-        return parameters.Select(p => new ParameterDetails(
-            Name: p.Name ?? "param",
-            TypeName: GetFriendlyTypeName(p.ParameterType),
-            DefaultValue: p.HasDefaultValue ? FormatDefaultLiteral(SafeGetRawDefaultValue(p)) : null,
-            IsOptional: p.IsOptional,
-            IsOut: p.IsOut,
-            IsRef: p.ParameterType.IsByRef && !p.IsOut,
-            IsIn: p.IsIn,
-            IsParams: p.CustomAttributes.Any(a => a.AttributeType.FullName == "System.ParamArrayAttribute"),
-            Attributes: p.Attributes,
-            CustomAttributes: AttributeUtils.FromParameter(p)
-        )).ToArray();
+        return parameters.Select(p =>
+        {
+            var paramType = Safe(() => p.ParameterType);
+            var isByRef = paramType != null && SafeValue(() => paramType.IsByRef);
+            var isOut = isByRef && p.IsOut && !p.IsIn;
+            var isIn = isByRef && p.IsIn && !p.IsOut;
+            var isRef = isByRef && !isOut && !isIn;
+            var displayType = isByRef ? Safe(() => paramType!.GetElementType()) ?? paramType : paramType;
+            var rawAttributes = AttributeUtils.GetCustomAttributesDataSafe(p);
+
+            return new ParameterDetails(
+                Name: p.Name ?? "param",
+                TypeName: SafeFriendlyTypeName(() => displayType),
+                DefaultValue: p.HasDefaultValue ? FormatDefaultLiteral(SafeGetRawDefaultValue(p), paramType) : null,
+                IsOptional: p.IsOptional,
+                IsOut: isOut,
+                IsRef: isRef,
+                IsIn: isIn,
+                IsParams: AttributeUtils.HasAnyAttribute(
+                    rawAttributes,
+                    "System.ParamArrayAttribute",
+                    "System.Runtime.CompilerServices.ParamCollectionAttribute"),
+                Attributes: p.Attributes,
+                CustomAttributes: AttributeUtils.ConvertAll(rawAttributes)
+            );
+        }).ToArray();
     }
 
     private static object? SafeGetRawDefaultValue(ParameterInfo p)
@@ -391,16 +408,107 @@ public class MemberAnalysisService : IMemberAnalysisService
         catch { return null; }
     }
 
-    private static string FormatDefaultLiteral(object? value) => value switch
+    private static string FormatDefaultLiteral(object? value, Type? parameterType)
     {
-        null => "null",
-        bool b => b ? "true" : "false",
-        string s => $"\"{EscapeCSharpString(s)}\"",
-        char c => $"'{EscapeCSharpChar(c)}'",
-        Enum e => $"{e.GetType().Name}.{e}",
-        IFormattable f => f.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
-        _ => value.ToString() ?? "null"
-    };
+        if (value is null) return "null";
+        if (value is bool b) return b ? "true" : "false";
+        if (value is string s) return $"\"{EscapeCSharpString(s)}\"";
+        if (value is char c) return $"'{EscapeCSharpChar(c)}'";
+
+        var enumType = UnwrapEnumType(parameterType) ?? (value is Enum enumValue ? enumValue.GetType() : null);
+        if (enumType != null && TryFormatEnumDefault(value, enumType, out var formattedEnum))
+            return formattedEnum;
+
+        return value switch
+        {
+            Enum e => $"{e.GetType().Name}.{e}",
+            IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
+            _ => value.ToString() ?? "null"
+        };
+    }
+
+    private static Type? UnwrapEnumType(Type? type)
+    {
+        if (type == null) return null;
+        if (SafeValue(() => type.IsByRef)) type = Safe(() => type.GetElementType());
+        if (type == null) return null;
+        if (SafeValue(() => type.IsGenericType && !type.IsGenericTypeDefinition && type.GetGenericTypeDefinition().FullName == "System.Nullable`1"))
+            type = Safe(() => type.GetGenericArguments()[0]);
+        return type != null && SafeValue(() => type.IsEnum) ? type : null;
+    }
+
+    private static bool TryFormatEnumDefault(object value, Type enumType, out string formatted)
+    {
+        formatted = string.Empty;
+        if (!TryToEnumBits(value, out var targetBits)) return false;
+
+        var fields = Safe(() => enumType.GetFields(BindingFlags.Public | BindingFlags.Static));
+        if (fields == null) return false;
+
+        var enumName = enumType.Name;
+        var entries = new List<(string Name, ulong Bits)>();
+        foreach (var field in fields)
+        {
+            if (!field.IsLiteral) continue;
+            var raw = Safe(() => field.GetRawConstantValue());
+            if (raw == null || !TryToEnumBits(raw, out var bits)) continue;
+            if (bits == targetBits)
+            {
+                formatted = $"{enumName}.{field.Name}";
+                return true;
+            }
+            if (bits != 0) entries.Add((field.Name, bits));
+        }
+
+        if (targetBits != 0 && AttributeUtils.HasAttribute(enumType, "System.FlagsAttribute"))
+        {
+            var matched = new List<string>();
+            var remaining = targetBits;
+            foreach (var (name, bits) in entries.OrderByDescending(e => System.Numerics.BitOperations.PopCount(e.Bits)))
+            {
+                if ((bits & remaining) == bits)
+                {
+                    matched.Add($"{enumName}.{name}");
+                    remaining &= ~bits;
+                    if (remaining == 0) break;
+                }
+            }
+
+            if (remaining == 0 && matched.Count > 0)
+            {
+                formatted = string.Join(" | ", matched);
+                return true;
+            }
+        }
+
+        var numeric = value is IFormattable formattable
+            ? formattable.ToString(null, CultureInfo.InvariantCulture)
+            : value.ToString() ?? "0";
+        formatted = targetBits == 0 ? "0" : $"({enumName}){numeric}";
+        return true;
+    }
+
+    private static bool TryToEnumBits(object value, out ulong bits)
+    {
+        switch (value)
+        {
+            case sbyte v: bits = unchecked((byte)v); return true;
+            case byte v: bits = v; return true;
+            case short v: bits = unchecked((ushort)v); return true;
+            case ushort v: bits = v; return true;
+            case int v: bits = unchecked((uint)v); return true;
+            case uint v: bits = v; return true;
+            case long v: bits = unchecked((ulong)v); return true;
+            case ulong v: bits = v; return true;
+            case Enum e:
+                return TryToEnumBits(
+                    Convert.ChangeType(e, Enum.GetUnderlyingType(e.GetType()), CultureInfo.InvariantCulture),
+                    out bits);
+            default:
+                bits = 0;
+                return false;
+        }
+    }
 
     private static string EscapeCSharpString(string value)
     {
@@ -446,11 +554,11 @@ public class MemberAnalysisService : IMemberAnalysisService
         var ordered = options.SortBy.ToLowerInvariant() switch
         {
             "access" => descending
-                ? query.OrderByDescending(AccessModifierOf).ThenByDescending(m => m.Name)
-                : query.OrderBy(AccessModifierOf).ThenBy(m => m.Name),
+                ? query.OrderByDescending(AccessModifierOf, StringComparer.Ordinal).ThenByDescending(m => m.Name, StringComparer.Ordinal)
+                : query.OrderBy(AccessModifierOf, StringComparer.Ordinal).ThenBy(m => m.Name, StringComparer.Ordinal),
             _ => descending
-                ? query.OrderByDescending(m => m.Name)
-                : query.OrderBy(m => m.Name)
+                ? query.OrderByDescending(m => m.Name, StringComparer.Ordinal)
+                : query.OrderBy(m => m.Name, StringComparer.Ordinal)
         };
 
         return ordered.ToList();
@@ -472,31 +580,61 @@ public class MemberAnalysisService : IMemberAnalysisService
         }
 
         return options.SortOrder.Equals("desc", StringComparison.OrdinalIgnoreCase)
-            ? query.OrderByDescending(nameSelector)
-            : query.OrderBy(nameSelector);
+            ? query.OrderByDescending(nameSelector, StringComparer.Ordinal)
+            : query.OrderBy(nameSelector, StringComparer.Ordinal);
     }
 
-    private static bool HasAttributeMatch(MemberInfo member, string filter, StringComparison comparison)
-    {
-        try
-        {
-            return member.GetCustomAttributesData()
-                .Any(a => (a.AttributeType.FullName ?? a.AttributeType.Name).Contains(filter, comparison));
-        }
-        catch
-        {
-            return false;
-        }
-    }
+    private static bool HasAttributeMatch(MemberInfo member, string filter, StringComparison comparison) =>
+        AttributeUtils.HasAttributeMatch(member, filter, comparison);
 
     private static string AccessModifierOf(MemberInfo member) => member switch
     {
-        PropertyInfo property => (property.GetGetMethod(true) ?? property.GetSetMethod(true)) is { } accessor ? GetAccessModifier(accessor) : "private",
-        EventInfo eventInfo => (eventInfo.GetAddMethod(true) ?? eventInfo.GetRemoveMethod(true)) is { } accessor ? GetAccessModifier(accessor) : "private",
+        PropertyInfo property => SelectMostAccessible(property.GetGetMethod(true), property.GetSetMethod(true)) is { } accessor ? GetAccessModifier(accessor) : "private",
+        EventInfo eventInfo => SelectMostAccessible(eventInfo.GetAddMethod(true), eventInfo.GetRemoveMethod(true)) is { } accessor ? GetAccessModifier(accessor) : "private",
         _ => GetAccessModifier(member)
     };
 
-    private static string GetFriendlyTypeName(Type type) => TypeNameFormatter.FriendlyName(type);
+    private static MethodInfo? SelectMostAccessible(MethodInfo? first, MethodInfo? second)
+    {
+        if (first == null) return second;
+        if (second == null) return first;
+        return AccessibilityRank(second) > AccessibilityRank(first) ? second : first;
+    }
+
+    private static int AccessibilityRank(MethodBase method) => method switch
+    {
+        { IsPublic: true } => 5,
+        { IsFamilyOrAssembly: true } => 4,
+        { IsFamily: true } or { IsAssembly: true } => 3,
+        { IsFamilyAndAssembly: true } => 2,
+        { IsPrivate: true } => 1,
+        _ => 0
+    };
+
+    private static string SafeFriendlyTypeName(Func<Type?> getType)
+    {
+        try
+        {
+            var type = getType();
+            return type != null ? TypeNameFormatter.FriendlyName(type) : "?";
+        }
+        catch
+        {
+            return "?";
+        }
+    }
+
+    private static T? Safe<T>(Func<T?> read) where T : class
+    {
+        try { return read(); }
+        catch { return null; }
+    }
+
+    private static bool SafeValue(Func<bool> read)
+    {
+        try { return read(); }
+        catch { return false; }
+    }
 
     private static string GetAccessModifier(MemberInfo member)
     {
@@ -522,23 +660,45 @@ public class MemberAnalysisService : IMemberAnalysisService
         return method.IsSpecialName && method.IsStatic &&
                (method.Name.StartsWith("op_", StringComparison.Ordinal) || method.Name == "True" || method.Name == "False");
     }
-    private static bool IsExtensionMethod(MethodInfo method)
-    {
-        return method.IsStatic &&
-               method.CustomAttributes.Any(a => a.AttributeType.FullName == "System.Runtime.CompilerServices.ExtensionAttribute");
-    }
+
     private static bool IsOverrideMethod(MethodBase method)
     {
         if (method is not MethodInfo methodInfo) return false;
         if (!methodInfo.IsVirtual) return false;
         return (methodInfo.Attributes & MethodAttributes.NewSlot) == 0;
     }
-    private static bool IsVolatileField(FieldInfo field)
-    {
-        var requiredModifiers = field.GetRequiredCustomModifiers();
-        return requiredModifiers.Any(m => m.FullName == "System.Runtime.CompilerServices.IsVolatile");
-    }
+
+    private static bool IsSealedMethod(MethodBase? method) =>
+        method != null && IsOverrideMethod(method) && method.IsFinal;
+
+    private static bool IsVolatileField(FieldInfo field) =>
+        SafeValue(() => field.GetRequiredCustomModifiers().Any(m => m.FullName == "System.Runtime.CompilerServices.IsVolatile"));
+
+    private static bool IsInitOnlySetter(MethodInfo setter) =>
+        SafeValue(() => setter.ReturnParameter.GetRequiredCustomModifiers().Any(m => m.FullName == "System.Runtime.CompilerServices.IsExternalInit"));
+
     private static bool IsInterfaceMember(MemberInfo member) => member.DeclaringType?.IsInterface == true;
+
+    private static void AppendInheritanceModifiers(StringBuilder sb, MethodBase method, bool suppressImplicitAbstractVirtual)
+    {
+        if (method.IsAbstract && !suppressImplicitAbstractVirtual)
+        {
+            sb.Append("abstract ");
+            if (IsOverrideMethod(method)) sb.Append("override ");
+        }
+        else if (IsSealedMethod(method))
+        {
+            sb.Append("sealed override ");
+        }
+        else if (IsOverrideMethod(method))
+        {
+            sb.Append("override ");
+        }
+        else if (method.IsVirtual && !method.IsFinal && !suppressImplicitAbstractVirtual)
+        {
+            sb.Append("virtual ");
+        }
+    }
 
     private static string BuildMethodSignature(MethodInfo method, ParameterDetails[] parameters, string[] genericParams)
     {
@@ -552,11 +712,8 @@ public class MemberAnalysisService : IMemberAnalysisService
             sb.Append(' ');
         }
         if (method.IsStatic) sb.Append("static ");
-        if (method.IsAbstract && !suppressImplicitAbstractVirtual) sb.Append("abstract ");
-        else if (method.IsVirtual && !method.IsFinal && !IsOverrideMethod(method) && !suppressImplicitAbstractVirtual) sb.Append("virtual ");
-        else if (IsOverrideMethod(method)) sb.Append("override ");
-        else if (method.IsFinal && method.IsVirtual) sb.Append("sealed ");
-        sb.Append(GetFriendlyTypeName(method.ReturnType));
+        AppendInheritanceModifiers(sb, method, suppressImplicitAbstractVirtual);
+        sb.Append(SafeFriendlyTypeName(() => method.ReturnType));
         sb.Append(' ');
         sb.Append(method.Name);
         if (genericParams.Length > 0)
@@ -577,7 +734,7 @@ public class MemberAnalysisService : IMemberAnalysisService
         var onInterface = IsInterfaceMember(property);
         var getMethod = property.GetGetMethod(true);
         var setMethod = property.GetSetMethod(true);
-        var primaryMethod = getMethod ?? setMethod;
+        var primaryMethod = SelectMostAccessible(getMethod, setMethod);
         if (primaryMethod != null)
         {
             var suppressPublic = onInterface && primaryMethod.IsPublic;
@@ -588,12 +745,9 @@ public class MemberAnalysisService : IMemberAnalysisService
                 sb.Append(' ');
             }
             if (primaryMethod.IsStatic) sb.Append("static ");
-            if (primaryMethod.IsAbstract && !suppressImplicitAbstractVirtual) sb.Append("abstract ");
-            else if (primaryMethod.IsVirtual && !primaryMethod.IsFinal && !IsOverrideMethod(primaryMethod) && !suppressImplicitAbstractVirtual) sb.Append("virtual ");
-            else if (IsOverrideMethod(primaryMethod)) sb.Append("override ");
-            else if (primaryMethod.IsFinal && primaryMethod.IsVirtual) sb.Append("sealed ");
+            AppendInheritanceModifiers(sb, primaryMethod, suppressImplicitAbstractVirtual);
         }
-        sb.Append(GetFriendlyTypeName(property.PropertyType));
+        sb.Append(SafeFriendlyTypeName(() => property.PropertyType));
         sb.Append(' ');
         if (indexerParams.Length > 0)
         {
@@ -607,10 +761,11 @@ public class MemberAnalysisService : IMemberAnalysisService
         }
         sb.Append(" { ");
         if (property.CanRead) sb.Append("get; ");
-        if (property.CanWrite) sb.Append("set; ");
+        if (property.CanWrite) sb.Append(setMethod != null && IsInitOnlySetter(setMethod) ? "init; " : "set; ");
         sb.Append('}');
         return sb.ToString();
     }
+
     private static string BuildFieldSignature(FieldInfo field)
     {
         var sb = new StringBuilder();
@@ -620,7 +775,7 @@ public class MemberAnalysisService : IMemberAnalysisService
         if (field.IsLiteral && !field.IsInitOnly) sb.Append("const ");
         else if (field.IsInitOnly) sb.Append("readonly ");
         if (IsVolatileField(field)) sb.Append("volatile ");
-        sb.Append(GetFriendlyTypeName(field.FieldType));
+        sb.Append(SafeFriendlyTypeName(() => field.FieldType));
         sb.Append(' ');
         sb.Append(field.Name);
         return sb.ToString();
@@ -630,8 +785,7 @@ public class MemberAnalysisService : IMemberAnalysisService
     {
         var sb = new StringBuilder();
         var onInterface = IsInterfaceMember(eventInfo);
-        var addMethod = eventInfo.GetAddMethod(true);
-        var primaryMethod = addMethod;
+        var primaryMethod = SelectMostAccessible(eventInfo.GetAddMethod(true), eventInfo.GetRemoveMethod(true));
         if (primaryMethod != null)
         {
             var suppressPublic = onInterface && primaryMethod.IsPublic;
@@ -642,13 +796,10 @@ public class MemberAnalysisService : IMemberAnalysisService
                 sb.Append(' ');
             }
             if (primaryMethod.IsStatic) sb.Append("static ");
-            if (primaryMethod.IsAbstract && !suppressImplicitAbstractVirtual) sb.Append("abstract ");
-            else if (primaryMethod.IsVirtual && !primaryMethod.IsFinal && !IsOverrideMethod(primaryMethod) && !suppressImplicitAbstractVirtual) sb.Append("virtual ");
-            else if (IsOverrideMethod(primaryMethod)) sb.Append("override ");
-            else if (primaryMethod.IsFinal && primaryMethod.IsVirtual) sb.Append("sealed ");
+            AppendInheritanceModifiers(sb, primaryMethod, suppressImplicitAbstractVirtual);
         }
         sb.Append("event ");
-        sb.Append(GetFriendlyTypeName(eventInfo.EventHandlerType!));
+        sb.Append(SafeFriendlyTypeName(() => eventInfo.EventHandlerType));
         sb.Append(' ');
         sb.Append(eventInfo.Name);
         return sb.ToString();
@@ -661,6 +812,8 @@ public class MemberAnalysisService : IMemberAnalysisService
         sb.Append(' ');
         if (constructor.IsStatic) sb.Append("static ");
         var typeName = constructor.DeclaringType?.Name ?? "Constructor";
+        var tick = typeName.IndexOf('`');
+        if (tick > 0) typeName = typeName[..tick];
         sb.Append(typeName);
         sb.Append('(');
         sb.Append(string.Join(", ", parameters.Select(FormatParameter)));
@@ -672,8 +825,8 @@ public class MemberAnalysisService : IMemberAnalysisService
     {
         var sb = new StringBuilder();
         if (param.IsOut) sb.Append("out ");
-        else if (param.IsRef) sb.Append("ref ");
         else if (param.IsIn) sb.Append("in ");
+        else if (param.IsRef) sb.Append("ref ");
         if (param.IsParams) sb.Append("params ");
         sb.Append(param.TypeName);
         sb.Append(' ');

@@ -81,7 +81,28 @@ public static class NameSuggestions
         return distance <= threshold ? distance : null;
     }
 
-    private static MemberInfo[] MembersOfKind(Type type, string? memberKind, BindingFlags bindingFlags) =>
+    private static MemberInfo[] MembersOfKind(Type type, string? memberKind, BindingFlags bindingFlags)
+    {
+        try
+        {
+            return QueryMembersOfKind(type, memberKind, bindingFlags);
+        }
+        catch
+        {
+            if ((bindingFlags & BindingFlags.DeclaredOnly) != 0)
+                return [];
+            try
+            {
+                return QueryMembersOfKind(type, memberKind, bindingFlags | BindingFlags.DeclaredOnly);
+            }
+            catch
+            {
+                return [];
+            }
+        }
+    }
+
+    private static MemberInfo[] QueryMembersOfKind(Type type, string? memberKind, BindingFlags bindingFlags) =>
         memberKind?.ToLowerInvariant() switch
         {
             "method" => type.GetMethods(bindingFlags),

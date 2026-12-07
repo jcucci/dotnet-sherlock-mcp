@@ -456,7 +456,7 @@ internal static class ApiSurfaceReader
         parameters.Select(p => new ApiParameter(p.Name, Modifier(p), p.IsParams, p.IsOptional, p.IsOptional ? p.DefaultValue : null)).ToArray();
 
     private static string Modifier(ParameterDetails parameter) =>
-        parameter.IsOut ? "out" : parameter.IsRef ? (parameter.IsIn ? "in" : "ref") : string.Empty;
+        parameter.IsOut ? "out" : parameter.IsIn ? "in" : parameter.IsRef ? "ref" : string.Empty;
 
     private static T Safe<T>(Func<T> read, T fallback)
     {

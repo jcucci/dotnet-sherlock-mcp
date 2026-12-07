@@ -490,6 +490,10 @@ public class ServerEdgeCasesTests
         public (string TypeFullName, TypeAnalysisInfo[] NestedTypes)? GetNestedTypes(string assemblyPath, string typeName) => throw new InvalidOperationException("Scan must not run");
         public TypeAnalysisInfo[] GetTypesFromAssembly(string assemblyPath, IReadOnlyList<string>? additionalSearchDirectories = null) =>
             throw new InvalidOperationException("Scan must not run on invalid continuation token");
+        public Sherlock.MCP.Runtime.Contracts.Common.PagedResult<TypeSummary> GetTypeSummariesPage(string assemblyPath, int offset, int pageSize, IReadOnlyList<string>? additionalSearchDirectories = null) =>
+            throw new InvalidOperationException("Scan must not run on invalid continuation token");
+        public Sherlock.MCP.Runtime.Contracts.Common.PagedResult<TypeAnalysisInfo> GetTypesPage(string assemblyPath, int offset, int pageSize, IReadOnlyList<string>? additionalSearchDirectories = null) =>
+            throw new InvalidOperationException("Scan must not run on invalid continuation token");
     }
 
     private sealed class ThrowingInspectionContextProvider : IInspectionContextProvider
@@ -511,6 +515,10 @@ public class ServerEdgeCasesTests
         public TypeAnalysisInfo[] GetNestedTypes(Type parentType) => [];
         public (string TypeFullName, TypeAnalysisInfo[] NestedTypes)? GetNestedTypes(string assemblyPath, string typeName) => null;
         public TypeAnalysisInfo[] GetTypesFromAssembly(string assemblyPath, IReadOnlyList<string>? additionalSearchDirectories = null) => [info];
+        public Sherlock.MCP.Runtime.Contracts.Common.PagedResult<TypeSummary> GetTypeSummariesPage(string assemblyPath, int offset, int pageSize, IReadOnlyList<string>? additionalSearchDirectories = null) =>
+            new(1, [new TypeSummary(info.FullName, info.Namespace, info.Kind, info.MetadataName, info.UnionCases != null ? true : null, info.ClosedDerivedTypes != null ? true : null)]);
+        public Sherlock.MCP.Runtime.Contracts.Common.PagedResult<TypeAnalysisInfo> GetTypesPage(string assemblyPath, int offset, int pageSize, IReadOnlyList<string>? additionalSearchDirectories = null) =>
+            new(1, [info]);
     }
 
     private sealed class StubReverseLookupService(ImplementationHit hit) : IReverseLookupService

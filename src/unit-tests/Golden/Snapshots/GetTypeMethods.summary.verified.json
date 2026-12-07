@@ -38,7 +38,7 @@
         },
         {
           "name": "Next",
-          "signature": "public sealed Order Next()"
+          "signature": "public Order Next()"
         }
       ]
     }

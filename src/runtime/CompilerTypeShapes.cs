@@ -9,9 +9,12 @@ public static class CompilerTypeShapes
     private const string IsClosedTypeAttribute = "System.Runtime.CompilerServices.IsClosedTypeAttribute";
     private const string DerivedTypesArgument = "DerivedTypes";
 
-    public static Type[]? UnionCases(Type type)
+    public static Type[]? UnionCases(Type type) =>
+        UnionCases(type, AttributeUtils.GetCustomAttributesDataSafe(type));
+
+    internal static Type[]? UnionCases(Type type, IReadOnlyList<CustomAttributeData> attributes)
     {
-        if (FindAttribute(type, UnionAttribute) == null) return null;
+        if (AttributeUtils.FindAttribute(attributes, UnionAttribute) == null) return null;
         return Safe(() => type.GetConstructors(BindingFlags.Public | BindingFlags.Instance)
             .Select(constructor => constructor.GetParameters())
             .Where(parameters => parameters.Length == 1)
@@ -21,15 +24,27 @@ public static class CompilerTypeShapes
     }
 
     public static Type[]? ClosedDerivedTypes(Type type) =>
-        FindAttribute(type, IsClosedTypeAttribute)?.NamedArguments
+        ClosedDerivedTypes(AttributeUtils.GetCustomAttributesDataSafe(type));
+
+    internal static Type[]? ClosedDerivedTypes(IReadOnlyList<CustomAttributeData> attributes)
+    {
+        var attribute = AttributeUtils.FindAttribute(attributes, IsClosedTypeAttribute);
+        if (attribute == null) return null;
+
+        return Safe(() => attribute.NamedArguments
             .Where(argument => argument.MemberName == DerivedTypesArgument)
             .Select(argument => argument.TypedValue.Value)
             .OfType<ReadOnlyCollection<CustomAttributeTypedArgument>>()
             .SelectMany(values => values.Select(value => value.Value).OfType<Type>())
-            .ToArray();
+            .Distinct()
+            .ToArray());
+    }
 
-    private static CustomAttributeData? FindAttribute(Type type, string attributeName) =>
-        Safe(() => type.GetCustomAttributesData().FirstOrDefault(a => a.AttributeType.FullName == attributeName));
+    internal static bool HasUnionAttribute(IReadOnlyList<CustomAttributeData> attributes) =>
+        AttributeUtils.FindAttribute(attributes, UnionAttribute) != null;
+
+    internal static bool HasClosedAttribute(IReadOnlyList<CustomAttributeData> attributes) =>
+        AttributeUtils.FindAttribute(attributes, IsClosedTypeAttribute) != null;
 
     private static T? Safe<T>(Func<T?> read) where T : class
     {
