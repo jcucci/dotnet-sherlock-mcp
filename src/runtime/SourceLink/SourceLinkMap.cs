@@ -19,7 +19,8 @@ public sealed class SourceLinkMap
             var entries = documents.EnumerateObject()
                 .Where(entry => entry.Value.ValueKind == JsonValueKind.String)
                 .Select(entry => ToEntry(entry.Name, entry.Value.GetString()!))
-                .OrderByDescending(entry => entry.Key.Length)
+                .OrderBy(entry => entry.IsPrefix)
+                .ThenByDescending(entry => entry.Key.Length)
                 .ToArray();
             return new SourceLinkMap(entries);
         }
@@ -40,10 +41,13 @@ public sealed class SourceLinkMap
             }
 
             if (documentPath.StartsWith(key, StringComparison.OrdinalIgnoreCase))
-                return url.Replace("*", documentPath[key.Length..].Replace('\\', '/'), StringComparison.Ordinal);
+                return url.Replace("*", EscapeRelativePath(documentPath[key.Length..]), StringComparison.Ordinal);
         }
         return null;
     }
+
+    private static string EscapeRelativePath(string relativePath) =>
+        string.Join('/', relativePath.Replace('\\', '/').Split('/').Select(Uri.EscapeDataString));
 
     private static (string Key, string Url, bool IsPrefix) ToEntry(string key, string url) =>
         key.EndsWith('*') ? (key[..^1], url, true) : (key, url, false);

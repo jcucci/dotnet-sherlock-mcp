@@ -83,7 +83,7 @@ builder.Services
     .AddSingleton<IDecompilerService, DecompilerService>()
     .AddSingleton<ISourceFetcher>(services => new SourceFetcher(
         services.GetRequiredService<RuntimeOptions>(),
-        new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false }) { Timeout = Timeout.InfiniteTimeSpan }))
+        SourceFetcher.CreateHttpClient()))
     .AddSingleton<IOriginalSourceService, OriginalSourceService>()
     .AddSingleton<ISearchService, SearchService>()
     .AddSingleton<IApiDiffService, ApiDiffService>()

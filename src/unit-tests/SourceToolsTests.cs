@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.CodeAnalysis.Text;
 using Sherlock.MCP.Runtime;
 using Sherlock.MCP.Runtime.Decompilation;
 using Sherlock.MCP.Runtime.Inspection;
@@ -276,6 +277,197 @@ public class SourceToolsTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Source(SubjectName, nameof(SourceSubject.Add), cancellationToken: cts.Token));
     }
 
+    [Fact]
+    public async Task GetMemberSource_ReadsAssemblyAndPdbOpenedForReadWrite()
+    {
+        var assembly = PdbFixtures.Emit(PdbKind.SideBySide);
+        var pdbPath = Path.ChangeExtension(assembly.AssemblyPath, ".pdb");
+        using var dllLock = new FileStream(assembly.AssemblyPath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+        using var pdbLock = new FileStream(pdbPath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+        var handler = new FakeHandler(_ => Ok(assembly.DocumentBytes));
+
+        var data = Data(await Source(WidgetName, "Spin", assemblyPath: assembly.AssemblyPath, handler: handler));
+
+        Assert.Equal(SourceOrigins.SourceLink, data.GetProperty("origin").GetString());
+        Assert.Contains("// the original comment", data.GetProperty("source").GetString());
+    }
+
+    [Fact]
+    public async Task GetMemberSource_IteratorPropertyGetterUsesStateMachineBody()
+    {
+        var assembly = PdbFixtures.Emit(PdbKind.Embedded, embedSource: true, documents: new Dictionary<string, string>
+        {
+            ["Sequence.cs"] = """
+                using System.Collections.Generic;
+
+                namespace Acme.Widgets;
+
+                public class Sequence
+                {
+                    public IEnumerable<int> Numbers
+                    {
+                        get
+                        {
+                            // iterator property comment
+                            yield return 1;
+                            yield return 2;
+                        }
+                    }
+                }
+                """
+        });
+
+        var data = Data(await Source("Acme.Widgets.Sequence", "Numbers", assemblyPath: assembly.AssemblyPath));
+
+        Assert.Equal(SourceOrigins.Embedded, data.GetProperty("origin").GetString());
+        var source = data.GetProperty("source").GetString()!;
+        Assert.Contains("// iterator property comment", source);
+        Assert.Contains("yield return 1;", source);
+    }
+
+    [Theory]
+    [InlineData(new byte[0])]
+    [InlineData(new byte[] { 1, 2, 3 })]
+    [InlineData(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF })]
+    public void DecodeEmbeddedSourceBlob_RejectsTruncatedAndInvalidBlobs(byte[] bytes) =>
+        Assert.Null(PdbSourceLocator.DecodeEmbeddedSourceBlob(bytes));
+
+    [Theory]
+    [InlineData(SourceHashAlgorithm.Sha384)]
+    [InlineData(SourceHashAlgorithm.Sha512)]
+    public async Task GetMemberSource_SupportsSha384AndSha512Checksums(SourceHashAlgorithm algorithm)
+    {
+        var embedded = PdbFixtures.Emit(PdbKind.Embedded, embedSource: true, hashAlgorithm: algorithm);
+        var sideBySide = PdbFixtures.Emit(PdbKind.SideBySide, hashAlgorithm: algorithm);
+
+        var embeddedData = Data(await Source(WidgetName, "Spin", assemblyPath: embedded.AssemblyPath));
+        var fetchedData = Data(await Source(
+            WidgetName, "Spin", assemblyPath: sideBySide.AssemblyPath,
+            handler: new FakeHandler(_ => Ok(sideBySide.DocumentBytes))));
+
+        Assert.Equal(SourceOrigins.Embedded, embeddedData.GetProperty("origin").GetString());
+        Assert.Contains("// the original comment", embeddedData.GetProperty("source").GetString());
+        Assert.Equal(SourceOrigins.SourceLink, fetchedData.GetProperty("origin").GetString());
+        Assert.Contains("// the original comment", fetchedData.GetProperty("source").GetString());
+    }
+
+    [Fact]
+    public async Task GetMemberSource_PicksCorrectMemberWhenMultipleMembersShareALine()
+    {
+        var assembly = PdbFixtures.Emit(PdbKind.Embedded, embedSource: true, documents: new Dictionary<string, string>
+        {
+            ["Compact.cs"] = """
+                namespace Acme.Widgets;
+
+                public class Compact
+                {
+                    public int First() => 1; public int Second() => 2;
+
+                    public int Alpha()
+                    {
+                        return 10;
+                    } public int Beta() {
+                        return 20;
+                    }
+                }
+                """
+        });
+
+        var first = Data(await Source("Acme.Widgets.Compact", "First", assemblyPath: assembly.AssemblyPath)).GetProperty("source").GetString()!;
+        var second = Data(await Source("Acme.Widgets.Compact", "Second", assemblyPath: assembly.AssemblyPath)).GetProperty("source").GetString()!;
+        var alpha = Data(await Source("Acme.Widgets.Compact", "Alpha", assemblyPath: assembly.AssemblyPath)).GetProperty("source").GetString()!;
+        var beta = Data(await Source("Acme.Widgets.Compact", "Beta", assemblyPath: assembly.AssemblyPath)).GetProperty("source").GetString()!;
+
+        Assert.Equal("public int First() => 1;", first);
+        Assert.Equal("public int Second() => 2;", second);
+        Assert.Contains("return 10;", alpha);
+        Assert.DoesNotContain("Beta", alpha);
+        Assert.Contains("return 20;", beta);
+        Assert.DoesNotContain("return 10;", beta);
+    }
+
+    [Fact]
+    public async Task OriginalSourceService_ParsesDocumentOnceAcrossMultipleOverloads()
+    {
+        var assembly = PdbFixtures.Emit(PdbKind.Embedded, embedSource: true, documents: new Dictionary<string, string>
+        {
+            ["Overloads.cs"] = """
+                namespace Acme.Widgets;
+
+                public class Formatter
+                {
+                    public string Format(int a) => a.ToString();
+
+                    public string Format(string a) => a;
+
+                    public string Format(string a, int count) => $"{a}:{count}";
+                }
+                """
+        });
+        using var lease = Contexts.Acquire(assembly.AssemblyPath);
+        var type = lease.Assembly.GetType("Acme.Widgets.Formatter")!;
+        var members = type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(m => m.Name == "Format")
+            .Cast<MemberInfo>()
+            .ToArray();
+        var parseCount = 0;
+        var service = new OriginalSourceService(
+            new SourceFetcher(new RuntimeOptions { StateDirectory = TestHandles.NewStateDirectory() }, new HttpClient()),
+            text =>
+            {
+                parseCount++;
+                return ParsedSourceDocument.Parse(text);
+            });
+
+        var sources = await service.GetSourcesAsync(assembly.AssemblyPath, members);
+
+        Assert.Equal(3, sources.Count);
+        Assert.Equal(1, parseCount);
+        Assert.All(sources, s => Assert.Equal(SourceOrigins.Embedded, s.Origin));
+    }
+
+    [Fact]
+    public async Task OriginalSourceService_FetchesDistinctPartialFilesConcurrently()
+    {
+        var partA = "namespace Acme.Widgets;\n\npublic partial class Split\n{\n    public string Run(int a) => a.ToString();\n}\n";
+        var partB = "namespace Acme.Widgets;\n\npublic partial class Split\n{\n    public string Run(string b) => b;\n}\n";
+        var assembly = PdbFixtures.Emit(PdbKind.SideBySide, documents: new Dictionary<string, string>
+        {
+            ["PartA.cs"] = partA,
+            ["PartB.cs"] = partB
+        });
+        using var lease = Contexts.Acquire(assembly.AssemblyPath);
+        var type = lease.Assembly.GetType("Acme.Widgets.Split")!;
+        var members = type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(m => m.Name == "Run")
+            .Cast<MemberInfo>()
+            .ToArray();
+
+        var arrived = 0;
+        var bothArrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var bytesByFile = new Dictionary<string, byte[]>
+        {
+            ["PartA.cs"] = Encoding.UTF8.GetBytes(partA),
+            ["PartB.cs"] = Encoding.UTF8.GetBytes(partB)
+        };
+        var handler = new AsyncFakeHandler(async (request, ct) =>
+        {
+            if (Interlocked.Increment(ref arrived) == 2)
+                bothArrived.TrySetResult();
+            await bothArrived.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+            var fileName = Path.GetFileName(request.RequestUri!.AbsolutePath);
+            return Ok(bytesByFile[fileName]);
+        });
+        var options = new RuntimeOptions { StateDirectory = TestHandles.NewStateDirectory() };
+        var service = new OriginalSourceService(new SourceFetcher(options, new HttpClient(handler)));
+
+        var sources = await service.GetSourcesAsync(assembly.AssemblyPath, members);
+
+        Assert.Equal(2, sources.Count);
+        Assert.Equal(2, arrived);
+        Assert.All(sources, s => Assert.Equal(SourceOrigins.SourceLink, s.Origin));
+    }
+
     private static async Task<string> Source(
         string typeName, string memberName, string? assemblyPath = null, FakeHandler? handler = null, RuntimeOptions? options = null,
         ToolMiddleware? middleware = null, int maxLines = 400, CancellationToken cancellationToken = default)
@@ -309,4 +501,10 @@ internal sealed class FakeHandler(Func<HttpRequestMessage, HttpResponseMessage> 
         Requests.Add(request.RequestUri!);
         return Task.FromResult(respond(request));
     }
+}
+
+internal sealed class AsyncFakeHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        respond(request, cancellationToken);
 }

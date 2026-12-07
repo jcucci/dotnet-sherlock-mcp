@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Reflection;
 using System.Reflection.Metadata;
@@ -23,7 +24,7 @@ public static class PdbSourceLocator
     public static PdbLookup Locate(string assemblyPath, IReadOnlyList<MemberInfo> members, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var stream = File.OpenRead(assemblyPath);
+        using var stream = OpenReadShared(assemblyPath);
         using var pe = new PEReader(stream);
         using var provider = OpenPdb(pe, assemblyPath);
         if (provider == null)
@@ -54,15 +55,26 @@ public static class PdbSourceLocator
         }
     }
 
-    private static Stream? OpenIfExists(string path) => File.Exists(path) ? File.OpenRead(path) : null;
+    private static Stream? OpenIfExists(string path) => File.Exists(path) ? OpenReadShared(path) : null;
+
+    private static FileStream OpenReadShared(string path) =>
+        new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
 
     private static SourceLinkMap? ReadSourceLink(MetadataReader reader)
     {
         foreach (var handle in reader.GetCustomDebugInformation(EntityHandle.ModuleDefinition))
         {
             var info = reader.GetCustomDebugInformation(handle);
-            if (reader.GetGuid(info.Kind) == SourceLinkKind)
+            if (reader.GetGuid(info.Kind) != SourceLinkKind) continue;
+            if (info.Value.IsNil) return null;
+            try
+            {
                 return SourceLinkMap.Parse(Encoding.UTF8.GetString(reader.GetBlobBytes(info.Value)));
+            }
+            catch (BadImageFormatException)
+            {
+                return null;
+            }
         }
         return null;
     }
@@ -89,7 +101,8 @@ public static class PdbSourceLocator
             document,
             StartLine: inDocument.Min(point => point.StartLine),
             EndLine: inDocument.Max(point => point.EndLine),
-            AnchorLine: anchor.StartLine);
+            AnchorLine: anchor.StartLine,
+            AnchorColumn: anchor.StartColumn);
     }
 
     private static SequencePoint[] SequencePoints(MetadataReader reader, MethodBase method)
@@ -107,8 +120,12 @@ public static class PdbSourceLocator
     private static IEnumerable<MethodBase> MethodsOf(MemberInfo member) => member switch
     {
         MethodBase method => WithStateMachine(method),
-        PropertyInfo property => new[] { Safe(() => property.GetGetMethod(true)), Safe(() => property.GetSetMethod(true)) }.OfType<MethodBase>(),
-        EventInfo evt => new[] { Safe(() => evt.GetAddMethod(true)), Safe(() => evt.GetRemoveMethod(true)), Safe(() => evt.GetRaiseMethod(true)) }.OfType<MethodBase>(),
+        PropertyInfo property => new[] { Safe(() => property.GetGetMethod(true)), Safe(() => property.GetSetMethod(true)) }
+            .OfType<MethodBase>()
+            .SelectMany(WithStateMachine),
+        EventInfo evt => new[] { Safe(() => evt.GetAddMethod(true)), Safe(() => evt.GetRemoveMethod(true)), Safe(() => evt.GetRaiseMethod(true)) }
+            .OfType<MethodBase>()
+            .SelectMany(WithStateMachine),
         _ => []
     };
 
@@ -146,15 +163,35 @@ public static class PdbSourceLocator
         {
             var info = reader.GetCustomDebugInformation(cdiHandle);
             if (reader.GetGuid(info.Kind) != EmbeddedSourceKind) continue;
+            if (info.Value.IsNil) return null;
 
-            var blob = reader.GetBlobReader(info.Value);
-            var format = blob.ReadInt32();
-            if (format < 0 || blob.RemainingBytes > SourceDocument.MaxBytes) return null;
-            var bytes = blob.ReadBytes(blob.RemainingBytes);
-            return format > 0 ? Inflate(bytes, format) : bytes;
+            try
+            {
+                var blob = reader.GetBlobReader(info.Value);
+                if (blob.RemainingBytes < sizeof(int)) return null;
+                var format = blob.ReadInt32();
+                if (format < 0 || blob.RemainingBytes > SourceDocument.MaxBytes) return null;
+                return DecodeEmbeddedPayload(format, blob.ReadBytes(blob.RemainingBytes));
+            }
+            catch (BadImageFormatException)
+            {
+                return null;
+            }
         }
         return null;
     }
+
+    internal static byte[]? DecodeEmbeddedSourceBlob(ReadOnlySpan<byte> blob)
+    {
+        if (blob.Length < sizeof(int)) return null;
+        var format = BinaryPrimitives.ReadInt32LittleEndian(blob);
+        var payload = blob[sizeof(int)..];
+        if (format < 0 || payload.Length > SourceDocument.MaxBytes) return null;
+        return DecodeEmbeddedPayload(format, payload.ToArray());
+    }
+
+    private static byte[]? DecodeEmbeddedPayload(int format, byte[] payload) =>
+        format > 0 ? Inflate(payload, format) : payload;
 
     internal static byte[]? Inflate(byte[] compressed, int uncompressedSize)
     {
