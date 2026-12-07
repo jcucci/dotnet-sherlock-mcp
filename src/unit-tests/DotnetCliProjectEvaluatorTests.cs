@@ -85,6 +85,58 @@ public class DotnetCliProjectEvaluatorTests
         Assert.False(string.IsNullOrWhiteSpace(result.FailureReason));
     }
 
+    [Theory]
+    [InlineData("Debug;CustomBeforeMicrosoftCommonProps=/tmp/evil.props")]
+    [InlineData("Debug,CustomBeforeMicrosoftCommonProps=/tmp/evil.props")]
+    [InlineData("Debug=Release")]
+    [InlineData("Debug\nCustomBeforeMicrosoftCommonProps=/tmp/evil.props")]
+    [InlineData("Debug\r\nCustomBeforeMicrosoftCommonProps=/tmp/evil.props")]
+    [InlineData("Debug\0Injected")]
+    [InlineData("Debug\" ;Injected=1")]
+    public async Task EvaluateAsync_InvalidGlobalPropertyValue_ThrowsArgumentException(string value)
+    {
+        var evaluator = new DotnetCliProjectEvaluator(locateDotnet: () => throw new InvalidOperationException("should not locate dotnet"));
+        var globalProperties = new Dictionary<string, string> { ["Configuration"] = value };
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            evaluator.EvaluateAsync("/nowhere/App.csproj", globalProperties, ["TargetDir"], []));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("1Invalid")]
+    [InlineData("Config;Evil")]
+    [InlineData("Config=Evil")]
+    [InlineData("Config\nEvil")]
+    public async Task EvaluateAsync_InvalidGlobalPropertyName_ThrowsArgumentException(string name)
+    {
+        var evaluator = new DotnetCliProjectEvaluator(locateDotnet: () => throw new InvalidOperationException("should not locate dotnet"));
+        var globalProperties = new Dictionary<string, string> { [name] = "Debug" };
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            evaluator.EvaluateAsync("/nowhere/App.csproj", globalProperties, ["TargetDir"], []));
+    }
+
+    [Fact]
+    public void BuildStartInfo_ValidGlobalProperties_BuildsPropertyArguments()
+    {
+        var globalProperties = new Dictionary<string, string>
+        {
+            ["Configuration"] = "Release_x64",
+            ["TargetFramework"] = "net10.0-windows10.0.19041.0"
+        };
+
+        var startInfo = DotnetCliProjectEvaluator.BuildStartInfo(
+            "dotnet",
+            "/tmp/App.csproj",
+            globalProperties,
+            ["TargetDir", "TargetPath"],
+            []);
+
+        Assert.Contains("-property:Configuration=Release_x64", startInfo.ArgumentList);
+        Assert.Contains("-property:TargetFramework=net10.0-windows10.0.19041.0", startInfo.ArgumentList);
+    }
+
     [Fact]
     public async Task AnalyzeProject_WithRealSdk_HonoursDirectoryBuildPropsAndCentralPackageManagement()
     {

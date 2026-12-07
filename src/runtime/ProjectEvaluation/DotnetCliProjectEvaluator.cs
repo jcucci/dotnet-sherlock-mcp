@@ -12,6 +12,7 @@ public sealed class DotnetCliProjectEvaluator : IProjectEvaluator
 
     private const int MaxReasonLength = 300;
     private static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(60);
+    private static readonly char[] DisallowedPropertyValueChars = [';', ',', '=', '"'];
 
     private readonly TimeSpan _timeout;
     private readonly Func<string?> _locateDotnet;
@@ -30,6 +31,7 @@ public sealed class DotnetCliProjectEvaluator : IProjectEvaluator
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        ValidateInputs(globalProperties, properties, items);
         var dotnet = _locateDotnet();
         if (dotnet is null)
             return ProjectEvaluationResult.Failed(SdkNotFoundReason);
@@ -108,13 +110,31 @@ public sealed class DotnetCliProjectEvaluator : IProjectEvaluator
             .FirstOrDefault(File.Exists);
     }
 
-    private static ProcessStartInfo BuildStartInfo(
+    internal static void ValidateGlobalProperty(string name, string value)
+    {
+        ValidatePropertyName(name, nameof(name));
+        if (value is null)
+            throw new ArgumentException($"Global property '{name}' value must not be null.", nameof(value));
+        if (value.IndexOfAny(DisallowedPropertyValueChars) >= 0 || value.Any(char.IsControl))
+            throw new ArgumentException(
+                $"Global property '{name}' contains disallowed characters. Values must not contain ';', ',', '=', '\"', or control characters.",
+                nameof(value));
+    }
+
+    internal static void ValidatePropertyName(string name, string paramName)
+    {
+        if (string.IsNullOrEmpty(name) || !IsValidPropertyNameStart(name[0]) || !name.Skip(1).All(IsValidPropertyNameChar))
+            throw new ArgumentException($"'{name}' is not a valid MSBuild property or item name.", paramName);
+    }
+
+    internal static ProcessStartInfo BuildStartInfo(
         string dotnet,
         string projectPath,
         IReadOnlyDictionary<string, string> globalProperties,
         IReadOnlyList<string> properties,
         IReadOnlyList<string> items)
     {
+        ValidateInputs(globalProperties, properties, items);
         var fullPath = Path.GetFullPath(projectPath);
         var startInfo = new ProcessStartInfo(dotnet)
         {
@@ -143,6 +163,23 @@ public sealed class DotnetCliProjectEvaluator : IProjectEvaluator
         startInfo.Environment["MSBUILDDISABLENODEREUSE"] = "1";
         return startInfo;
     }
+
+    private static void ValidateInputs(
+        IReadOnlyDictionary<string, string> globalProperties,
+        IReadOnlyList<string> properties,
+        IReadOnlyList<string> items)
+    {
+        foreach (var (name, value) in globalProperties)
+            ValidateGlobalProperty(name, value);
+        foreach (var property in properties)
+            ValidatePropertyName(property, nameof(properties));
+        foreach (var item in items)
+            ValidatePropertyName(item, nameof(items));
+    }
+
+    private static bool IsValidPropertyNameStart(char ch) => char.IsAsciiLetter(ch) || ch == '_';
+
+    private static bool IsValidPropertyNameChar(char ch) => char.IsAsciiLetterOrDigit(ch) || ch is '_' or '-';
 
     private static IEnumerable<string> ForceJsonOutput(IReadOnlyList<string> properties, IReadOnlyList<string> items) =>
         properties.Count + items.Count >= 2 ? properties : properties.Append("MSBuildProjectFullPath");

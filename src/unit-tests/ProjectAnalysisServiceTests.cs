@@ -170,6 +170,105 @@ public class ProjectAnalysisServiceTests
     }
 
     [Fact]
+    public async Task ResolvePackageReferences_LowercasesVersion_ForCaseSensitiveNuGetCache()
+    {
+        using var temp = new TempDir();
+        using var cache = new TempDir();
+        SeedPackage(cache.Path, "PreRelease.Pkg", "1.0.0-beta.1", "net9.0");
+        using var _ = new EnvVar("NUGET_PACKAGES", cache.Path);
+
+        var projPath = Path.Combine(temp.Path, "App.csproj");
+        await File.WriteAllTextAsync(projPath, """
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="PreRelease.Pkg" Version="1.0.0-Beta.1" />
+  </ItemGroup>
+</Project>
+""");
+
+        var resolved = (await _service.ResolvePackageReferencesAsync(projPath)).Packages;
+        var package = Assert.Single(resolved);
+        Assert.True(package.IsResolved);
+        var assemblyPath = Assert.Single(package.AssemblyPaths);
+        Assert.EndsWith(Path.Combine("prerelease.pkg", "1.0.0-beta.1", "lib", "net9.0", "PreRelease.Pkg.dll"), assemblyPath);
+    }
+
+    [Theory]
+    [InlineData("../../outside", "1.0.0")]
+    [InlineData("Some.Pkg", "../../outside")]
+    [InlineData("Some/Pkg", "1.0.0")]
+    [InlineData("Some.Pkg", "1.0.0/../../outside")]
+    [InlineData("Some\\Pkg", "1.0.0")]
+    [InlineData("Some.Pkg", "")]
+    public async Task ResolvePackageReferences_RejectsPathTraversal_InPackageNameOrVersion(string name, string version)
+    {
+        using var root = new TempDir();
+        var cacheRoot = Path.Combine(root.Path, "cache", "packages");
+        Directory.CreateDirectory(cacheRoot);
+
+        // Seed an actual DLL outside cacheRoot so resolution would succeed if traversal were not blocked.
+        var outsideLib = Path.Combine(root.Path, "outside", "lib", "net9.0");
+        Directory.CreateDirectory(outsideLib);
+        await File.WriteAllBytesAsync(Path.Combine(outsideLib, "Evil.dll"), [0x4D, 0x5A]);
+        var outsideVersionLib = Path.Combine(root.Path, "outside", "1.0.0", "lib", "net9.0");
+        Directory.CreateDirectory(outsideVersionLib);
+        await File.WriteAllBytesAsync(Path.Combine(outsideVersionLib, "Evil.dll"), [0x4D, 0x5A]);
+
+        using var _ = new EnvVar("NUGET_PACKAGES", cacheRoot);
+
+        var projPath = Path.Combine(root.Path, "App.csproj");
+        await File.WriteAllTextAsync(projPath, $"""
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="{name}" Version="{version}" />
+  </ItemGroup>
+</Project>
+""");
+
+        var resolved = (await _service.ResolvePackageReferencesAsync(projPath)).Packages;
+        var package = Assert.Single(resolved);
+        Assert.False(package.IsResolved);
+        Assert.Empty(package.AssemblyPaths);
+    }
+
+    [Fact]
+    public async Task ResolvePackageReferences_RejectsRootedVersionPath()
+    {
+        using var root = new TempDir();
+        var cacheRoot = Path.Combine(root.Path, "cache");
+        Directory.CreateDirectory(cacheRoot);
+        var externalDir = Path.Combine(root.Path, "external");
+        var externalLib = Path.Combine(externalDir, "lib", "net9.0");
+        Directory.CreateDirectory(externalLib);
+        await File.WriteAllBytesAsync(Path.Combine(externalLib, "Evil.dll"), [0x4D, 0x5A]);
+
+        using var _ = new EnvVar("NUGET_PACKAGES", cacheRoot);
+
+        var projPath = Path.Combine(root.Path, "App.csproj");
+        await File.WriteAllTextAsync(projPath, $"""
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Some.Pkg" Version="{externalDir}" />
+  </ItemGroup>
+</Project>
+""");
+
+        var resolved = (await _service.ResolvePackageReferencesAsync(projPath)).Packages;
+        var package = Assert.Single(resolved);
+        Assert.False(package.IsResolved);
+        Assert.Empty(package.AssemblyPaths);
+    }
+
+    [Fact]
     public async Task GetProjectOutputPaths_Computes_Default_And_Custom()
     {
         using var temp = new TempDir();
