@@ -34,7 +34,7 @@
         "membersAdded": 2,
         "membersRemoved": 3,
         "membersChanged": 0,
-        "breaking": 9
+        "breaking": 10
       },
       "total": 13,
       "count": 13,
@@ -224,7 +224,7 @@
           "type": "Acme.Shapes.Token",
           "memberKind": null,
           "member": null,
-          "breaking": false,
+          "breaking": true,
           "signature": "public abstract class Acme.Shapes.Token",
           "reason": "no longer closed; switches over it are no longer exhaustive without a default arm",
           "leftSignature": "public closed class Acme.Shapes.Token",
@@ -232,7 +232,7 @@
           "reasons": [
             {
               "description": "no longer closed; switches over it are no longer exhaustive without a default arm",
-              "breaking": false
+              "breaking": true
             }
           ]
         },

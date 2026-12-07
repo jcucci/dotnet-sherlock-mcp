@@ -32,8 +32,8 @@
         "typesRemoved": 2,
         "typesChanged": 3,
         "membersAdded": 10,
-        "membersRemoved": 5,
-        "membersChanged": 15,
+        "membersRemoved": 4,
+        "membersChanged": 16,
         "breaking": 21
       },
       "total": 36,
@@ -191,19 +191,19 @@
           ]
         },
         {
-          "change": "removed",
+          "change": "changed",
           "scope": "member",
           "type": "Acme.Lib.Derived",
           "memberKind": "method",
           "member": "Promoted",
           "breaking": false,
-          "signature": "public void Promoted()",
-          "reason": "no longer declared here but still inherited from a base type; callers are unaffected",
+          "signature": "public override void Promoted()",
+          "reason": "became virtual",
           "leftSignature": "public void Promoted()",
-          "rightSignature": null,
+          "rightSignature": "public override void Promoted()",
           "reasons": [
             {
-              "description": "no longer declared here but still inherited from a base type; callers are unaffected",
+              "description": "became virtual",
               "breaking": false
             }
           ]

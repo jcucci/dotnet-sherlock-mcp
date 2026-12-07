@@ -408,7 +408,7 @@ public class MemberAnalysisService : IMemberAnalysisService
         catch { return null; }
     }
 
-    private static string FormatDefaultLiteral(object? value, Type? parameterType)
+    internal static string FormatDefaultLiteral(object? value, Type? parameterType)
     {
         if (value is null) return "null";
         if (value is bool b) return b ? "true" : "false";

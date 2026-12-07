@@ -104,6 +104,54 @@ public class ApiDiffToolTests
     }
 
     [Fact]
+    public async Task Pagination_ReusesCachedDiffAcrossPagesAndProjections()
+    {
+        var counting = new CountingApiDiffService(new ApiDiffService(Contexts));
+        var middleware = TestMiddleware.Fresh;
+        string? token = null;
+        var pages = 0;
+        do
+        {
+            var result = await ApiDiffTools.CompareApiSurface(
+                counting, new ProjectAnalysisService(), middleware, Options, TestHandles.Registry,
+                Pair.LeftPath, Pair.RightPath, projection: "full", maxItems: 4, continuationToken: token);
+            token = Data(result).GetProperty("nextToken").GetString();
+            pages++;
+        } while (token != null);
+
+        await ApiDiffTools.CompareApiSurface(
+            counting, new ProjectAnalysisService(), middleware, Options, TestHandles.Registry,
+            Pair.LeftPath, Pair.RightPath, projection: "summary");
+        await ApiDiffTools.CompareApiSurface(
+            counting, new ProjectAnalysisService(), middleware, Options, TestHandles.Registry,
+            Pair.LeftPath, Pair.RightPath, projection: "full", breakingOnly: true);
+
+        Assert.True(pages > 2);
+        Assert.Equal(1, counting.Calls);
+    }
+
+    private sealed class CountingApiDiffService : IApiDiffService
+    {
+        private readonly IApiDiffService _inner;
+
+        public CountingApiDiffService(IApiDiffService inner) => _inner = inner;
+
+        public int Calls { get; private set; }
+
+        public ApiDiffResult Compare(
+            string leftAssemblyPath,
+            IReadOnlyList<string>? leftSearchDirectories,
+            string rightAssemblyPath,
+            IReadOnlyList<string>? rightSearchDirectories,
+            string? namespacePrefix = null,
+            CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return _inner.Compare(leftAssemblyPath, leftSearchDirectories, rightAssemblyPath, rightSearchDirectories, namespacePrefix, cancellationToken);
+        }
+    }
+
+    [Fact]
     public async Task ContinuationToken_FromAnotherProjection_IsRejected()
     {
         var token = Data(await Compare(Pair.LeftPath, Pair.RightPath, projection: "full", maxItems: 2)).GetProperty("nextToken").GetString();

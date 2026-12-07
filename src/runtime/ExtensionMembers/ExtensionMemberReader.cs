@@ -22,13 +22,16 @@ public sealed record ExtensionReceiver(Type Type, string? Name, IReadOnlyList<Ty
     {
         var attributes = parameter.GenericParameterAttributes;
         var isStruct = (attributes & GenericParameterAttributes.NotNullableValueTypeConstraint) != 0;
+        var isUnmanaged = isStruct && AttributeUtils.HasAttribute(parameter, "System.Runtime.CompilerServices.IsUnmanagedAttribute");
         var names = new List<string>();
         if ((attributes & GenericParameterAttributes.ReferenceTypeConstraint) != 0) names.Add("class");
-        if (isStruct) names.Add("struct");
+        if (isUnmanaged) names.Add("unmanaged");
+        else if (isStruct) names.Add("struct");
         names.AddRange(parameter.GetGenericParameterConstraints()
             .Where(c => c.FullName != "System.ValueType")
             .Select(TypeNameFormatter.FriendlyName));
         if ((attributes & GenericParameterAttributes.DefaultConstructorConstraint) != 0 && !isStruct) names.Add("new()");
+        if ((attributes & GenericParameterAttributes.AllowByRefLike) != 0) names.Add("allows ref struct");
         return names;
     }
 }

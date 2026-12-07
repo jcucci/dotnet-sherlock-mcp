@@ -135,13 +135,13 @@ public class UnionAndClosedTypeTests
     }
 
     [Fact]
-    public void ApiDiff_NoLongerClosed_IsNotBreaking()
+    public void ApiDiff_NoLongerClosed_IsBreaking()
     {
         var change = TypeChange("Acme.Shapes.Token");
 
         var reason = Assert.Single(change.Reasons);
         Assert.StartsWith("no longer closed", reason.Description, StringComparison.Ordinal);
-        Assert.False(change.Breaking);
+        Assert.True(change.Breaking);
     }
 
     [Fact]
