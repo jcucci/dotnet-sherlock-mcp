@@ -23,8 +23,10 @@ public static class ToolGroups
             ["analyze_type", "get_all_type_members", "get_type_methods", "get_type_properties", "get_type_fields", "get_type_events", "get_type_constructors"])
     ];
 
-    public static ToolGroup? TryGet(string name) =>
-        All.FirstOrDefault(group => string.Equals(group.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
+    public static ToolGroup? TryGet(string? name) =>
+        string.IsNullOrWhiteSpace(name)
+            ? null
+            : All.FirstOrDefault(group => string.Equals(group.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
 
     public static ToolGroup? GroupOf(string toolName) =>
         All.FirstOrDefault(group => group.Tools.Contains(toolName, StringComparer.Ordinal));

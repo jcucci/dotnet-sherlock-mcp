@@ -61,19 +61,15 @@ public static class ApiDiffTools
             var normalizedNamespace = string.IsNullOrWhiteSpace(namespaceFilter) ? null : namespaceFilter.Trim();
             var saltSeed = CacheKeyHelper.Build(
                 "api.compare.salt", leftScope.Stamp, rightScope.Stamp, normalizedNamespace, breakingOnly, normalizedProjection);
+            if (!PageRequest.TryCreate(runtimeOptions, ToolName, saltSeed, maxItems, continuationToken, out var paging, out var pagingError))
+                return ToolResponse.Result(pagingError!);
+
             var cacheKey = CacheKeyHelper.Build(
                 "api.compare", leftScope.Stamp, rightScope.Stamp, leftSide.Source, rightSide.Source, leftSide.PackageId, leftSide.PackageVersion,
-                rightSide.PackageId, rightSide.PackageVersion, normalizedNamespace, breakingOnly, normalizedProjection, maxItems, continuationToken);
+                rightSide.PackageId, rightSide.PackageVersion, normalizedNamespace, breakingOnly, normalizedProjection, paging.PageSize, paging.Offset);
 
             return ToolResponse.Result(middleware.Execute(cacheKey, () =>
             {
-                var pageSize = Math.Max(1, maxItems ?? runtimeOptions.GetMaxItemsForTool(ToolName));
-                var salt = TokenHelper.MakeSalt(saltSeed);
-                var offset = 0;
-                if (!string.IsNullOrWhiteSpace(continuationToken)
-                    && (!TokenHelper.TryParse(continuationToken!, out offset, out var parsedSalt) || parsedSalt != salt || offset < 0))
-                    return JsonHelpers.Error("InvalidContinuationToken", "The continuation token is invalid or expired.");
-
                 var diff = apiDiff.Compare(
                     leftSide.AssemblyPath, leftScope.SearchDirectories, rightSide.AssemblyPath, rightScope.SearchDirectories,
                     normalizedNamespace, cancellationToken);
@@ -81,9 +77,8 @@ public static class ApiDiffTools
                 var listed = diff.Changes
                     .Where(change => change.Breaking || (normalizedProjection == "full" && !breakingOnly))
                     .ToArray();
-                var page = listed.Skip(offset).Take(pageSize).ToArray();
-                var nextOffset = offset + page.Length;
-                var nextToken = nextOffset < listed.Length ? TokenHelper.Make(nextOffset, salt) : null;
+                var page = listed.Skip(paging.Offset).Take(paging.PageSize).ToArray();
+                var nextToken = paging.NextToken(page.Length, listed.Length);
 
                 object changes = normalizedProjection == "summary"
                     ? page.Select(SummaryItem).ToArray()
@@ -105,8 +100,8 @@ public static class ApiDiffTools
                     changes
                 };
 
-                return ResponseSizeHelper.ValidateResponseSize(result, ToolName)
-                    ?? JsonHelpers.Envelope("api.compare", result);
+                var envelope = JsonHelpers.Envelope("api.compare", result);
+                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, ToolName) ?? envelope;
             }, noCache));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

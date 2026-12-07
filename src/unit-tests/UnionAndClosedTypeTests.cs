@@ -46,7 +46,7 @@ public class UnionAndClosedTypeTests
     [Fact]
     public void TypeList_Summary_FlagsOnlyUnionsAndClosedTypes()
     {
-        var result = TypeAnalysisTools.GetTypesFromAssembly(TypeAnalysis, TestMiddleware.Fresh, TestHandles.Registry, assemblyPath: AssemblyPath, noCache: true);
+        var result = TypeAnalysisTools.GetTypesFromAssembly(TypeAnalysis, TestMiddleware.Fresh, new RuntimeOptions(), TestHandles.Registry, assemblyPath: AssemblyPath, noCache: true);
         var types = JsonElement.Parse(result.Text()).GetProperty("data").GetProperty("types").EnumerateArray()
             .ToDictionary(t => t.GetProperty("FullName").GetString()!);
 

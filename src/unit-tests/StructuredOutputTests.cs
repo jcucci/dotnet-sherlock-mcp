@@ -151,7 +151,7 @@ public class StructuredOutputTests
         nameof(SearchTools.SearchMembers) =>
             SearchTools.SearchMembers(new SearchService(), Middleware, Options, TestHandles.Registry, assemblyPath: TestAssemblyPath, nameContains: "Method", noCache: true),
         nameof(TypeAnalysisTools.GetTypesFromAssembly) =>
-            TypeAnalysisTools.GetTypesFromAssembly(new TypeAnalysisService(), TestMiddleware.Fresh, TestHandles.Registry, assemblyPath: TestAssemblyPath, maxItems: 10, projection: projection),
+            TypeAnalysisTools.GetTypesFromAssembly(new TypeAnalysisService(), TestMiddleware.Fresh, Options, TestHandles.Registry, assemblyPath: TestAssemblyPath, maxItems: 10, projection: projection),
         nameof(TypeAnalysisTools.GetTypeInfo) =>
             TypeAnalysisTools.GetTypeInfo(new TypeAnalysisService(), Contexts, TestMiddleware.Fresh, TestHandles.Registry, assemblyPath: TestAssemblyPath, typeName: typeof(TestSampleClass).FullName!),
         nameof(MemberAnalysisTools.GetTypeMethods) =>

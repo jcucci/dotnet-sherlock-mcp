@@ -6,10 +6,8 @@
     "kind": "runtime.options",
     "version": "1.0.0",
     "data": {
-      "searchRoots": [],
       "defaultMaxItems": 50,
       "cacheTtlSeconds": 300,
-      "includeNonPublicByDefault": false,
       "maxLoadedAssemblies": 64,
       "maxCachedResponses": 256,
       "maxAssemblyHandles": 256,

@@ -25,6 +25,7 @@ public static class TypeAnalysisTools
     public static CallToolResult GetTypesFromAssembly(
         ITypeAnalysisService typeAnalysis,
         ToolMiddleware middleware,
+        RuntimeOptions runtimeOptions,
         IAssemblyHandleRegistry handles,
         [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
         [Description("Handle returned by open_assembly; pass instead of assemblyPath. The additionalAssemblies it was opened with are used as dependency folders, exactly as if passed here, so resource_link blocks are omitted.")] string? assemblyHandle = null,
@@ -63,37 +64,25 @@ public static class TypeAnalysisTools
                     .ToArray();
             }
 
-            var pageSize = Math.Max(1, maxItems ?? 50);
+            var scopeStamp = CacheKeyHelper.AssemblyScopeStamp(scopePaths);
             var dependencyScope = searchDirectories is { Length: > 0 }
                 ? string.Join("|", searchDirectories.OrderBy(d => d, PathComparers.Comparer))
                 : "";
-            var saltSeed = $"types_from_assembly_{CacheKeyHelper.AssemblyStamp(assemblyPath)}_{pageSize}_{dependencyScope}";
+            var saltSeed = CacheKeyHelper.Build("type.list.salt", scopeStamp, dependencyScope);
+            if (!PageRequest.TryCreate(
+                runtimeOptions, "get_types_from_assembly", saltSeed, maxItems, continuationToken,
+                out var paging, out var pagingError, skip: skip))
+                return ToolResponse.Result(pagingError!);
 
             var cacheKey = CacheKeyHelper.Build(
                 "type.list",
-                CacheKeyHelper.AssemblyScopeStamp(scopePaths), dependencyScope, maxItems, skip, continuationToken, normalizedProjection);
+                scopeStamp, dependencyScope, paging.PageSize, paging.Offset, normalizedProjection);
 
             return middleware.Execute(cacheKey, () =>
             {
                 var allTypes = typeAnalysis.GetTypesFromAssembly(assemblyPath, searchDirectories);
-                var offset = 0;
-                var salt = TokenHelper.MakeSalt(saltSeed);
-
-                if (!string.IsNullOrWhiteSpace(continuationToken))
-                {
-                    if (!TokenHelper.TryParse(continuationToken, out offset, out var parsedSalt) || parsedSalt != salt)
-                        return JsonHelpers.Error("InvalidContinuationToken", "The continuation token is invalid or expired.");
-                }
-                else if (skip.HasValue && skip.Value > 0)
-                {
-                    offset = skip.Value;
-                }
-
-                var pageTypes = allTypes.Skip(offset).Take(pageSize).ToArray();
-                string? nextToken = null;
-                var nextOffset = offset + pageTypes.Length;
-                if (nextOffset < allTypes.Length)
-                    nextToken = TokenHelper.Make(nextOffset, salt);
+                var pageTypes = allTypes.Skip(paging.Offset).Take(paging.PageSize).ToArray();
+                var nextToken = paging.NextToken(pageTypes.Length, allTypes.Length);
 
                 object types = normalizedProjection == "summary"
                     ? pageTypes.Select(TypeSummary.From).ToArray()
@@ -108,10 +97,14 @@ public static class TypeAnalysisTools
                     nextToken,
                     types
                 };
+                var envelope = JsonHelpers.Envelope("type.list", result);
                 var links = searchDirectories is { Length: > 0 }
                     ? []
                     : ResourceUris.TypeLinks(pageTypes.Select(t => (assemblyPath, t.MetadataName ?? t.FullName)));
-                return new ToolResponse(JsonHelpers.Envelope("type.list", result), links);
+                if (ResponseSizeHelper.ValidateEnvelopeSize(envelope, links, "get_types_from_assembly") is { } sizeError)
+                    return sizeError;
+
+                return new ToolResponse(envelope, links);
             }, noCache);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -146,9 +139,9 @@ public static class TypeAnalysisTools
             return ToolResponse.Result(middleware.Execute(cacheKey, () =>
             {
                 var info = typeAnalysis.GetTypeInfo(assemblyPath, typeName);
-                return info == null
-                    ? ToolErrors.TypeNotFound(contexts, assemblyPath, typeName)
-                    : JsonHelpers.Envelope("type.info", info, ToolHints.ForType(info));
+                if (info == null) return ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
+                var envelope = JsonHelpers.Envelope("type.info", info, ToolHints.ForType(info));
+                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_type_info") ?? envelope;
             }, noCache));
         }
         catch (AmbiguousTypeNameException ex)
@@ -227,9 +220,11 @@ public static class TypeAnalysisTools
                         .ToDictionary(g => g.Key, g => g.First().BaseTypeChain, StringComparer.Ordinal);
                 }
 
-                return normalizedFormat == "mermaid"
-                    ? HierarchyDiagram(hierarchy, maxNodes, derivedBaseChains)
-                    : JsonHelpers.Envelope("type.hierarchy", hierarchy);
+                if (normalizedFormat == "mermaid")
+                    return HierarchyDiagram(hierarchy, maxNodes, derivedBaseChains);
+
+                var envelope = JsonHelpers.Envelope("type.hierarchy", hierarchy);
+                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_type_hierarchy") ?? envelope;
             }, noCache);
         }
         catch (AmbiguousTypeNameException ex)
@@ -246,7 +241,7 @@ public static class TypeAnalysisTools
         TypeHierarchy hierarchy, int maxNodes, IReadOnlyDictionary<string, string[]>? derivedBaseChains)
     {
         var diagram = Mermaid.ClassDiagram(hierarchy, maxNodes, derivedBaseChains);
-        return JsonHelpers.Envelope("type.hierarchy", new
+        var result = new
         {
             typeName = hierarchy.TypeName,
             format = "mermaid",
@@ -255,7 +250,10 @@ public static class TypeAnalysisTools
             edgeCount = diagram.EdgeCount,
             truncated = diagram.Truncated,
             note = diagram.Truncated ? Mermaid.TruncationNote(maxNodes) : hierarchy.Note
-        });
+        };
+
+        var envelope = JsonHelpers.Envelope("type.hierarchy", result);
+        return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_type_hierarchy") ?? envelope;
     }
 
     [McpServerTool(Title = "Get Generic Type Info", ReadOnly = true, Destructive = false, OpenWorld = false)]
@@ -285,9 +283,9 @@ public static class TypeAnalysisTools
             return middleware.Execute(cacheKey, () =>
             {
                 var genericInfo = typeAnalysis.GetGenericTypeInfo(assemblyPath, typeName);
-                return genericInfo == null
-                    ? ToolErrors.TypeNotFound(contexts, assemblyPath, typeName)
-                    : JsonHelpers.Envelope("type.generic", genericInfo);
+                if (genericInfo == null) return ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
+                var envelope = JsonHelpers.Envelope("type.generic", genericInfo);
+                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_generic_type_info") ?? envelope;
             }, noCache);
         }
         catch (AmbiguousTypeNameException ex)
@@ -329,7 +327,8 @@ public static class TypeAnalysisTools
                 var lookup = typeAnalysis.GetTypeAttributes(assemblyPath, typeName);
                 if (lookup == null) return ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
                 var (typeFullName, attributes) = lookup.Value;
-                return JsonHelpers.Envelope("type.attributes", new { typeName = typeFullName, attributeCount = attributes.Length, attributes });
+                var envelope = JsonHelpers.Envelope("type.attributes", new { typeName = typeFullName, attributeCount = attributes.Length, attributes });
+                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_type_attributes") ?? envelope;
             }, noCache);
         }
         catch (AmbiguousTypeNameException ex)
@@ -371,7 +370,8 @@ public static class TypeAnalysisTools
                 var lookup = typeAnalysis.GetNestedTypes(assemblyPath, typeName);
                 if (lookup == null) return ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
                 var (typeFullName, nested) = lookup.Value;
-                return JsonHelpers.Envelope("type.nested", new { typeName = typeFullName, nestedTypeCount = nested.Length, nested });
+                var envelope = JsonHelpers.Envelope("type.nested", new { typeName = typeFullName, nestedTypeCount = nested.Length, nested });
+                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_nested_types") ?? envelope;
             }, noCache);
         }
         catch (AmbiguousTypeNameException ex)

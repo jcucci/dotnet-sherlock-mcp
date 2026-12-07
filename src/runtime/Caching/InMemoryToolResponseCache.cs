@@ -14,7 +14,7 @@ public sealed class InMemoryToolResponseCache : IToolResponseCache
 
     public InMemoryToolResponseCache(RuntimeOptions options) => _options = options;
 
-    private int MaxEntries => Math.Max(16, _options?.MaxCachedResponses ?? 256);
+    private int MaxEntries => Math.Clamp(_options?.MaxCachedResponses ?? 256, 1, RuntimeOptions.MaxCachedResponsesLimit);
 
     public bool TryGet(string key, out string? payload)
     {

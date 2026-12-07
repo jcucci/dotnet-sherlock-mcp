@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ModelContextProtocol.Protocol;
 
 namespace Sherlock.MCP.Server.Shared;
 
@@ -80,11 +81,19 @@ public static class ResponseSizeHelper
     /// <param name="responseObject">Response to validate</param>
     /// <param name="toolName">Name of the tool generating the response</param>
     /// <returns>Error response if too large, null if acceptable</returns>
-    public static string? ValidateResponseSize(object responseObject, string toolName)
+    public static string? ValidateResponseSize(object responseObject, string toolName) =>
+        ValidateSize(EstimateSize(responseObject), toolName);
+
+    public static string? ValidateEnvelopeSize(string envelope, string toolName, int extraChars = 0) =>
+        ValidateSize((long)envelope.Length + Math.Max(0, extraChars), toolName);
+
+    public static string? ValidateEnvelopeSize(string envelope, IReadOnlyList<ResourceLinkBlock> links, string toolName) =>
+        ValidateEnvelopeSize(envelope, toolName, links.Count == 0 ? 0 : EstimateSize(links));
+
+    private static string? ValidateSize(long size, string toolName)
     {
-        if (IsTooLarge(responseObject))
+        if (size > MaxResponseSize)
         {
-            var size = EstimateSize(responseObject);
             var (suggestion, alternatives, recommended) = GetGuidanceForTool(toolName);
 
             return JsonHelpers.ErrorWithGuidance(

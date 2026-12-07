@@ -69,39 +69,25 @@ public static class SearchTools
             var saltSeed = CacheKeyHelper.Build(
                 "search.members.salt",
                 assemblyStamp, nameContains, normalizedKinds, caseSensitive, includeNonPublic);
+            if (!PageRequest.TryCreate(
+                runtimeOptions, "search_members", saltSeed, maxItems, continuationToken,
+                out var paging, out var pagingError, skip: skip))
+                return ToolResponse.Result(pagingError!);
 
             var cacheKey = CacheKeyHelper.Build(
                 "search.members",
-                assemblyStamp, nameContains, normalizedKinds, caseSensitive, includeNonPublic, maxItems, continuationToken, skip);
+                assemblyStamp, nameContains, normalizedKinds, caseSensitive, includeNonPublic, paging.PageSize, paging.Offset);
 
             return middleware.Execute(cacheKey, () =>
             {
-                var defaultPageSize = runtimeOptions.GetMaxItemsForTool("search_members");
-                var pageSize = Math.Max(1, maxItems ?? defaultPageSize);
-                var offset = 0;
-                var salt = TokenHelper.MakeSalt(saltSeed);
-
-                if (!string.IsNullOrWhiteSpace(continuationToken))
-                {
-                    if (!TokenHelper.TryParse(continuationToken!, out offset, out var parsedSalt) || parsedSalt != salt)
-                        return JsonHelpers.Error("InvalidContinuationToken", "The continuation token is invalid or expired.");
-                }
-                else if (skip.HasValue && skip.Value > 0)
-                {
-                    offset = skip.Value;
-                }
-
                 var options = new SearchOptions(
                     CaseSensitive: caseSensitive,
                     IncludeNonPublic: includeNonPublic,
                     MemberKinds: kinds);
 
-                var pageResult = searchService.SearchMembers(assemblyPath, nameContains, options, offset, pageSize, cancellationToken);
+                var pageResult = searchService.SearchMembers(assemblyPath, nameContains, options, paging.Offset, paging.PageSize, cancellationToken);
                 var page = pageResult.Items;
-
-                string? nextToken = null;
-                var nextOffset = offset + page.Length;
-                if (nextOffset < pageResult.Total) nextToken = TokenHelper.Make(nextOffset, salt);
+                var nextToken = paging.NextToken(page.Length, pageResult.Total);
 
                 var results = page.Select(h => new
                 {
@@ -123,11 +109,12 @@ public static class SearchTools
                     results
                 };
 
+                var envelope = JsonHelpers.Envelope("search.members", result);
                 var links = ResourceUris.TypeLinks(page.Select(h => (assemblyPath, h.TypeMetadataName)));
-                var sizeError = ResponseSizeHelper.ValidateResponseSize(new { result, links }, "search_members");
-                if (sizeError != null) return sizeError;
+                if (ResponseSizeHelper.ValidateEnvelopeSize(envelope, links, "search_members") is { } sizeError)
+                    return sizeError;
 
-                return new ToolResponse(JsonHelpers.Envelope("search.members", result), links);
+                return new ToolResponse(envelope, links);
             }, noCache);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

@@ -37,16 +37,16 @@ public class ToolResponseGoldenTests
         ["GetAssemblyInfo|error-assembly-not-found"] = () => Done(ReflectionTools.GetAssemblyInfo(Contexts, Middleware, TestHandles.Registry, assemblyPath: Path.Combine(Fixture.Root, "Missing.dll"))),
         ["GetAssemblyInfo|error-unknown-handle"] = () => Done(ReflectionTools.GetAssemblyInfo(Contexts, Middleware, TestHandles.Registry, assemblyHandle: "asm_unknown")),
         ["AnalyzeAssembly|summary"] = () => Text(ReflectionTools.AnalyzeAssembly(Contexts, Middleware, Options, TestHandles.Registry, assemblyPath: Fixture.AssemblyPath, noCache: true)),
-        ["AnalyzeType|summary"] = () => Text(ReflectionTools.AnalyzeType(Contexts, Middleware, TestHandles.Registry, Processor, assemblyPath: Fixture.AssemblyPath, noCache: true)),
+        ["AnalyzeType|summary"] = () => Text(ReflectionTools.AnalyzeType(Contexts, Middleware, Options, TestHandles.Registry, Processor, assemblyPath: Fixture.AssemblyPath, noCache: true)),
         ["AnalyzeMethod|summary"] = () => Text(ReflectionTools.AnalyzeMethod(Contexts, Middleware, TestHandles.Registry, Processor, "Add", assemblyPath: Fixture.AssemblyPath, noCache: true)),
         ["AnalyzeMethod|error-member-not-found"] = () => Text(ReflectionTools.AnalyzeMethod(Contexts, Middleware, TestHandles.Registry, Processor, "Ad", assemblyPath: Fixture.AssemblyPath, noCache: true)),
         ["FindAssemblyByClassName|summary"] = () => Text(ReflectionTools.FindAssemblyByClassName("OrderProcessor", Fixture.Root)),
         ["FindAssemblyByFileName|summary"] = () => Text(ReflectionTools.FindAssemblyByFileName($"{GoldenFixture.AssemblyName}.dll", Fixture.Root)),
         ["FindAssemblyByNugetPackage|error-package-not-found"] = async () => ToolResponse.Result(await ReflectionTools.FindAssemblyByNugetPackage(new ProjectAnalysisService(), GoldenProject.MissingPackageId)),
 
-        ["GetTypesFromAssembly|summary"] = () => Done(TypeAnalysisTools.GetTypesFromAssembly(new TypeAnalysisService(Contexts), Middleware, TestHandles.Registry, assemblyPath: Fixture.AssemblyPath, noCache: true)),
-        ["GetTypesFromAssembly|full"] = () => Done(TypeAnalysisTools.GetTypesFromAssembly(new TypeAnalysisService(Contexts), Middleware, TestHandles.Registry, assemblyPath: Fixture.AssemblyPath, projection: "full", noCache: true)),
-        ["GetTypesFromAssembly|csharp15"] = () => Done(TypeAnalysisTools.GetTypesFromAssembly(new TypeAnalysisService(Contexts), Middleware, TestHandles.Registry, assemblyPath: Fixture.CSharp15Path, noCache: true)),
+        ["GetTypesFromAssembly|summary"] = () => Done(TypeAnalysisTools.GetTypesFromAssembly(new TypeAnalysisService(Contexts), Middleware, Options, TestHandles.Registry, assemblyPath: Fixture.AssemblyPath, noCache: true)),
+        ["GetTypesFromAssembly|full"] = () => Done(TypeAnalysisTools.GetTypesFromAssembly(new TypeAnalysisService(Contexts), Middleware, Options, TestHandles.Registry, assemblyPath: Fixture.AssemblyPath, projection: "full", noCache: true)),
+        ["GetTypesFromAssembly|csharp15"] = () => Done(TypeAnalysisTools.GetTypesFromAssembly(new TypeAnalysisService(Contexts), Middleware, Options, TestHandles.Registry, assemblyPath: Fixture.CSharp15Path, noCache: true)),
         ["GetTypesFromAssembly|page-1"] = () => Done(TypesPage(continuationToken: null)),
         ["GetTypesFromAssembly|page-2"] = () => Done(TypesPage(NextToken(TypesPage(continuationToken: null)))),
         ["GetTypesFromAssembly|error-invalid-token"] = () => Done(TypesPage(continuationToken: "not-a-token")),
@@ -233,7 +233,7 @@ public class ToolResponseGoldenTests
     private static Task<CallToolResult> Text(string text) => Task.FromResult(ToolResponse.Result(text));
 
     private static CallToolResult TypesPage(string? continuationToken) =>
-        TypeAnalysisTools.GetTypesFromAssembly(new TypeAnalysisService(Contexts), Middleware, TestHandles.Registry, assemblyPath: Fixture.AssemblyPath, maxItems: 4, continuationToken: continuationToken, noCache: true);
+        TypeAnalysisTools.GetTypesFromAssembly(new TypeAnalysisService(Contexts), Middleware, Options, TestHandles.Registry, assemblyPath: Fixture.AssemblyPath, maxItems: 4, continuationToken: continuationToken, noCache: true);
 
     private static CallToolResult MembersPage(int? maxItems, string? continuationToken) =>
         MemberAnalysisTools.GetTypeMembers(new MemberAnalysisService(), Contexts, Middleware, Options, TestHandles.Registry, Processor, assemblyPath: Fixture.AssemblyPath, kinds: maxItems == null ? null : "property,field", maxItems: maxItems, continuationToken: continuationToken, noCache: true);

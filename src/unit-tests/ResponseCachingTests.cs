@@ -30,7 +30,7 @@ public sealed class ResponseCachingTests : IDisposable
 
     private static readonly Dictionary<string, ToolCall> AssemblyTools = new()
     {
-        ["get_types_from_assembly"] = (m, path, noCache) => Task.FromResult(TypeAnalysisTools.GetTypesFromAssembly(new TypeAnalysisService(), m, TestHandles.Registry, assemblyPath: path, maxItems: 5, noCache: noCache).Text()),
+        ["get_types_from_assembly"] = (m, path, noCache) => Task.FromResult(TypeAnalysisTools.GetTypesFromAssembly(new TypeAnalysisService(), m, Options, TestHandles.Registry, assemblyPath: path, maxItems: 5, noCache: noCache).Text()),
         ["get_type_info"] = (m, path, noCache) => Task.FromResult(TypeAnalysisTools.GetTypeInfo(new TypeAnalysisService(), Contexts, m, TestHandles.Registry, typeName: SampleType, assemblyPath: path, noCache: noCache).Text()),
         ["get_type_hierarchy"] = (m, path, noCache) => Task.FromResult(TypeAnalysisTools.GetTypeHierarchy(new TypeAnalysisService(), Contexts, new ReverseLookupService(), m, TestHandles.Registry, typeName: SampleType, assemblyPath: path, noCache: noCache)),
         ["get_generic_type_info"] = (m, path, noCache) => Task.FromResult(TypeAnalysisTools.GetGenericTypeInfo(new TypeAnalysisService(), Contexts, m, TestHandles.Registry, typeName: typeof(GenericHolder<,>).FullName!, assemblyPath: path, noCache: noCache)),
@@ -38,7 +38,7 @@ public sealed class ResponseCachingTests : IDisposable
         ["get_nested_types"] = (m, path, noCache) => Task.FromResult(TypeAnalysisTools.GetNestedTypes(new TypeAnalysisService(), Contexts, m, TestHandles.Registry, typeName: SampleType, assemblyPath: path, noCache: noCache)),
         ["analyze_assembly"] = (m, path, noCache) => Task.FromResult(ReflectionTools.AnalyzeAssembly(Contexts, m, Options, TestHandles.Registry, assemblyPath: path, maxItems: 5, noCache: noCache)),
         ["get_assembly_info"] = (m, path, noCache) => Task.FromResult(ReflectionTools.GetAssemblyInfo(Contexts, m, TestHandles.Registry, assemblyPath: path, noCache: noCache).Text()),
-        ["analyze_type"] = (m, path, noCache) => Task.FromResult(ReflectionTools.AnalyzeType(Contexts, m, TestHandles.Registry, typeName: SampleType, assemblyPath: path, maxItems: 5, noCache: noCache)),
+        ["analyze_type"] = (m, path, noCache) => Task.FromResult(ReflectionTools.AnalyzeType(Contexts, m, Options, TestHandles.Registry, typeName: SampleType, assemblyPath: path, maxItems: 5, noCache: noCache)),
         ["analyze_method"] = (m, path, noCache) => Task.FromResult(ReflectionTools.AnalyzeMethod(Contexts, m, TestHandles.Registry, typeName: SampleType, methodName: nameof(TestSampleClass.MethodWithParameters), assemblyPath: path, noCache: noCache)),
         ["get_member_attributes"] = (m, path, noCache) => Task.FromResult(MemberAnalysisTools.GetMemberAttributes(Contexts, m, TestHandles.Registry, typeName: SampleType, memberKind: "method", memberName: nameof(TestSampleClass.MethodWithParameters), assemblyPath: path, noCache: noCache)),
         ["get_parameter_attributes"] = (m, path, noCache) => Task.FromResult(MemberAnalysisTools.GetParameterAttributes(Contexts, m, TestHandles.Registry, typeName: SampleType, methodName: nameof(TestSampleClass.MethodWithParameters), parameterIndex: 0, assemblyPath: path, noCache: noCache)),

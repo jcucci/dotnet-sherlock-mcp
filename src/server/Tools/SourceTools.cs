@@ -16,7 +16,6 @@ namespace Sherlock.MCP.Server.Tools;
 [McpServerToolType]
 public static class SourceTools
 {
-    private const string AllOverloads = "<all>";
     private const string MixedOrigin = "mixed";
 
     [McpServerTool(Title = "Get Member Source", ReadOnly = true, Destructive = false, OpenWorld = true, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<MemberSourceData>))]
@@ -61,7 +60,7 @@ public static class SourceTools
 
             var cacheKey = CacheKeyHelper.Build(
                 "source.member", CacheKeyHelper.PdbStamp(scope.Stamp, assemblyPath), sources.PolicyStamp,
-                typeName, memberName, parameterTypes ?? AllOverloads, caseSensitive, includeNonPublic);
+                typeName, memberName, parameterTypes, caseSensitive, includeNonPublic);
             var salt = TokenHelper.MakeSalt(cacheKey);
             if (!SourcePager.TryReadOffset(continuationToken, salt, out var offset))
                 return ToolResponse.Result(SourcePager.InvalidToken());
@@ -71,16 +70,16 @@ public static class SourceTools
                 using var lease = contexts.Acquire(assemblyPath, scope.SearchDirectories);
                 var comparison = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
                 var type = TypeNameResolver.Resolve(lease.Assembly, typeName, comparison).OrThrowIfAmbiguous(typeName);
-                if (type == null) return (ToolErrors.TypeNotFound(lease.Context, typeName), true);
-                if (!Equals(type.Assembly, lease.Assembly)) return (DecompilationTools.TypeForwarded(type, assemblyPath), true);
+                if (type == null) return (ToolErrors.TypeNotFound(lease.Context, typeName), false);
+                if (!Equals(type.Assembly, lease.Assembly)) return (DecompilationTools.TypeForwarded(type, assemblyPath), false);
 
                 var named = DecompilationTargets.SelectMembers(type, memberName, parameterTypes: null, comparison, includeNonPublic);
-                if (named.Count == 0) return (ToolErrors.MemberNotFound(type, memberName), true);
+                if (named.Count == 0) return (ToolErrors.MemberNotFound(type, memberName), false);
 
                 var members = parameterTypes == null
                     ? named
                     : DecompilationTargets.SelectMembers(type, memberName, parameterTypes, comparison, includeNonPublic);
-                if (members.Count == 0) return (DecompilationTools.OverloadNotFound(type, memberName, parameterTypes!, named), true);
+                if (members.Count == 0) return (DecompilationTools.OverloadNotFound(type, memberName, parameterTypes!, named), false);
 
                 var originals = await sources.GetSourcesAsync(assemblyPath, members, cancellationToken);
                 var texts = FillWithDecompiled(originals, members, assemblyPath, scope.SearchDirectories, decompiler, cancellationToken);

@@ -80,26 +80,21 @@ public static class PackageGraphTools
 
             var filter = string.IsNullOrWhiteSpace(packageIdContains) ? null : packageIdContains.Trim();
             var saltSeed = CacheKeyHelper.Build("project.packageGraph.salt", assetsStamp, target.Key, filter, normalizedProjection);
-            var cacheKey = CacheKeyHelper.Build(Kind, assetsStamp, target.Key, filter, normalizedProjection, maxItems, continuationToken);
+            if (!PageRequest.TryCreate(runtimeOptions, ToolName, saltSeed, maxItems, continuationToken, out var paging, out var pagingError))
+                return pagingError!;
+
+            var cacheKey = CacheKeyHelper.Build(Kind, assetsStamp, target.Key, filter, normalizedProjection, paging.PageSize, paging.Offset);
 
             return middleware.Execute(cacheKey, () =>
             {
-                var pageSize = Math.Max(1, maxItems ?? runtimeOptions.GetMaxItemsForTool(ToolName));
-                var salt = TokenHelper.MakeSalt(saltSeed);
-                var offset = 0;
-                if (!string.IsNullOrWhiteSpace(continuationToken)
-                    && (!TokenHelper.TryParse(continuationToken!, out offset, out var parsedSalt) || parsedSalt != salt || offset < 0))
-                    return JsonHelpers.Error("InvalidContinuationToken", "The continuation token is invalid or expired.");
-
                 var directDependencies = assets.DirectDependenciesFor(target.Alias);
                 var directIds = directDependencies.Select(dependency => dependency.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 var listed = target.Libraries
                     .Where(library => filter == null || library.Id.Contains(filter, StringComparison.OrdinalIgnoreCase))
                     .OrderBy(library => library.Id, StringComparer.OrdinalIgnoreCase)
                     .ToArray();
-                var page = listed.Skip(offset).Take(pageSize).ToArray();
-                var nextOffset = offset + page.Length;
-                var nextToken = nextOffset < listed.Length ? TokenHelper.Make(nextOffset, salt) : null;
+                var page = listed.Skip(paging.Offset).Take(paging.PageSize).ToArray();
+                var nextToken = paging.NextToken(page.Length, listed.Length);
 
                 object packages = normalizedProjection == "summary"
                     ? page.Select(library => SummaryItem(library, directIds)).ToArray()
@@ -123,7 +118,8 @@ public static class PackageGraphTools
                     packages
                 };
 
-                return ResponseSizeHelper.ValidateResponseSize(result, ToolName) ?? JsonHelpers.Envelope(Kind, result);
+                var envelope = JsonHelpers.Envelope(Kind, result);
+                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, ToolName) ?? envelope;
             }, noCache);
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not InputRequiredException)

@@ -20,9 +20,18 @@ public sealed record ElicitationContext(bool CanElicit, IDictionary<string, Inpu
 
     public string? Answer(string key)
     {
-        if (Responses is null || !Responses.TryGetValue(key, out var response)) return null;
+        if (Responses is null || !Responses.TryGetValue(key, out var response) || response is null) return null;
 
-        var result = response.Deserialize(InputResponse.ElicitResultJsonTypeInfo);
+        ElicitResult? result;
+        try
+        {
+            result = response.Deserialize(InputResponse.ElicitResultJsonTypeInfo);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException)
+        {
+            return null;
+        }
+
         if (result is not { IsAccepted: true, Content: { } content }) return null;
         if (!content.TryGetValue(key, out var value) || value.ValueKind != JsonValueKind.String) return null;
 

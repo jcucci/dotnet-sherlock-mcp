@@ -509,6 +509,41 @@ public class McpStdioProtocolTests
         Assert.Contains("ToolNotLoaded", Text(beforeLoad));
         Assert.NotEqual(true, afterLoad.IsError);
         Assert.Contains(typeof(McpStdioProtocolTests).FullName!, Text(afterLoad));
+
+        // Structured-output inner tool invoked via invoke_tool must still populate StructuredContent
+        var structuredResult = await client.CallToolAsync(
+            "invoke_tool",
+            new Dictionary<string, object?>
+            {
+                ["name"] = "get_type_info",
+                ["arguments"] = new Dictionary<string, object?>
+                {
+                    ["assemblyPath"] = typeof(McpStdioProtocolTests).Assembly.Location,
+                    ["typeName"] = typeof(McpStdioProtocolTests).FullName
+                }
+            },
+            cancellationToken: cts.Token);
+
+        Assert.NotEqual(true, structuredResult.IsError);
+        Assert.NotNull(structuredResult.StructuredContent);
+        Assert.Equal("type.info", structuredResult.StructuredContent.Value.GetProperty("kind").GetString());
+
+        // Inner error through invoke_tool sets IsError and leaves StructuredContent null
+        var innerError = await client.CallToolAsync(
+            "invoke_tool",
+            new Dictionary<string, object?>
+            {
+                ["name"] = "get_type_info",
+                ["arguments"] = new Dictionary<string, object?>
+                {
+                    ["assemblyPath"] = typeof(McpStdioProtocolTests).Assembly.Location,
+                    ["typeName"] = "No.Such.Type.Anywhere"
+                }
+            },
+            cancellationToken: cts.Token);
+
+        Assert.True(innerError.IsError);
+        Assert.Null(innerError.StructuredContent);
     }
 
     [Fact]

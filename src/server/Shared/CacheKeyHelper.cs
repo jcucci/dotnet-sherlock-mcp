@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Sherlock.MCP.Runtime.Inspection;
@@ -9,10 +10,22 @@ public static class CacheKeyHelper
 {
     public static string Build(string kind, params object?[] parts)
     {
-        var normalized = string.Join('|', parts.Select(NormalizePart));
-        var baseKey = $"{kind}|{JsonHelpers.SchemaVersion}|{normalized}";
-        var hash = Sha256(baseKey);
-        return $"{baseKey}:{hash}";
+        var sb = new StringBuilder();
+        AppendLengthPrefixed(sb, kind);
+        AppendLengthPrefixed(sb, JsonHelpers.SchemaVersion);
+
+        foreach (var part in parts)
+        {
+            if (part is null)
+            {
+                sb.Append("null;");
+                continue;
+            }
+
+            AppendLengthPrefixed(sb, NormalizePart(part));
+        }
+
+        return $"{kind}:{Sha256(sb.ToString())}";
     }
 
     public static string FileStamp(string path)
@@ -62,23 +75,21 @@ public static class CacheKeyHelper
             yield return current.FullName;
     }
 
-    public static string Sha256(string input)
-    {
-        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(input));
-        var sb = new StringBuilder(bytes.Length * 2);
-        foreach (var b in bytes) sb.Append(b.ToString("x2", System.Globalization.CultureInfo.InvariantCulture));
-        return sb.ToString();
-    }
+    public static string Sha256(string input) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(input)));
 
-    private static string NormalizePart(object? part)
-    {
-        return part switch
+    private static void AppendLengthPrefixed(StringBuilder sb, string value) =>
+        sb.Append(value.Length.ToString(CultureInfo.InvariantCulture))
+            .Append(':')
+            .Append(value)
+            .Append(';');
+
+    private static string NormalizePart(object part) =>
+        part switch
         {
-            null => "",
             bool b => b ? "true" : "false",
             string s => s,
-            _ => Convert.ToString(part, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty
+            _ => Convert.ToString(part, CultureInfo.InvariantCulture) ?? string.Empty
         };
-    }
 }
 

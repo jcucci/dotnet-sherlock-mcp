@@ -80,7 +80,7 @@ public sealed class ToolMiddleware
         sw.Stop();
         _telemetry.TrackDuration("tool.duration", sw.Elapsed);
 
-        if (!noCache)
+        if (!noCache && !ToolErrorFlag.IsErrorPayload(result))
             _cache.Set(cacheKey, result, TimeSpan.FromSeconds(Math.Max(1, _options.CacheTtlSeconds)));
 
         return result;
@@ -88,11 +88,22 @@ public sealed class ToolMiddleware
 
     public CallToolResult Execute(string cacheKey, Func<ToolResponse> action, bool noCache = false)
     {
-        var payload = Execute(
-            cacheKey,
-            () => JsonSerializer.Serialize(action().ToCallToolResult(), McpJsonUtilities.DefaultOptions),
-            noCache);
-        return JsonSerializer.Deserialize<CallToolResult>(payload, McpJsonUtilities.DefaultOptions)!;
+        if (TryGetCached(cacheKey, noCache, out var cached))
+            return JsonSerializer.Deserialize<CallToolResult>(cached, McpJsonUtilities.DefaultOptions)!;
+
+        var sw = Stopwatch.StartNew();
+        var response = action();
+        var callToolResult = response.ToCallToolResult();
+        sw.Stop();
+        _telemetry.TrackDuration("tool.duration", sw.Elapsed);
+
+        if (!noCache && callToolResult.IsError != true && !ToolErrorFlag.IsErrorPayload(response.Text))
+        {
+            var payload = JsonSerializer.Serialize(callToolResult, McpJsonUtilities.DefaultOptions);
+            _cache.Set(cacheKey, payload, TimeSpan.FromSeconds(Math.Max(1, _options.CacheTtlSeconds)));
+        }
+
+        return callToolResult;
     }
 }
 
