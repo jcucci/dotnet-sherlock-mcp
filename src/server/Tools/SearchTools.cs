@@ -97,7 +97,7 @@ public static class SearchTools
                     signature = h.Signature
                 }).ToArray();
 
-                var resultsJson = JsonSerializer.Serialize(results, JsonHelpers.DefaultOptions);
+                var serializedResults = RawJson.Serialize(results);
                 var result = new
                 {
                     assemblyPath,
@@ -105,8 +105,8 @@ public static class SearchTools
                     total = pageResult.Total,
                     count = page.Length,
                     nextToken,
-                    pagination = PaginationMetadata.Create(pageResult.Total, page.Length, nextToken, resultsJson.Length),
-                    results
+                    pagination = PaginationMetadata.Create(pageResult.Total, page.Length, nextToken, serializedResults.CharCount),
+                    results = serializedResults
                 };
 
                 var envelope = JsonHelpers.Envelope("search.members", result);

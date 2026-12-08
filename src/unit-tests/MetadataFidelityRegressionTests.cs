@@ -361,24 +361,30 @@ public class MetadataFidelityRegressionTests
 
     private sealed class CountingCache : IToolResponseCache
     {
-        private readonly Dictionary<string, string> _store = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, object> _store = new(StringComparer.Ordinal);
         public int Hits { get; private set; }
         public int Sets { get; private set; }
 
-        public bool TryGet(string key, out string? payload)
+        public bool TryGet(string key, out string? payload) => TryGet<string>(key, out payload);
+
+        public void Set(string key, string payload, TimeSpan ttl) => Set(key, payload, payload.Length * sizeof(char), ttl);
+
+        public bool TryGet<T>(string key, out T? value) where T : class
         {
-            if (_store.TryGetValue(key, out payload))
+            if (_store.TryGetValue(key, out var stored) && stored is T typed)
             {
                 Hits++;
+                value = typed;
                 return true;
             }
+            value = null;
             return false;
         }
 
-        public void Set(string key, string payload, TimeSpan ttl)
+        public void Set<T>(string key, T value, int estimatedBytes, TimeSpan ttl) where T : class
         {
             Sets++;
-            _store[key] = payload;
+            _store[key] = value;
         }
     }
 

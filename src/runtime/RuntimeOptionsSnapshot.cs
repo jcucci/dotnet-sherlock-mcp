@@ -8,6 +8,7 @@ public sealed record RuntimeOptionsSnapshot(
     int CacheTtlSeconds,
     int MaxLoadedAssemblies,
     int MaxCachedResponses,
+    long MaxCachedBytes,
     int MaxAssemblyHandles,
     SourceFetchMode SourceFetch,
     string[] SourceFetchHosts,

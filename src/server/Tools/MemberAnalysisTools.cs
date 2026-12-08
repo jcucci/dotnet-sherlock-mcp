@@ -76,7 +76,7 @@ public static class MemberAnalysisTools
                 assemblyStamp, typeName, includePublic, includeNonPublic, includeStatic, includeInstance,
                 caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder, paging.PageSize, paging.Offset, normalizedProjection);
 
-            return ToolResponse.Result(middleware.Execute(cacheKey, () =>
+            return middleware.Execute(cacheKey, () =>
             {
                 var options = new MemberFilterOptions
                 {
@@ -99,7 +99,7 @@ public static class MemberAnalysisTools
                 }
                 catch (ArgumentException)
                 {
-                    return ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
+                    return (ToolResponse)ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
                 }
 
                 var pageItems = page.Items;
@@ -141,7 +141,7 @@ public static class MemberAnalysisTools
                         }).ToArray()
                     }).ToArray();
 
-                var methodsJson = JsonSerializer.Serialize(methods, JsonHelpers.DefaultOptions);
+                var serializedMethods = RawJson.Serialize(methods);
                 var result = new
                 {
                     typeName,
@@ -150,13 +150,13 @@ public static class MemberAnalysisTools
                     total = page.Total,
                     count = pageItems.Length,
                     nextToken,
-                    pagination = PaginationMetadata.Create(page.Total, pageItems.Length, nextToken, methodsJson.Length),
-                    methods
+                    pagination = PaginationMetadata.Create(page.Total, pageItems.Length, nextToken, serializedMethods.CharCount),
+                    methods = serializedMethods
                 };
 
                 var envelope = JsonHelpers.Envelope("member.methods", result);
-                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_type_methods") ?? envelope;
-            }, noCache));
+                return (ToolResponse)(ResponseSizeHelper.ValidateSerializedSize(envelope, "get_type_methods") ?? envelope);
+            }, noCache);
         }
         catch (AmbiguousTypeNameException ex)
         {
@@ -249,7 +249,7 @@ public static class MemberAnalysisTools
                 caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder, paging.PageSize, paging.Offset,
                 normalizedProjection);
 
-            return ToolResponse.Result(middleware.Execute(cacheKey, () =>
+            return middleware.Execute(cacheKey, () =>
             {
                 var options = new MemberFilterOptions
                 {
@@ -271,7 +271,7 @@ public static class MemberAnalysisTools
                 }
                 catch (ArgumentException)
                 {
-                    return ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
+                    return (ToolResponse)ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
                 }
 
                 var nextToken = paging.NextToken(page.Items.Length, page.Total);
@@ -280,7 +280,7 @@ public static class MemberAnalysisTools
                     ? page.Items.Select(m => WithReceiver(new { kind = KindName(m.Kind), name = m.Name, signature = m.Signature }, m.Receiver)).ToArray()
                     : page.Items.Select(m => WithReceiver(FullMember(m), m.Receiver)).ToArray();
 
-                var membersJson = JsonSerializer.Serialize(members, JsonHelpers.DefaultOptions);
+                var serializedMembers = RawJson.Serialize(members);
                 var result = new
                 {
                     typeName,
@@ -291,13 +291,13 @@ public static class MemberAnalysisTools
                     count = page.Items.Length,
                     countsByKind = page.CountsByKind.ToDictionary(pair => KindName(pair.Key), pair => pair.Value),
                     nextToken,
-                    pagination = PaginationMetadata.Create(page.Total, page.Items.Length, nextToken, membersJson.Length),
-                    members
+                    pagination = PaginationMetadata.Create(page.Total, page.Items.Length, nextToken, serializedMembers.CharCount),
+                    members = serializedMembers
                 };
 
                 var envelope = JsonHelpers.Envelope("member.members", result);
-                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_type_members") ?? envelope;
-            }, noCache));
+                return (ToolResponse)(ResponseSizeHelper.ValidateSerializedSize(envelope, "get_type_members") ?? envelope);
+            }, noCache);
         }
         catch (AmbiguousTypeNameException ex)
         {
@@ -1193,12 +1193,8 @@ public static class MemberAnalysisTools
                         parameters = c.Parameters.Select(p => new { p.Name, p.TypeName, p.IsOptional, p.DefaultValue, attributes = p.CustomAttributes }).ToArray()
                     }).ToArray()
                 };
-                // Check response size before returning
-                var sizeValidationError = ResponseSizeHelper.ValidateResponseSize(result, "get_all_type_members");
-                if (sizeValidationError != null)
-                    return sizeValidationError;
-
-                return JsonHelpers.Envelope("member.all", result);
+                var envelope = JsonHelpers.Envelope("member.all", result);
+                return ResponseSizeHelper.ValidateSerializedSize(envelope, "get_all_type_members") ?? envelope;
             }, noCache);
         }
         catch (AmbiguousTypeNameException ex)

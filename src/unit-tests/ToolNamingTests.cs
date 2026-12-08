@@ -69,11 +69,11 @@ public class ToolNamingTests
     [Fact]
     public void ResponseTooLargeGuidance_UsesWireNames()
     {
-        var oversized = new { payload = new string('x', ResponseSizeHelper.MaxResponseSize + 1) };
+        var oversized = new string('x', ResponseSizeHelper.MaxResponseSize + 1);
 
         foreach (var toolName in WireNamesByMethodName.Values)
         {
-            var error = ResponseSizeHelper.ValidateResponseSize(oversized, toolName);
+            var error = ResponseSizeHelper.ValidateSerializedSize(oversized, toolName);
             Assert.NotNull(error);
             AssertGuidanceUsesWireNames(toolName, error);
         }

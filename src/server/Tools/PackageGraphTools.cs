@@ -99,7 +99,7 @@ public static class PackageGraphTools
                 object packages = normalizedProjection == "summary"
                     ? page.Select(library => SummaryItem(library, directIds)).ToArray()
                     : page.Select(library => FullItem(assets, library, directIds)).ToArray();
-                var packagesJson = JsonSerializer.Serialize(packages, JsonHelpers.DefaultOptions);
+                var serializedPackages = RawJson.Serialize(packages);
                 var result = new
                 {
                     assetsPath = assets.AssetsPath,
@@ -114,12 +114,12 @@ public static class PackageGraphTools
                     total = listed.Length,
                     count = page.Length,
                     nextToken,
-                    pagination = PaginationMetadata.Create(listed.Length, page.Length, nextToken, packagesJson.Length),
-                    packages
+                    pagination = PaginationMetadata.Create(listed.Length, page.Length, nextToken, serializedPackages.CharCount),
+                    packages = serializedPackages
                 };
 
                 var envelope = JsonHelpers.Envelope(Kind, result);
-                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, ToolName) ?? envelope;
+                return ResponseSizeHelper.ValidateSerializedSize(envelope, ToolName) ?? envelope;
             }, noCache);
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not InputRequiredException)
