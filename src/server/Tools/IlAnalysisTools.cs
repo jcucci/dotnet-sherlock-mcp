@@ -73,21 +73,21 @@ public static class IlAnalysisTools
                 var graphKey = CacheKeyHelper.Build(
                     "il.methodCalls.mermaid",
                     CacheKeyHelper.AssemblyStamp(assemblyPath), typeName, methodName, caseSensitive, includeNonPublic, depth, maxNodes);
-                return ToolResponse.Result(middleware.Execute(graphKey, () =>
+                return middleware.Execute(graphKey, () =>
                 {
                     var graph = ilAnalysis.GetCallGraph(assemblyPath, typeName, methodName, options, depth, maxNodes, cancellationToken);
-                    return graph == null ? notFound() : CallGraphDiagram(graph, maxNodes);
-                }, noCache));
+                    return (ToolResponse)(graph == null ? notFound() : CallGraphDiagram(graph, maxNodes));
+                }, noCache);
             }
 
             var cacheKey = CacheKeyHelper.Build(
                 "il.methodCalls",
                 CacheKeyHelper.AssemblyStamp(assemblyPath), typeName, methodName, caseSensitive, includeNonPublic, normalizedProjection);
 
-            return ToolResponse.Result(middleware.Execute(cacheKey, () =>
+            return middleware.Execute(cacheKey, () =>
             {
                 var analysis = ilAnalysis.GetMethodCalls(assemblyPath, typeName, methodName, options, cancellationToken);
-                if (analysis == null) return notFound();
+                if (analysis == null) return (ToolResponse)notFound();
 
                 object result = normalizedProjection == "summary"
                     ? new
@@ -114,8 +114,8 @@ public static class IlAnalysisTools
                     };
 
                 var envelope = JsonHelpers.Envelope("il.methodCalls", result);
-                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_method_calls") ?? envelope;
-            }, noCache));
+                return (ToolResponse)(ResponseSizeHelper.ValidateSerializedSize(envelope, "get_method_calls") ?? envelope);
+            }, noCache);
         }
         catch (AmbiguousTypeNameException ex)
         {

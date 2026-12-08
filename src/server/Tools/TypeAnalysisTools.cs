@@ -150,13 +150,13 @@ public static class TypeAnalysisTools
             assemblyPath = target.Path;
 
             var cacheKey = CacheKeyHelper.Build("type.info", CacheKeyHelper.AssemblyStamp(assemblyPath), typeName);
-            return ToolResponse.Result(middleware.Execute(cacheKey, () =>
+            return middleware.Execute(cacheKey, () =>
             {
                 var info = typeAnalysis.GetTypeInfo(assemblyPath, typeName);
-                if (info == null) return ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
+                if (info == null) return (ToolResponse)ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
                 var envelope = JsonHelpers.Envelope("type.info", info, ToolHints.ForType(info));
-                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_type_info") ?? envelope;
-            }, noCache));
+                return (ToolResponse)(ResponseSizeHelper.ValidateSerializedSize(envelope, "get_type_info") ?? envelope);
+            }, noCache);
         }
         catch (AmbiguousTypeNameException ex)
         {

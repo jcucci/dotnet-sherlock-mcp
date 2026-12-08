@@ -63,34 +63,34 @@ public static class DecompilationTools
             if (!SourcePager.TryReadOffset(continuationToken, salt, out var offset))
                 return ToolResponse.Result(SourcePager.InvalidToken());
 
-            var envelope = middleware.Execute(cacheKey, () =>
+            var document = middleware.ExecuteCached(cacheKey, () =>
             {
                 using var lease = contexts.Acquire(assemblyPath, scope.SearchDirectories);
                 var comparison = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
                 var type = TypeNameResolver.Resolve(lease.Assembly, typeName, comparison).OrThrowIfAmbiguous(typeName);
-                if (type == null) return ToolErrors.TypeNotFound(lease.Context, typeName);
-                if (!Equals(type.Assembly, lease.Assembly)) return TypeForwarded(type, assemblyPath);
+                if (type == null) return (PagedSourceDocument.Error(ToolErrors.TypeNotFound(lease.Context, typeName)), 0, false);
+                if (!Equals(type.Assembly, lease.Assembly)) return (PagedSourceDocument.Error(TypeForwarded(type, assemblyPath)), 0, false);
 
                 var named = DecompilationTargets.SelectMembers(type, memberName, parameterTypes: null, comparison, includeNonPublic);
-                if (named.Count == 0) return ToolErrors.MemberNotFound(type, memberName);
+                if (named.Count == 0) return (PagedSourceDocument.Error(ToolErrors.MemberNotFound(type, memberName)), 0, false);
 
                 var members = parameterTypes == null
                     ? named
                     : DecompilationTargets.SelectMembers(type, memberName, parameterTypes, comparison, includeNonPublic);
-                if (members.Count == 0) return OverloadNotFound(type, memberName, parameterTypes!, named);
+                if (members.Count == 0) return (PagedSourceDocument.Error(OverloadNotFound(type, memberName, parameterTypes!, named)), 0, false);
 
                 var sources = decompiler.DecompileMembers(
                     assemblyPath, members.Select(m => m.MetadataToken).ToArray(), scope.SearchDirectories, cancellationToken);
-                return JsonHelpers.Envelope("decompile.member", new
+                var doc = SourcePager.CreateDocument("decompile.member", new
                 {
                     typeName = type.FullName ?? type.Name,
                     memberName = members[0].Name,
-                    overloads = members.Select(m => new { signature = DecompilationTargets.FormatSignature(m) }).ToArray(),
-                    source = CombineOverloads(members, sources)
-                }, ToolHints.ForDecompiledMember());
+                    overloads = members.Select(m => new { signature = DecompilationTargets.FormatSignature(m) }).ToArray()
+                }, CombineOverloads(members, sources), ToolHints.ForDecompiledMember());
+                return (doc, doc.EstimatedBytes, true);
             }, noCache);
 
-            return ToolResponse.Result(SourcePager.Page(envelope, offset, maxLines, salt, "decompile_member"));
+            return ToolResponse.Result(SourcePager.Page(document, offset, maxLines, salt, "decompile_member"));
         }
         catch (AmbiguousTypeNameException ex)
         {
@@ -141,22 +141,22 @@ public static class DecompilationTools
             if (!SourcePager.TryReadOffset(continuationToken, salt, out var offset))
                 return SourcePager.InvalidToken();
 
-            var envelope = middleware.Execute(cacheKey, () =>
+            var document = middleware.ExecuteCached(cacheKey, () =>
             {
                 using var lease = contexts.Acquire(assemblyPath, scope.SearchDirectories);
                 var comparison = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
                 var type = TypeNameResolver.Resolve(lease.Assembly, typeName, comparison).OrThrowIfAmbiguous(typeName);
-                if (type == null) return ToolErrors.TypeNotFound(lease.Context, typeName);
-                if (!Equals(type.Assembly, lease.Assembly)) return TypeForwarded(type, assemblyPath);
+                if (type == null) return (PagedSourceDocument.Error(ToolErrors.TypeNotFound(lease.Context, typeName)), 0, false);
+                if (!Equals(type.Assembly, lease.Assembly)) return (PagedSourceDocument.Error(TypeForwarded(type, assemblyPath)), 0, false);
 
-                return JsonHelpers.Envelope("decompile.type", new
+                var doc = SourcePager.CreateDocument("decompile.type", new
                 {
-                    typeName = type.FullName ?? type.Name,
-                    source = decompiler.DecompileType(assemblyPath, type.MetadataToken, scope.SearchDirectories, cancellationToken)
-                });
+                    typeName = type.FullName ?? type.Name
+                }, decompiler.DecompileType(assemblyPath, type.MetadataToken, scope.SearchDirectories, cancellationToken));
+                return (doc, doc.EstimatedBytes, true);
             }, noCache);
 
-            return SourcePager.Page(envelope, offset, maxLines, salt, "decompile_type");
+            return SourcePager.Page(document, offset, maxLines, salt, "decompile_type");
         }
         catch (AmbiguousTypeNameException ex)
         {

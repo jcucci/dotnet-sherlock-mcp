@@ -93,12 +93,8 @@ public static class ReflectionTools
                     }).ToArray()
                 };
 
-                // Check response size before returning
-                var sizeValidationError = ResponseSizeHelper.ValidateResponseSize(result, "analyze_assembly");
-                if (sizeValidationError != null)
-                    return sizeValidationError;
-
-                return JsonHelpers.Envelope("reflection.assembly", result);
+                var envelope = JsonHelpers.Envelope("reflection.assembly", result);
+                return ResponseSizeHelper.ValidateSerializedSize(envelope, "analyze_assembly") ?? envelope;
             }, noCache);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -130,7 +126,7 @@ public static class ReflectionTools
                 return ToolResponse.Result(JsonHelpers.Error("InvalidProjection", "projection must be 'summary' or 'full'"));
 
             var cacheKey = CacheKeyHelper.Build("reflection.assemblyInfo", CacheKeyHelper.AssemblyStamp(assemblyPath), normalizedProjection);
-            return ToolResponse.Result(middleware.Execute(cacheKey, () =>
+            return middleware.Execute(cacheKey, () =>
             {
                 using var lease = contexts.Acquire(assemblyPath);
                 var assembly = lease.Assembly;
@@ -168,12 +164,9 @@ public static class ReflectionTools
                         referencedAssemblies
                     };
 
-                var sizeValidationError = ResponseSizeHelper.ValidateResponseSize(result, "get_assembly_info");
-                if (sizeValidationError != null)
-                    return sizeValidationError;
-
-                return JsonHelpers.Envelope("reflection.assemblyInfo", result);
-            }, noCache));
+                var envelope = JsonHelpers.Envelope("reflection.assemblyInfo", result);
+                return (ToolResponse)(ResponseSizeHelper.ValidateSerializedSize(envelope, "get_assembly_info") ?? envelope);
+            }, noCache);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -424,12 +417,8 @@ public static class ReflectionTools
                     fields
                 };
 
-                // Check response size before returning
-                var sizeValidationError = ResponseSizeHelper.ValidateResponseSize(result, "analyze_type");
-                if (sizeValidationError != null)
-                    return sizeValidationError;
-
-                return JsonHelpers.Envelope("reflection.type", result);
+                var envelope = JsonHelpers.Envelope("reflection.type", result);
+                return ResponseSizeHelper.ValidateSerializedSize(envelope, "analyze_type") ?? envelope;
             }, noCache);
         }
         catch (AmbiguousTypeNameException ex)

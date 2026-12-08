@@ -85,7 +85,7 @@ public static class ReverseLookupTools
                         baseTypeChain = h.BaseTypeChain
                     }).ToArray();
 
-                var resultsJson = JsonSerializer.Serialize(results, JsonHelpers.DefaultOptions);
+                var serializedResults = RawJson.Serialize(results);
                 var result = new
                 {
                     typeName,
@@ -94,8 +94,8 @@ public static class ReverseLookupTools
                     total = allHits.Length,
                     count = page.Length,
                     nextToken,
-                    pagination = PaginationMetadata.Create(allHits.Length, page.Length, nextToken, resultsJson.Length),
-                    results
+                    pagination = PaginationMetadata.Create(allHits.Length, page.Length, nextToken, serializedResults.CharCount),
+                    results = serializedResults
                 };
                 var envelope = JsonHelpers.Envelope("reverselookup.implementations", result, ToolHints.ForTypeName(typeName));
                 var links = ResourceUris.TypeLinks(page.Select(h => (h.AssemblyPath, h.TypeMetadataName ?? h.TypeFullName)));
@@ -184,7 +184,7 @@ public static class ReverseLookupTools
                         isStatic = h.IsStatic
                     }).ToArray();
 
-                var resultsJson = JsonSerializer.Serialize(results, JsonHelpers.DefaultOptions);
+                var serializedResults = RawJson.Serialize(results);
                 var result = new
                 {
                     typeName,
@@ -193,8 +193,8 @@ public static class ReverseLookupTools
                     total = allHits.Length,
                     count = page.Length,
                     nextToken,
-                    pagination = PaginationMetadata.Create(allHits.Length, page.Length, nextToken, resultsJson.Length),
-                    results
+                    pagination = PaginationMetadata.Create(allHits.Length, page.Length, nextToken, serializedResults.CharCount),
+                    results = serializedResults
                 };
                 var envelope = JsonHelpers.Envelope("reverselookup.returning", result);
                 var links = ResourceUris.TypeLinks(page.Select(h => (h.AssemblyPath, h.TypeMetadataName ?? h.DeclaringTypeFullName)));
@@ -270,7 +270,7 @@ public static class ReverseLookupTools
                     ? page.Select(ExtensionHitSummary.From).ToArray()
                     : page.Select(ExtensionHitFull.From).ToArray();
 
-                var resultsJson = JsonSerializer.Serialize(results, JsonHelpers.DefaultOptions);
+                var serializedResults = RawJson.Serialize(results);
                 var result = new
                 {
                     typeName,
@@ -279,8 +279,8 @@ public static class ReverseLookupTools
                     total = allHits.Length,
                     count = page.Length,
                     nextToken,
-                    pagination = PaginationMetadata.Create(allHits.Length, page.Length, nextToken, resultsJson.Length),
-                    results
+                    pagination = PaginationMetadata.Create(allHits.Length, page.Length, nextToken, serializedResults.CharCount),
+                    results = serializedResults
                 };
                 var envelope = JsonHelpers.Envelope("reverselookup.extensions", result, ToolHints.ForTypeName(typeName));
                 var links = ResourceUris.TypeLinks(page.Select(h => (h.AssemblyPath, h.TypeMetadataName ?? h.DeclaringTypeFullName)));
@@ -413,7 +413,7 @@ public static class ReverseLookupTools
                         dedupeKey = h.DedupeKey
                     }).ToArray();
 
-                var resultsJson = JsonSerializer.Serialize(results, JsonHelpers.DefaultOptions);
+                var serializedResults = RawJson.Serialize(results);
                 var result = new
                 {
                     typeName,
@@ -424,8 +424,8 @@ public static class ReverseLookupTools
                     truncated,
                     hardCap,
                     nextToken,
-                    pagination = PaginationMetadata.Create(allHits.Length, page.Length, nextToken, resultsJson.Length),
-                    results
+                    pagination = PaginationMetadata.Create(allHits.Length, page.Length, nextToken, serializedResults.CharCount),
+                    results = serializedResults
                 };
 
                 var envelope = JsonHelpers.Envelope("reverselookup.references", result, ToolHints.ForTypeName(typeName));

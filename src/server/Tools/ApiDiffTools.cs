@@ -70,7 +70,7 @@ public static class ApiDiffTools
                 "api.compare", leftScope.Stamp, rightScope.Stamp, leftSide.Source, rightSide.Source, leftSide.PackageId, leftSide.PackageVersion,
                 rightSide.PackageId, rightSide.PackageVersion, normalizedNamespace, breakingOnly, normalizedProjection, paging.PageSize, paging.Offset);
 
-            return ToolResponse.Result(middleware.Execute(pageCacheKey, () =>
+            return middleware.Execute(pageCacheKey, () =>
             {
                 var diff = middleware.GetOrCreate(diffCacheKey, () => apiDiff.Compare(
                     leftSide.AssemblyPath, leftScope.SearchDirectories, rightSide.AssemblyPath, rightScope.SearchDirectories,
@@ -85,7 +85,7 @@ public static class ApiDiffTools
                 object changes = normalizedProjection == "summary"
                     ? page.Select(SummaryItem).ToArray()
                     : page.Select(FullItem).ToArray();
-                var changesJson = JsonSerializer.Serialize(changes, JsonHelpers.DefaultOptions);
+                var serializedChanges = RawJson.Serialize(changes);
                 var result = new
                 {
                     left = SideInfo(leftSide, diff.Left),
@@ -97,14 +97,14 @@ public static class ApiDiffTools
                     total = listed.Length,
                     count = page.Length,
                     nextToken,
-                    pagination = PaginationMetadata.Create(listed.Length, page.Length, nextToken, changesJson.Length),
+                    pagination = PaginationMetadata.Create(listed.Length, page.Length, nextToken, serializedChanges.CharCount),
                     warnings = tfmWarning == null ? diff.Warnings : [tfmWarning, .. diff.Warnings],
-                    changes
+                    changes = serializedChanges
                 };
 
                 var envelope = JsonHelpers.Envelope("api.compare", result);
-                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, ToolName) ?? envelope;
-            }, noCache));
+                return (ToolResponse)(ResponseSizeHelper.ValidateSerializedSize(envelope, ToolName) ?? envelope);
+            }, noCache);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

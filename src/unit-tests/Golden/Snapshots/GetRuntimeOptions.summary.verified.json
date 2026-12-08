@@ -10,6 +10,7 @@
       "cacheTtlSeconds": 300,
       "maxLoadedAssemblies": 64,
       "maxCachedResponses": 256,
+      "maxCachedBytes": 33554432,
       "maxAssemblyHandles": 256,
       "sourceFetch": "known-hosts",
       "sourceFetchHosts": [

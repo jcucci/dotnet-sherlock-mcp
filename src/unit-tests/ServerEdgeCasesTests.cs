@@ -294,22 +294,25 @@ public class ServerEdgeCasesTests
     }
 
     [Theory]
-    [InlineData(0, null, null, null, null)]
-    [InlineData(-5, null, null, null, null)]
-    [InlineData(RuntimeOptions.MaxDefaultMaxItems + 1, null, null, null, null)]
-    [InlineData(null, 0, null, null, null)]
-    [InlineData(null, RuntimeOptions.MaxCacheTtlSeconds + 1, null, null, null)]
-    [InlineData(null, null, 0, null, null)]
-    [InlineData(null, null, RuntimeOptions.MaxLoadedAssembliesLimit + 1, null, null)]
-    [InlineData(null, null, null, 0, null)]
-    [InlineData(null, null, null, RuntimeOptions.MaxCachedResponsesLimit + 1, null)]
-    [InlineData(null, null, null, null, 0)]
-    [InlineData(null, null, null, null, RuntimeOptions.MaxAssemblyHandlesLimit + 1)]
+    [InlineData(0, null, null, null, null, null)]
+    [InlineData(-5, null, null, null, null, null)]
+    [InlineData(RuntimeOptions.MaxDefaultMaxItems + 1, null, null, null, null, null)]
+    [InlineData(null, 0, null, null, null, null)]
+    [InlineData(null, RuntimeOptions.MaxCacheTtlSeconds + 1, null, null, null, null)]
+    [InlineData(null, null, 0, null, null, null)]
+    [InlineData(null, null, RuntimeOptions.MaxLoadedAssembliesLimit + 1, null, null, null)]
+    [InlineData(null, null, null, 0, null, null)]
+    [InlineData(null, null, null, RuntimeOptions.MaxCachedResponsesLimit + 1, null, null)]
+    [InlineData(null, null, null, null, 0L, null)]
+    [InlineData(null, null, null, null, RuntimeOptions.MaxCachedBytesLimit + 1, null)]
+    [InlineData(null, null, null, null, null, 0)]
+    [InlineData(null, null, null, null, null, RuntimeOptions.MaxAssemblyHandlesLimit + 1)]
     public void UpdateRuntimeOptions_OutOfRangeValues_ReturnsErrorWithoutMutatingState(
         int? defaultMaxItems,
         int? cacheTtlSeconds,
         int? maxLoadedAssemblies,
         int? maxCachedResponses,
+        long? maxCachedBytes,
         int? maxAssemblyHandles)
     {
         var options = new RuntimeOptions();
@@ -321,6 +324,7 @@ public class ServerEdgeCasesTests
             cacheTtlSeconds: cacheTtlSeconds,
             maxLoadedAssemblies: maxLoadedAssemblies,
             maxCachedResponses: maxCachedResponses,
+            maxCachedBytes: maxCachedBytes,
             maxAssemblyHandles: maxAssemblyHandles,
             sourceFetch: "off");
 
@@ -330,6 +334,7 @@ public class ServerEdgeCasesTests
         Assert.Equal(before.CacheTtlSeconds, options.CacheTtlSeconds);
         Assert.Equal(before.MaxLoadedAssemblies, options.MaxLoadedAssemblies);
         Assert.Equal(before.MaxCachedResponses, options.MaxCachedResponses);
+        Assert.Equal(before.MaxCachedBytes, options.MaxCachedBytes);
         Assert.Equal(before.MaxAssemblyHandles, options.MaxAssemblyHandles);
     }
 
@@ -431,6 +436,19 @@ public class ServerEdgeCasesTests
         {
             Sets++;
             _inner.Set(key, payload, ttl);
+        }
+
+        public bool TryGet<T>(string key, out T? value) where T : class
+        {
+            var found = _inner.TryGet(key, out value);
+            if (found) Hits++;
+            return found;
+        }
+
+        public void Set<T>(string key, T value, int estimatedBytes, TimeSpan ttl) where T : class
+        {
+            Sets++;
+            _inner.Set(key, value, estimatedBytes, ttl);
         }
     }
 

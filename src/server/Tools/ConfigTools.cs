@@ -23,6 +23,7 @@ public static class ConfigTools
         [Description("Cache TTL in seconds, between 1 and 86400")] int? cacheTtlSeconds = null,
         [Description("Maximum assemblies kept loaded in the inspection cache, between 1 and 1024")] int? maxLoadedAssemblies = null,
         [Description("Maximum cached tool responses kept in memory, between 1 and 10000")] int? maxCachedResponses = null,
+        [Description("Maximum estimated bytes of cached tool responses kept in memory, between 1 and 1073741824")] long? maxCachedBytes = null,
         [Description("Maximum assembly handles kept in the on-disk handle registry, between 1 and 10000")] int? maxAssemblyHandles = null,
         [Description("Source Link fetching for get_member_source: 'off', 'known-hosts' (only sourceFetchHosts) or 'any'")] string? sourceFetch = null,
         [Description("Add hosts get_member_source may fetch Source Link files from, e.g. 'git.example.com' or '*.example.com'")] string[]? addSourceFetchHosts = null,
@@ -37,6 +38,8 @@ public static class ConfigTools
             return maxLoadedError;
         if (ValidateRange(maxCachedResponses, nameof(maxCachedResponses), 1, RuntimeOptions.MaxCachedResponsesLimit) is { } maxCachedError)
             return maxCachedError;
+        if (ValidateRange(maxCachedBytes, nameof(maxCachedBytes), 1L, RuntimeOptions.MaxCachedBytesLimit) is { } maxCachedBytesError)
+            return maxCachedBytesError;
         if (ValidateRange(maxAssemblyHandles, nameof(maxAssemblyHandles), 1, RuntimeOptions.MaxAssemblyHandlesLimit) is { } maxHandlesError)
             return maxHandlesError;
 
@@ -61,6 +64,7 @@ public static class ConfigTools
             cacheTtlSeconds: cacheTtlSeconds,
             maxLoadedAssemblies: maxLoadedAssemblies,
             maxCachedResponses: maxCachedResponses,
+            maxCachedBytes: maxCachedBytes,
             maxAssemblyHandles: maxAssemblyHandles,
             sourceFetch: fetchMode,
             addSourceFetchHosts: addSourceFetchHosts,
@@ -75,6 +79,11 @@ public static class ConfigTools
             ? JsonHelpers.Error("InvalidArgument", $"{name} must be between {min} and {max}")
             : null;
 
+    private static string? ValidateRange(long? value, string name, long min, long max) =>
+        value is { } v && (v < min || v > max)
+            ? JsonHelpers.Error("InvalidArgument", $"{name} must be between {min} and {max}")
+            : null;
+
     private static string FormatOptions(RuntimeOptionsSnapshot snapshot)
     {
         var result = new
@@ -83,6 +92,7 @@ public static class ConfigTools
             cacheTtlSeconds = snapshot.CacheTtlSeconds,
             maxLoadedAssemblies = snapshot.MaxLoadedAssemblies,
             maxCachedResponses = snapshot.MaxCachedResponses,
+            maxCachedBytes = snapshot.MaxCachedBytes,
             maxAssemblyHandles = snapshot.MaxAssemblyHandles,
             sourceFetch = SourceFetchName(snapshot.SourceFetch),
             sourceFetchHosts = snapshot.SourceFetchHosts,

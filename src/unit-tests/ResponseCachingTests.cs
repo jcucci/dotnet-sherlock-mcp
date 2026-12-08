@@ -466,5 +466,18 @@ public sealed class ResponseCachingTests : IDisposable
             Sets++;
             _inner.Set(key, payload, ttl);
         }
+
+        public bool TryGet<T>(string key, out T? value) where T : class
+        {
+            var found = _inner.TryGet(key, out value);
+            if (found) Hits++;
+            return found;
+        }
+
+        public void Set<T>(string key, T value, int estimatedBytes, TimeSpan ttl) where T : class
+        {
+            Sets++;
+            _inner.Set(key, value, estimatedBytes, ttl);
+        }
     }
 }

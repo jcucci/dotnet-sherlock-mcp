@@ -230,7 +230,7 @@ public static class FrameworkPatternTools
                 var nextToken = paging.NextToken(page.Length, allHits.Length);
                 var results = page.Select(projection == "summary" ? summary : full).ToArray();
 
-                var resultsJson = JsonSerializer.Serialize(results, JsonHelpers.DefaultOptions);
+                var serializedResults = RawJson.Serialize(results);
                 var result = new
                 {
                     filters = request.Filters,
@@ -239,8 +239,8 @@ public static class FrameworkPatternTools
                     total = allHits.Length,
                     count = page.Length,
                     nextToken,
-                    pagination = PaginationMetadata.Create(allHits.Length, page.Length, nextToken, resultsJson.Length),
-                    results
+                    pagination = PaginationMetadata.Create(allHits.Length, page.Length, nextToken, serializedResults.CharCount),
+                    results = serializedResults
                 };
 
                 var envelope = JsonHelpers.Envelope(request.Kind, result);

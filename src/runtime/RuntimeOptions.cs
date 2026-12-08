@@ -11,6 +11,8 @@ public class RuntimeOptions
     public const int MaxCacheTtlSeconds = 86_400;
     public const int MaxLoadedAssembliesLimit = 1_024;
     public const int MaxCachedResponsesLimit = 10_000;
+    public const long DefaultMaxCachedBytes = 32L * 1024 * 1024;
+    public const long MaxCachedBytesLimit = 1_024L * 1024 * 1024;
     public const int MaxAssemblyHandlesLimit = 10_000;
 
     private readonly Lock _gate = new();
@@ -18,6 +20,7 @@ public class RuntimeOptions
     private int _cacheTtlSeconds = 300;
     private int _maxLoadedAssemblies = 64;
     private int _maxCachedResponses = 256;
+    private long _maxCachedBytes = DefaultMaxCachedBytes;
     private int _maxAssemblyHandles = 256;
     private string _stateDirectory;
     private SourceFetchMode _sourceFetch;
@@ -73,6 +76,12 @@ public class RuntimeOptions
     {
         get { lock (_gate) return _maxCachedResponses; }
         set { lock (_gate) _maxCachedResponses = Math.Clamp(value, 1, MaxCachedResponsesLimit); }
+    }
+
+    public long MaxCachedBytes
+    {
+        get { lock (_gate) return _maxCachedBytes; }
+        set { lock (_gate) _maxCachedBytes = Math.Clamp(value, 1L, MaxCachedBytesLimit); }
     }
 
     public int MaxAssemblyHandles
@@ -188,6 +197,7 @@ public class RuntimeOptions
         int? cacheTtlSeconds = null,
         int? maxLoadedAssemblies = null,
         int? maxCachedResponses = null,
+        long? maxCachedBytes = null,
         int? maxAssemblyHandles = null,
         SourceFetchMode? sourceFetch = null,
         string?[]? addSourceFetchHosts = null,
@@ -200,6 +210,7 @@ public class RuntimeOptions
             if (cacheTtlSeconds.HasValue) _cacheTtlSeconds = Math.Clamp(cacheTtlSeconds.Value, 1, MaxCacheTtlSeconds);
             if (maxLoadedAssemblies.HasValue) _maxLoadedAssemblies = Math.Clamp(maxLoadedAssemblies.Value, 1, MaxLoadedAssembliesLimit);
             if (maxCachedResponses.HasValue) _maxCachedResponses = Math.Clamp(maxCachedResponses.Value, 1, MaxCachedResponsesLimit);
+            if (maxCachedBytes.HasValue) _maxCachedBytes = Math.Clamp(maxCachedBytes.Value, 1L, MaxCachedBytesLimit);
             if (maxAssemblyHandles.HasValue) _maxAssemblyHandles = Math.Clamp(maxAssemblyHandles.Value, 1, MaxAssemblyHandlesLimit);
             if (sourceFetch.HasValue) _sourceFetch = sourceFetch.Value;
             if (projectEvaluation.HasValue) _projectEvaluation = projectEvaluation.Value;
@@ -217,6 +228,7 @@ public class RuntimeOptions
             _cacheTtlSeconds,
             _maxLoadedAssemblies,
             _maxCachedResponses,
+            _maxCachedBytes,
             _maxAssemblyHandles,
             _sourceFetch,
             _sourceFetchHosts.ToArray(),
