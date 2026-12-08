@@ -37,5 +37,5 @@ public static class Scenarios
         graph.ReverseLookup.FindReferences(BenchmarkCorpus.ReverseLookupScope, ReverseLookupTarget, new ReverseLookupOptions()).Hits.Length;
 
     public static InboundCallHit[] FindInboundCallers(ServiceGraph graph) =>
-        graph.Il.FindInboundCallers(BenchmarkCorpus.ReverseLookupScope, InboundCallersTarget, new ReverseLookupOptions());
+        graph.Il.FindInboundCallers(BenchmarkCorpus.ReverseLookupScope, InboundCallersTarget, new ReverseLookupOptions()).Hits;
 }

@@ -11,13 +11,17 @@ public interface IMetadataReaderProvider
 
 public sealed class MetadataReaderLease : IDisposable
 {
+    private readonly Lazy<StateMachineMap> _stateMachines;
     private Action? _release;
 
-    internal MetadataReaderLease(PEReader peReader, MetadataReader reader, MetadataTokenResolver resolver, Action release)
+    internal MetadataReaderLease(
+        PEReader peReader, MetadataReader reader, MetadataTokenResolver resolver,
+        Lazy<StateMachineMap> stateMachines, Action release)
     {
         PEReader = peReader;
         Reader = reader;
         Resolver = resolver;
+        _stateMachines = stateMachines;
         _release = release;
     }
 
@@ -26,6 +30,8 @@ public sealed class MetadataReaderLease : IDisposable
     public MetadataReader Reader { get; }
 
     internal MetadataTokenResolver Resolver { get; }
+
+    internal StateMachineMap StateMachines => _stateMachines.Value;
 
     public void Dispose() => Interlocked.Exchange(ref _release, null)?.Invoke();
 }

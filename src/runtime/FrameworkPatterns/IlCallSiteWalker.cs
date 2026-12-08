@@ -66,8 +66,8 @@ internal static class IlCallSiteWalker
         var methodDef = md.GetMethodDefinition(methodHandle);
         if (methodDef.RelativeVirtualAddress == 0) return;
 
-        byte[]? il;
-        try { il = metadata.PEReader.GetMethodBody(methodDef.RelativeVirtualAddress).GetILBytes(); }
+        BlobReader il;
+        try { il = metadata.PEReader.GetMethodBody(methodDef.RelativeVirtualAddress).GetILReader(); }
         catch (BadImageFormatException) { return; }
 
         var callerMethod = md.GetString(methodDef.Name);

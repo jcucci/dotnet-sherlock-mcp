@@ -82,74 +82,107 @@ public static class MethodBodyKinds
 
 internal readonly record struct StateMachineBody(MethodBodyKind Kind, TypeDefinitionHandle StateMachine, IReadOnlyList<MethodDefinitionHandle> Methods);
 
+internal sealed class StateMachineMap
+{
+    internal static readonly StateMachineMap Empty = new([], []);
+
+    private readonly Dictionary<MethodDefinitionHandle, StateMachineBody> _bodiesByOwner;
+    private readonly HashSet<TypeDefinitionHandle> _stateMachineTypes;
+
+    internal StateMachineMap(
+        Dictionary<MethodDefinitionHandle, StateMachineBody> bodiesByOwner,
+        HashSet<TypeDefinitionHandle> stateMachineTypes)
+    {
+        _bodiesByOwner = bodiesByOwner;
+        _stateMachineTypes = stateMachineTypes;
+    }
+
+    internal bool IsStateMachineType(TypeDefinitionHandle typeHandle) =>
+        _stateMachineTypes.Count > 0 && _stateMachineTypes.Contains(typeHandle);
+
+    internal bool TryGetBody(MethodDefinitionHandle ownerHandle, out StateMachineBody body)
+    {
+        if (_bodiesByOwner.Count > 0)
+            return _bodiesByOwner.TryGetValue(ownerHandle, out body);
+
+        body = default;
+        return false;
+    }
+}
+
 internal static class StateMachines
 {
     private const string FinallyPrefix = "<>m__Finally";
 
-    internal static StateMachineBody BodyOf(MetadataReader md, MethodDefinitionHandle handle)
+    internal static StateMachineMap BuildMap(MetadataReader md)
     {
-        var def = md.GetMethodDefinition(handle);
-        if ((def.ImplAttributes & MethodBodyKinds.RuntimeAsyncFlag) != 0)
-            return new StateMachineBody(MethodBodyKind.RuntimeAsync, default, [handle]);
+        Dictionary<EntityHandle, MethodBodyKind>? ctorKinds = null;
+        Dictionary<TypeDefinitionHandle, Dictionary<string, TypeDefinitionHandle>>? nestedByParent = null;
+        Dictionary<MethodDefinitionHandle, StateMachineBody>? bodiesByOwner = null;
+        HashSet<TypeDefinitionHandle>? stateMachineTypes = null;
 
-        var (kind, stateMachine) = Classify(md, def);
-        if (kind == MethodBodyKind.Plain || stateMachine.IsNil)
-            return new StateMachineBody(MethodBodyKind.Plain, default, [handle]);
+        foreach (var attributeHandle in md.CustomAttributes)
+        {
+            try
+            {
+                var attribute = md.GetCustomAttribute(attributeHandle);
+                if (attribute.Parent.Kind != HandleKind.MethodDefinition) continue;
 
-        MethodDefinitionHandle[] methods;
-        try
-        {
-            methods = md.GetTypeDefinition(stateMachine).GetMethods()
-                .Where(method => IsStateMachineBodyMethod(md.GetString(md.GetMethodDefinition(method).Name)))
-                .ToArray();
+                ctorKinds ??= new Dictionary<EntityHandle, MethodBodyKind>();
+                if (!ctorKinds.TryGetValue(attribute.Constructor, out var kind))
+                {
+                    kind = MethodBodyKinds.FromAttributeName(AttributeTypeName(md, attribute));
+                    ctorKinds[attribute.Constructor] = kind;
+                }
+                if (kind == MethodBodyKind.Plain) continue;
+
+                var ownerHandle = (MethodDefinitionHandle)attribute.Parent;
+                if (bodiesByOwner != null && bodiesByOwner.ContainsKey(ownerHandle)) continue;
+
+                var ownerDef = md.GetMethodDefinition(ownerHandle);
+                if ((ownerDef.ImplAttributes & MethodBodyKinds.RuntimeAsyncFlag) != 0) continue;
+
+                var stateMachineName = StateMachineTypeName(md, attribute);
+                if (stateMachineName is null) continue;
+
+                var declaringType = ownerDef.GetDeclaringType();
+                if (declaringType.IsNil) continue;
+
+                nestedByParent ??= new Dictionary<TypeDefinitionHandle, Dictionary<string, TypeDefinitionHandle>>();
+                var stateMachine = FindNestedType(md, declaringType, stateMachineName, nestedByParent);
+                if (stateMachine.IsNil) continue;
+
+                var methods = ReadBodyMethods(md, stateMachine);
+                if (methods.Length == 0) continue;
+
+                bodiesByOwner ??= new Dictionary<MethodDefinitionHandle, StateMachineBody>();
+                stateMachineTypes ??= new HashSet<TypeDefinitionHandle>();
+                bodiesByOwner[ownerHandle] = new StateMachineBody(kind, stateMachine, methods);
+                stateMachineTypes.Add(stateMachine);
+            }
+            catch (BadImageFormatException)
+            {
+            }
         }
-        catch (BadImageFormatException)
-        {
-            methods = [];
-        }
-        return methods.Length == 0
-            ? new StateMachineBody(MethodBodyKind.Plain, default, [handle])
-            : new StateMachineBody(kind, stateMachine, methods);
+
+        return bodiesByOwner is null
+            ? StateMachineMap.Empty
+            : new StateMachineMap(bodiesByOwner, stateMachineTypes!);
     }
 
-    internal static Dictionary<TypeDefinitionHandle, MethodDefinitionHandle> OwnersByStateMachine(MetadataReader md)
+    private static MethodDefinitionHandle[] ReadBodyMethods(MetadataReader md, TypeDefinitionHandle stateMachine)
     {
-        var owners = new Dictionary<TypeDefinitionHandle, MethodDefinitionHandle>();
-        foreach (var methodHandle in md.MethodDefinitions)
+        var list = new List<MethodDefinitionHandle>(2);
+        foreach (var method in md.GetTypeDefinition(stateMachine).GetMethods())
         {
-            var body = BodyOf(md, methodHandle);
-            if (!body.StateMachine.IsNil)
-                owners.TryAdd(body.StateMachine, methodHandle);
+            if (IsStateMachineBodyMethod(md.GetString(md.GetMethodDefinition(method).Name)))
+                list.Add(method);
         }
-        return owners;
+        return list.Count == 0 ? [] : list.ToArray();
     }
 
     private static bool IsStateMachineBodyMethod(string name) =>
         name == "MoveNext" || name.StartsWith(FinallyPrefix, StringComparison.Ordinal);
-
-    private static (MethodBodyKind Kind, TypeDefinitionHandle StateMachine) Classify(MetadataReader md, MethodDefinition def)
-    {
-        try
-        {
-            return ClassifyAttributes(md, def);
-        }
-        catch (BadImageFormatException)
-        {
-            return (MethodBodyKind.Plain, default);
-        }
-    }
-
-    private static (MethodBodyKind Kind, TypeDefinitionHandle StateMachine) ClassifyAttributes(MetadataReader md, MethodDefinition def)
-    {
-        foreach (var attributeHandle in def.GetCustomAttributes())
-        {
-            var attribute = md.GetCustomAttribute(attributeHandle);
-            var kind = MethodBodyKinds.FromAttributeName(AttributeTypeName(md, attribute));
-            if (kind == MethodBodyKind.Plain) continue;
-            return (kind, FindNestedType(md, def.GetDeclaringType(), StateMachineTypeName(md, attribute)));
-        }
-        return (MethodBodyKind.Plain, default);
-    }
 
     private static string? AttributeTypeName(MetadataReader md, CustomAttribute attribute)
     {
@@ -175,25 +208,28 @@ internal static class StateMachines
 
     private static string? StateMachineTypeName(MetadataReader md, CustomAttribute attribute)
     {
-        try
-        {
-            var reader = md.GetBlobReader(attribute.Value);
-            if (reader.ReadUInt16() != 1) return null;
-            var serialized = reader.ReadSerializedString();
-            if (string.IsNullOrEmpty(serialized)) return null;
-            var withoutAssembly = serialized.Split(',')[0];
-            return withoutAssembly[(withoutAssembly.LastIndexOf('+') + 1)..];
-        }
-        catch (BadImageFormatException)
-        {
-            return null;
-        }
+        var reader = md.GetBlobReader(attribute.Value);
+        if (reader.ReadUInt16() != 1) return null;
+        var serialized = reader.ReadSerializedString();
+        if (string.IsNullOrEmpty(serialized)) return null;
+        var withoutAssembly = serialized.Split(',')[0];
+        return withoutAssembly[(withoutAssembly.LastIndexOf('+') + 1)..];
     }
 
-    private static TypeDefinitionHandle FindNestedType(MetadataReader md, TypeDefinitionHandle declaringType, string? name)
+    private static TypeDefinitionHandle FindNestedType(
+        MetadataReader md,
+        TypeDefinitionHandle declaringType,
+        string name,
+        Dictionary<TypeDefinitionHandle, Dictionary<string, TypeDefinitionHandle>> cache)
     {
-        if (name is null || declaringType.IsNil) return default;
-        return md.GetTypeDefinition(declaringType).GetNestedTypes()
-            .FirstOrDefault(nested => md.GetString(md.GetTypeDefinition(nested).Name) == name);
+        if (!cache.TryGetValue(declaringType, out var nestedByName))
+        {
+            nestedByName = new Dictionary<string, TypeDefinitionHandle>(StringComparer.Ordinal);
+            foreach (var nested in md.GetTypeDefinition(declaringType).GetNestedTypes())
+                nestedByName.TryAdd(md.GetString(md.GetTypeDefinition(nested).Name), nested);
+            cache[declaringType] = nestedByName;
+        }
+
+        return nestedByName.TryGetValue(name, out var found) ? found : default;
     }
 }

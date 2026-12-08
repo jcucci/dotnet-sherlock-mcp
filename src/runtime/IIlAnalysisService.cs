@@ -13,7 +13,7 @@ public interface IIlAnalysisService
         string assemblyPath, string typeName, string methodName, IlAnalysisOptions options, int depth, int maxNodes,
         CancellationToken cancellationToken = default);
 
-    InboundCallHit[] FindInboundCallers(
+    InboundCallersResult FindInboundCallers(
         string[] assemblyPaths, string typeName, ReverseLookupOptions options,
         IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default);
 }

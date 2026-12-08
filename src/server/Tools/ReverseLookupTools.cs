@@ -310,7 +310,7 @@ public static class ReverseLookupTools
         [Description("Optional additional assembly paths to include in the search scope")] string[]? additionalAssemblies = null,
         [Description("Case sensitive type-name matching (default: false)")] bool caseSensitive = false,
         [Description("Include non-public members and types (default: false)")] bool includeNonPublic = false,
-        [Description("Analysis depth. 'signatures' (default): type usage in signatures and member declarations. 'il': additionally scan method bodies for inbound callers (referenceKind 'ilCall'/'ilFieldRead'/'ilFieldWrite'). IL scanning is slower.")] string analysisDepth = "signatures",
+        [Description("Analysis depth. 'signatures' (default): type usage in signatures and member declarations. 'il': additionally scan method bodies for inbound callers (referenceKind 'ilCall'/'ilFieldRead'/'ilFieldWrite'/'ilFieldAddress'). IL scanning is slower.")] string analysisDepth = "signatures",
         [Description("Maximum items to return (default: 25)")] int? maxItems = null,
         [Description("Items to skip (paging)")] int? skip = null,
         [Description("Continuation token for paging")] string? continuationToken = null,
@@ -367,9 +367,9 @@ public static class ReverseLookupTools
                 {
                     var inbound = ilAnalysis.FindInboundCallers(
                         scope.Paths, typeName, options, ProgressAdapter.ForPhase(progress, phase: 1, phaseCount), cancellationToken);
-                    if (inbound.Length > 0)
+                    if (inbound.Hits.Length > 0)
                     {
-                        var inboundHits = inbound.Select(h => new ReferenceHit(
+                        var inboundHits = inbound.Hits.Select(h => new ReferenceHit(
                             AssemblyPath: h.AssemblyPath,
                             DeclaringTypeFullName: h.CallerTypeFullName,
                             MemberKind: "method",
@@ -388,7 +388,7 @@ public static class ReverseLookupTools
                             .ThenBy(h => h.DedupeKey, StringComparer.Ordinal)
                             .ToArray();
                     }
-                    truncated = truncated || inbound.Length >= options.HardCap;
+                    truncated = truncated || inbound.Truncated;
                 }
 
                 var page = allHits.Skip(paging.Offset).Take(paging.PageSize).ToArray();
