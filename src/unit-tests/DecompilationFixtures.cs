@@ -36,3 +36,55 @@ public class DecompileSubject
         public string Describe() => "inner-describe";
     }
 }
+
+public class Output { }
+
+public class Input { }
+
+public class NestedBox<TOuter>
+{
+    public class InnerGeneric<TInner> { }
+
+    public class InnerPlain { }
+}
+
+public class FilterSubject
+{
+    public string Parse((int, string) pair) => $"{pair.Item1}:{pair.Item2}";
+
+    public string Parse((int, (string, bool)) nested) => $"{nested.Item1}:{nested.Item2.Item1}:{nested.Item2.Item2}";
+
+    public bool Parse(out int value)
+    {
+        value = 42;
+        return true;
+    }
+
+    public bool Parse(ref string value)
+    {
+        value = value.Trim();
+        return true;
+    }
+
+    public string Parse(in Guid value) => value.ToString();
+
+    public string Parse(ref readonly DateTime value) => value.ToString("O");
+
+    public string Parse(int? optional) => optional?.ToString() ?? "none";
+
+    public int Parse(List<int?> values) => values.Count;
+
+    public bool Parse(out (int, string) pair)
+    {
+        pair = (1, "a");
+        return true;
+    }
+
+    public string Parse(Output value) => value.ToString()!;
+
+    public string Parse(Input value) => value.ToString()!;
+
+    public string Parse(NestedBox<int>.InnerGeneric<int?> value) => value.ToString()!;
+
+    public string Parse(NestedBox<int?>.InnerPlain value) => value.ToString()!;
+}

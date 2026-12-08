@@ -135,7 +135,7 @@ public class MemberAnalysisService : IMemberAnalysisService
     {
         var flags = GetBindingFlags(options);
         var declared = type.GetMethods(flags).Where(m => !IsAccessorMethod(m) && !extensions.IsImplementation(m));
-        var skeletons = extensions.Groupings.SelectMany(g => g.GetMethods(flags)).Where(m => !m.IsSpecialName && extensions.ForSkeleton(m) != null);
+        var skeletons = extensions.Groupings.SelectMany(g => g.GetMethods(flags)).Where(m => !IsAccessorMethod(m) && extensions.ForSkeleton(m) != null);
         return [.. FilterAndSortMembers(declared, options), .. GroupByReceiver(FilterAndSortMembers(skeletons, options), extensions)];
     }
 
@@ -657,8 +657,8 @@ public class MemberAnalysisService : IMemberAnalysisService
     }
     private static bool IsOperatorMethod(MethodInfo method)
     {
-        return method.IsSpecialName && method.IsStatic &&
-               (method.Name.StartsWith("op_", StringComparison.Ordinal) || method.Name == "True" || method.Name == "False");
+        return method.IsSpecialName &&
+               (method.Name.StartsWith("op_", StringComparison.Ordinal) || (method.IsStatic && (method.Name == "True" || method.Name == "False")));
     }
 
     private static bool IsOverrideMethod(MethodBase method)

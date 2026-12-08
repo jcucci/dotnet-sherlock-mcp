@@ -78,7 +78,7 @@ internal static class AssemblyScanner
 
     internal static MethodInfo[] GetMethodsSafe(Type t, BindingFlags flags)
     {
-        try { return t.GetMethods(flags).Where(m => !m.IsSpecialName).ToArray(); }
+        try { return t.GetMethods(flags).Where(m => !MemberAnalysisService.IsAccessorMethod(m)).ToArray(); }
         catch { return Array.Empty<MethodInfo>(); }
     }
 

@@ -177,7 +177,7 @@ public class SearchService : ISearchService
 
     private static MethodInfo[] GetMethodsSafe(Type t, BindingFlags flags)
     {
-        try { return t.GetMethods(flags).Where(m => !m.IsSpecialName).ToArray(); }
+        try { return t.GetMethods(flags).Where(m => !MemberAnalysisService.IsAccessorMethod(m)).ToArray(); }
         catch { return Array.Empty<MethodInfo>(); }
     }
 

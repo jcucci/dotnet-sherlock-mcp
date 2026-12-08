@@ -118,8 +118,12 @@ public static class XmlDocTools
     private static (MemberInfo? Member, string? ReportedName, string? Error) ResolveMember(
         Type type, string memberName, string? parameterTypes, StringComparison comparison)
     {
+        var extensionSet = ExtensionMemberReader.CouldHaveExtensions(type)
+            ? ExtensionMemberReader.Read(type)
+            : ExtensionMemberSet.Empty;
+
         var declared = DecompilationTargets.SelectMembers(
-            type, memberName, parameterTypes: null, comparison, includeNonPublic: true);
+            type, memberName, parameterTypes: null, comparison, includeNonPublic: true, extensionSet);
 
         var inherited = IsConstructorAlias(memberName)
             ? []
@@ -128,7 +132,7 @@ public static class XmlDocTools
                 .Where(m => m.DeclaringType != type && string.Equals(m.Name, memberName, comparison))
                 .ToArray();
 
-        var extensions = ExtensionMemberReader.Read(type)
+        var extensions = extensionSet
             .Named(memberName, comparison)
             .Where(e => e.Implementations.Count > 0)
             .ToArray();
@@ -138,42 +142,34 @@ public static class XmlDocTools
 
         if (parameterTypes == null)
         {
-            if (declared.Count > 0) return (declared[0], declared[0].Name, null);
+            if (declared.Count > 0) return (declared[0], ReportedNameFor(declared[0], extensions), null);
             if (inherited.Length > 0) return (inherited[0], inherited[0].Name, null);
-            return (extensions[0].Implementations[0], memberName, null);
+            return (extensions[0].Implementations[0], extensions[0].Skeleton.Name, null);
         }
 
-        var matchedDeclared = DecompilationTargets.FilterByParameterTypes(declared, parameterTypes, comparison);
+        var matchedDeclared = DecompilationTargets.FilterByParameterTypes(declared, parameterTypes, comparison, extensionSet);
         if (matchedDeclared.Count > 0)
-            return (matchedDeclared[0], matchedDeclared[0].Name, null);
+            return (matchedDeclared[0], ReportedNameFor(matchedDeclared[0], extensions), null);
 
         var matchedInherited = DecompilationTargets.FilterByParameterTypes(inherited, parameterTypes, comparison);
         if (matchedInherited.Count > 0)
             return (matchedInherited[0], matchedInherited[0].Name, null);
 
-        if (MatchExtension(extensions, parameterTypes, comparison) is { } matchedExtension)
-            return (matchedExtension.Implementations[0], memberName, null);
-
         var signatures = FormatCandidateSignatures(declared, inherited, extensions);
         return (null, null, OverloadNotFound(type, memberName, parameterTypes, signatures));
     }
 
-    private static ExtensionMember? MatchExtension(
-        IReadOnlyList<ExtensionMember> extensions, string parameterTypes, StringComparison comparison)
+    private static string ReportedNameFor(MemberInfo member, IReadOnlyList<ExtensionMember> extensions)
     {
-        foreach (var ext in extensions)
+        if (member is MethodInfo method)
         {
-            if (DecompilationTargets.FilterByParameterTypes([ext.Skeleton], parameterTypes, comparison).Count > 0)
-                return ext;
+            foreach (var ext in extensions)
+            {
+                if (ext.Implementations.Any(impl => impl.MetadataToken == method.MetadataToken))
+                    return ext.Skeleton.Name;
+            }
         }
-
-        foreach (var ext in extensions)
-        {
-            if (DecompilationTargets.FilterByParameterTypes(ext.Implementations, parameterTypes, comparison).Count > 0)
-                return ext;
-        }
-
-        return null;
+        return member.Name;
     }
 
     private static string[] FormatCandidateSignatures(

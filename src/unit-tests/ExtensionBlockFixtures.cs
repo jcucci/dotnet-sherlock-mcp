@@ -113,15 +113,19 @@ internal static class ExtensionBlockFixtures
         }
         """;
 
-    public static string Emit(string source = Types, string? directory = null)
+    public static string Emit(string source = Types, string? directory = null, IEnumerable<MetadataReference>? extraReferences = null, string? assemblyName = null)
     {
         directory ??= TestHandles.NewStateDirectory();
         Directory.CreateDirectory(directory);
-        var assemblyPath = Path.Combine(directory, $"{AssemblyName}.dll");
+        assemblyName ??= AssemblyName;
+        var assemblyPath = Path.Combine(directory, $"{assemblyName}.dll");
+        var references = extraReferences == null
+            ? PdbFixtures.PlatformReferences()
+            : PdbFixtures.PlatformReferences().Concat(extraReferences);
         var compilation = CSharpCompilation.Create(
-            AssemblyName,
+            assemblyName,
             [CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Latest, DocumentationMode.Diagnose))],
-            PdbFixtures.PlatformReferences(),
+            references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable, deterministic: true));
 
         using var peStream = File.Create(assemblyPath);
