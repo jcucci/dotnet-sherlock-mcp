@@ -87,18 +87,29 @@ internal sealed class StateMachineMap
     internal static readonly StateMachineMap Empty = new([], []);
 
     private readonly Dictionary<MethodDefinitionHandle, StateMachineBody> _bodiesByOwner;
-    private readonly HashSet<TypeDefinitionHandle> _stateMachineTypes;
+    private readonly Dictionary<TypeDefinitionHandle, MethodDefinitionHandle> _ownersByStateMachine;
 
     internal StateMachineMap(
         Dictionary<MethodDefinitionHandle, StateMachineBody> bodiesByOwner,
-        HashSet<TypeDefinitionHandle> stateMachineTypes)
+        Dictionary<TypeDefinitionHandle, MethodDefinitionHandle> ownersByStateMachine)
     {
         _bodiesByOwner = bodiesByOwner;
-        _stateMachineTypes = stateMachineTypes;
+        _ownersByStateMachine = ownersByStateMachine;
     }
 
+    internal IReadOnlyDictionary<TypeDefinitionHandle, MethodDefinitionHandle> OwnersByStateMachine => _ownersByStateMachine;
+
     internal bool IsStateMachineType(TypeDefinitionHandle typeHandle) =>
-        _stateMachineTypes.Count > 0 && _stateMachineTypes.Contains(typeHandle);
+        _ownersByStateMachine.Count > 0 && _ownersByStateMachine.ContainsKey(typeHandle);
+
+    internal bool TryGetOwner(TypeDefinitionHandle stateMachineType, out MethodDefinitionHandle ownerHandle)
+    {
+        if (_ownersByStateMachine.Count > 0)
+            return _ownersByStateMachine.TryGetValue(stateMachineType, out ownerHandle);
+
+        ownerHandle = default;
+        return false;
+    }
 
     internal bool TryGetBody(MethodDefinitionHandle ownerHandle, out StateMachineBody body)
     {
@@ -119,7 +130,7 @@ internal static class StateMachines
         Dictionary<EntityHandle, MethodBodyKind>? ctorKinds = null;
         Dictionary<TypeDefinitionHandle, Dictionary<string, TypeDefinitionHandle>>? nestedByParent = null;
         Dictionary<MethodDefinitionHandle, StateMachineBody>? bodiesByOwner = null;
-        HashSet<TypeDefinitionHandle>? stateMachineTypes = null;
+        Dictionary<TypeDefinitionHandle, MethodDefinitionHandle>? ownersByStateMachine = null;
 
         foreach (var attributeHandle in md.CustomAttributes)
         {
@@ -156,9 +167,9 @@ internal static class StateMachines
                 if (methods.Length == 0) continue;
 
                 bodiesByOwner ??= new Dictionary<MethodDefinitionHandle, StateMachineBody>();
-                stateMachineTypes ??= new HashSet<TypeDefinitionHandle>();
+                ownersByStateMachine ??= new Dictionary<TypeDefinitionHandle, MethodDefinitionHandle>();
                 bodiesByOwner[ownerHandle] = new StateMachineBody(kind, stateMachine, methods);
-                stateMachineTypes.Add(stateMachine);
+                ownersByStateMachine.TryAdd(stateMachine, ownerHandle);
             }
             catch (BadImageFormatException)
             {
@@ -167,7 +178,7 @@ internal static class StateMachines
 
         return bodiesByOwner is null
             ? StateMachineMap.Empty
-            : new StateMachineMap(bodiesByOwner, stateMachineTypes!);
+            : new StateMachineMap(bodiesByOwner, ownersByStateMachine!);
     }
 
     private static MethodDefinitionHandle[] ReadBodyMethods(MetadataReader md, TypeDefinitionHandle stateMachine)

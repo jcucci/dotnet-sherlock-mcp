@@ -69,7 +69,7 @@ public static class FrameworkPatternTools
             "find endpoints");
 
     [McpServerTool(Title = "Find Service Registrations", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Finds Microsoft.Extensions.DependencyInjection registrations by reading IL for calls to Add{Singleton,Scoped,Transient}, TryAdd*, AddKeyed*, AddHostedService and ServiceDescriptor factories, across one or more assemblies. Service/implementation types come from generic arguments or typeof(...) operands; factory and instance registrations report implementation=null. Every method body is scanned (registrations usually live in non-public Program code). Returns a lean summary ({ lifetime, service, implementation, registeredIn }) by default; projection='full' adds assemblyPath, registrationMethod, registrationKind, isTryAdd and isKeyed.")]
+    [Description("Finds Microsoft.Extensions.DependencyInjection registrations by reading IL for calls to Add{Singleton,Scoped,Transient}, TryAdd*, TryAddEnumerable, AddKeyed*, AddHostedService, ServiceDescriptor factories/Describe* and new ServiceDescriptor(...) across one or more assemblies. Service/implementation types come from generic arguments or typeof(...) operands; factory and instance registrations report implementation=null (except AddHostedService<T> which reports T). Every method body is scanned (registrations usually live in non-public Program code). Returns a lean summary ({ lifetime, service, implementation, registeredIn }) by default; projection='full' adds assemblyPath, registrationMethod, registrationKind, isTryAdd and isKeyed.")]
     public static CallToolResult FindServiceRegistrations(
         IFrameworkPatternService patterns,
         ToolMiddleware middleware,
@@ -124,7 +124,7 @@ public static class FrameworkPatternTools
         [Description("Only this DbContext type (simple or full name)")] string? contextType = null,
         [Description("Only this entity type (simple or full name)")] string? entityType = null,
         [Description("Case sensitive type-name matching (default: false)")] bool caseSensitive = false,
-        [Description("Include non-public DbContext types (default: false)")] bool includeNonPublic = false,
+        [Description("Include non-public DbContext types and DbSet<T> properties (default: false)")] bool includeNonPublic = false,
         [Description("Maximum items to return (default: 50)")] int? maxItems = null,
         [Description("Items to skip (paging)")] int? skip = null,
         [Description("Continuation token for paging")] string? continuationToken = null,
@@ -144,7 +144,7 @@ public static class FrameworkPatternTools
             "find EF entities");
 
     [McpServerTool(Title = "Find Handlers", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Finds MediatR-style handlers across one or more assemblies: concrete types implementing IRequestHandler<,>/IRequestHandler<>, INotificationHandler<>, IStreamRequestHandler<,> or IPipelineBehavior<,> from the MediatR or Mediator namespaces. Returns a lean summary ({ kind, handler, message, response }) by default; projection='full' adds assemblyPath and interface.")]
+    [Description("Finds MediatR- and Mediator-style handlers across one or more assemblies: concrete classes and structs implementing IRequestHandler<,>/IRequestHandler<>, ICommandHandler<,>/ICommandHandler<>, IQueryHandler<,>, INotificationHandler<>, IStream{Request,Command,Query}Handler<,>, IPipelineBehavior<,> or IStreamPipelineBehavior<,> from the MediatR or Mediator namespaces. Returns a lean summary ({ kind, handler, message, response }) by default; projection='full' adds assemblyPath and interface.")]
     public static CallToolResult FindHandlers(
         IFrameworkPatternService patterns,
         ToolMiddleware middleware,
@@ -154,7 +154,7 @@ public static class FrameworkPatternTools
         [Description("Handle returned by open_assembly; pass instead of assemblyPath (it also supplies the additionalAssemblies it was opened with)")] string? assemblyHandle = null,
         [Description("Optional additional assembly paths to include in the search scope")] string[]? additionalAssemblies = null,
         [Description("Only handlers of this request/notification type (simple or full name)")] string? messageType = null,
-        [Description("Only this handler kind: 'request', 'notification', 'stream' or 'behavior'")] string? kind = null,
+        [Description("Only this handler kind: 'request', 'command', 'query', 'notification', 'stream' or 'behavior'")] string? kind = null,
         [Description("Case sensitive type-name matching (default: false)")] bool caseSensitive = false,
         [Description("Include non-public handler types (default: false)")] bool includeNonPublic = false,
         [Description("Maximum items to return (default: 50)")] int? maxItems = null,
@@ -220,11 +220,12 @@ public static class FrameworkPatternTools
                 out var paging, out var pagingError, skip: request.Skip))
                 return ToolResponse.Result(pagingError!);
 
+            var scanCacheKey = CacheKeyHelper.Build($"{request.Kind}.scan", scopeKey, filtersKey);
             var cacheKey = CacheKeyHelper.Build(request.Kind, scopeKey, filtersKey, paging.PageSize, paging.Offset, projection);
 
             return middleware.Execute(cacheKey, () =>
             {
-                var allHits = scan(scope.Paths);
+                var allHits = middleware.GetOrCreate(scanCacheKey, () => scan(scope.Paths), request.NoCache);
                 var page = allHits.Skip(paging.Offset).Take(paging.PageSize).ToArray();
                 var nextToken = paging.NextToken(page.Length, allHits.Length);
                 var results = page.Select(projection == "summary" ? summary : full).ToArray();

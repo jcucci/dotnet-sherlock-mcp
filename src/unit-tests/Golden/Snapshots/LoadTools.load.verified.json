@@ -103,7 +103,7 @@
         },
         {
           "name": "find_service_registrations",
-          "description": "Finds Microsoft.Extensions.DependencyInjection registrations by reading IL for calls to Add{Singleton,Scoped,Transient}, TryAdd*, AddKeyed*, AddHostedService and ServiceDescriptor factories, across one or more assemblies. Service/implementation types come from generic arguments or typeof(...) operands; factory and instance registrations report implementation=null. Every method body is scanned (registrations usually live in non-public Program code). Returns a lean summary ({ lifetime, service, implementation, registeredIn }) by default; projection='full' adds assemblyPath, registrationMethod, registrationKind, isTryAdd and isKeyed.",
+          "description": "Finds Microsoft.Extensions.DependencyInjection registrations by reading IL for calls to Add{Singleton,Scoped,Transient}, TryAdd*, TryAddEnumerable, AddKeyed*, AddHostedService, ServiceDescriptor factories/Describe* and new ServiceDescriptor(...) across one or more assemblies. Service/implementation types come from generic arguments or typeof(...) operands; factory and instance registrations report implementation=null (except AddHostedService<T> which reports T). Every method body is scanned (registrations usually live in non-public Program code). Returns a lean summary ({ lifetime, service, implementation, registeredIn }) by default; projection='full' adds assemblyPath, registrationMethod, registrationKind, isTryAdd and isKeyed.",
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -261,7 +261,7 @@
                 "default": false
               },
               "includeNonPublic": {
-                "description": "Include non-public DbContext types (default: false)",
+                "description": "Include non-public DbContext types and DbSet<T> properties (default: false)",
                 "type": "boolean",
                 "default": false
               },
@@ -304,7 +304,7 @@
         },
         {
           "name": "find_handlers",
-          "description": "Finds MediatR-style handlers across one or more assemblies: concrete types implementing IRequestHandler<,>/IRequestHandler<>, INotificationHandler<>, IStreamRequestHandler<,> or IPipelineBehavior<,> from the MediatR or Mediator namespaces. Returns a lean summary ({ kind, handler, message, response }) by default; projection='full' adds assemblyPath and interface.",
+          "description": "Finds MediatR- and Mediator-style handlers across one or more assemblies: concrete classes and structs implementing IRequestHandler<,>/IRequestHandler<>, ICommandHandler<,>/ICommandHandler<>, IQueryHandler<,>, INotificationHandler<>, IStream{Request,Command,Query}Handler<,>, IPipelineBehavior<,> or IStreamPipelineBehavior<,> from the MediatR or Mediator namespaces. Returns a lean summary ({ kind, handler, message, response }) by default; projection='full' adds assemblyPath and interface.",
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -347,7 +347,7 @@
                 "default": null
               },
               "kind": {
-                "description": "Only this handler kind: 'request', 'notification', 'stream' or 'behavior'",
+                "description": "Only this handler kind: 'request', 'command', 'query', 'notification', 'stream' or 'behavior'",
                 "type": [
                   "string",
                   "null"
