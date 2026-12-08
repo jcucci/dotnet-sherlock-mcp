@@ -57,6 +57,34 @@ public class MetadataReaderCacheTests
     }
 
     [Fact]
+    public void AcquireMetadata_CachesStateMachineMap_AndRefreshesOnFileChange()
+    {
+        var tempPath = Path.Combine(Path.GetTempPath(), $"sherlock-sm-cache-{Guid.NewGuid():N}.dll");
+        File.Copy(_testAssemblyPath, tempPath);
+        var provider = new SharedInspectionContextProvider(new RuntimeOptions());
+        try
+        {
+            object first;
+            object second;
+            using (var lease = provider.AcquireMetadata(tempPath)) first = lease.StateMachines;
+            using (var lease = provider.AcquireMetadata(tempPath)) second = lease.StateMachines;
+
+            Assert.Same(first, second);
+
+            File.SetLastWriteTimeUtc(tempPath, File.GetLastWriteTimeUtc(tempPath).AddSeconds(5));
+            object third;
+            using (var lease = provider.AcquireMetadata(tempPath)) third = lease.StateMachines;
+
+            Assert.NotSame(first, third);
+        }
+        finally
+        {
+            provider.Dispose();
+            File.Delete(tempPath);
+        }
+    }
+
+    [Fact]
     public void AcquireMetadata_Evicts_Idle_Readers_But_Keeps_Leased_Ones_Usable()
     {
         using var provider = new SharedInspectionContextProvider(new RuntimeOptions { MaxLoadedAssemblies = 1 });
@@ -141,11 +169,11 @@ public class MetadataReaderCacheTests
     {
         IIlAnalysisService service = new IlAnalysisService();
         var paths = new[] { _testAssemblyPath, _runtimeAssemblyPath };
-        var expected = Describe(service.FindInboundCallers(paths, "Console", new ReverseLookupOptions()));
+        var expected = Describe(service.FindInboundCallers(paths, "Console", new ReverseLookupOptions()).Hits);
 
         var results = new string[8];
         Parallel.For(0, results.Length, i =>
-            results[i] = Describe(service.FindInboundCallers(paths, "Console", new ReverseLookupOptions())));
+            results[i] = Describe(service.FindInboundCallers(paths, "Console", new ReverseLookupOptions()).Hits));
 
         Assert.NotEmpty(expected);
         Assert.All(results, r => Assert.Equal(expected, r));

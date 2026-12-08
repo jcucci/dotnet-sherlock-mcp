@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
@@ -12,6 +11,8 @@ namespace Sherlock.MCP.Runtime;
 
 public class IlAnalysisService : IIlAnalysisService
 {
+    private const string BaseCallProxyPrefix = "<>n__";
+
     private readonly IInspectionContextProvider _contexts;
     private readonly IMetadataReaderProvider _readers;
 
@@ -48,11 +49,14 @@ public class IlAnalysisService : IIlAnalysisService
             var pe = metadata.PEReader;
             var md = metadata.Reader;
             var resolver = metadata.Resolver;
+            var stateMachines = metadata.StateMachines;
 
             foreach (var method in targets)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var references = ReadBodyReferences(pe, md, resolver, method.MetadataToken);
+                var references = TryGetMethodHandle(method.MetadataToken, out var handle)
+                    ? ReadBodyReferences(pe, md, resolver, stateMachines, handle)
+                    : null;
                 if (references == null)
                 {
                     anyBodyless = true;
@@ -113,6 +117,7 @@ public class IlAnalysisService : IIlAnalysisService
             var pe = metadata.PEReader;
             var md = metadata.Reader;
             var resolver = metadata.Resolver;
+            var stateMachines = metadata.StateMachines;
 
             var rootDisplay = resolver.Resolve(targets[0].MetadataToken)?.Display
                 ?? $"{TypeNameFormatter.FriendlyFullName(targetType)}.{targets[0].Name}";
@@ -127,7 +132,7 @@ public class IlAnalysisService : IIlAnalysisService
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var (handle, fromId, level) = queue.Dequeue();
-                var references = ReadBodyReferences(pe, md, resolver, MetadataTokens.GetToken(handle));
+                var references = ReadBodyReferences(pe, md, resolver, stateMachines, handle);
                 if (references == null)
                 {
                     if (level == 0) anyBodyless = true;
@@ -155,7 +160,8 @@ public class IlAnalysisService : IIlAnalysisService
                         nodes[display] = node;
                     }
 
-                    if (edgeKeys.Add((fromId, node.Id)))
+                    var isFalseSelfLoop = fromId == node.Id && (local.IsNil || local != handle);
+                    if (!isFalseSelfLoop && edgeKeys.Add((fromId, node.Id)))
                         edges.Add(new CallGraphEdge(fromId, node.Id, CallKindName(tokenRef.Kind)));
 
                     if (!local.IsNil && level + 1 < depth && visited.Add(local))
@@ -176,76 +182,170 @@ public class IlAnalysisService : IIlAnalysisService
         return node;
     }
 
-    public InboundCallHit[] FindInboundCallers(
+    public InboundCallersResult FindInboundCallers(
         string[] assemblyPaths, string typeName, ReverseLookupOptions options,
         IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default)
     {
-        var hits = new ConcurrentBag<InboundCallHit>();
+        cancellationToken.ThrowIfCancellationRequested();
+
         var cap = Math.Max(1, options.HardCap);
-        var reserved = 0;
-        var truncated = 0;
+        var paths = assemblyPaths
+            .Where(File.Exists)
+            .Distinct(PathComparers.Comparer)
+            .OrderBy(p => p, StringComparer.Ordinal)
+            .ToArray();
 
-        bool TryAdd(InboundCallHit hit)
-        {
-            if (Interlocked.Increment(ref reserved) > cap)
-            {
-                Interlocked.Exchange(ref truncated, 1);
-                return false;
-            }
-            hits.Add(hit);
-            return true;
-        }
+        if (paths.Length == 0)
+            return new InboundCallersResult([], false);
 
-        var paths = assemblyPaths.Where(File.Exists).Distinct(PathComparers.Comparer).ToArray();
+        var perAssemblyHits = new List<InboundCallHit>?[paths.Length];
+        var perAssemblyTruncated = new bool[paths.Length];
+        var completed = new bool[paths.Length];
+        var prefixGate = new object();
+        var completedPrefix = 0;
+        var prefixCount = 0;
+        var prefixTruncated = false;
+        var stopFromIndex = paths.Length;
+
         var counter = new ProgressCounter(progress, paths.Length);
-        Parallel.ForEach(
-            paths,
+        Parallel.For(
+            0,
+            paths.Length,
             new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount, CancellationToken = cancellationToken },
-            path =>
+            index =>
             {
-                if (Volatile.Read(ref truncated) != 1)
-                    ScanAssemblyForCallers(path, typeName, options, TryAdd, () => Volatile.Read(ref truncated) == 1, cancellationToken);
-                counter.Increment(Path.GetFileName(path));
+                if (index < Volatile.Read(ref stopFromIndex))
+                {
+                    var (hits, assemblyTruncated) = ScanAssemblyForCallers(
+                        paths[index], typeName, options, cap,
+                        () => index >= Volatile.Read(ref stopFromIndex),
+                        cancellationToken);
+                    perAssemblyHits[index] = hits;
+                    perAssemblyTruncated[index] = assemblyTruncated;
+                }
+
+                lock (prefixGate)
+                {
+                    completed[index] = true;
+                    if (stopFromIndex == paths.Length)
+                    {
+                        while (completedPrefix < paths.Length && completed[completedPrefix])
+                        {
+                            prefixCount += perAssemblyHits[completedPrefix]?.Count ?? 0;
+                            if (perAssemblyTruncated[completedPrefix]) prefixTruncated = true;
+                            completedPrefix++;
+                            if (prefixTruncated || prefixCount > cap)
+                            {
+                                Volatile.Write(ref stopFromIndex, completedPrefix);
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                counter.Increment(Path.GetFileName(paths[index]));
             });
 
-        return hits
-            .OrderBy(h => h.AssemblyPath, StringComparer.Ordinal)
-            .ThenBy(h => h.CallerTypeFullName, StringComparer.Ordinal)
-            .ThenBy(h => h.CallerMethod, StringComparer.Ordinal)
-            .ThenBy(h => h.ReferenceKind, StringComparer.Ordinal)
-            .ThenBy(h => h.TargetMember, StringComparer.Ordinal)
-            .ToArray();
+        var result = new List<InboundCallHit>(Math.Min(cap, Math.Max(prefixCount, 0)));
+        var truncated = false;
+        var mergeLimit = Volatile.Read(ref stopFromIndex);
+
+        for (var i = 0; i < mergeLimit; i++)
+        {
+            var hits = perAssemblyHits[i];
+            if (hits == null || hits.Count == 0)
+            {
+                if (perAssemblyTruncated[i]) truncated = true;
+                continue;
+            }
+
+            hits.Sort(CompareInboundHits);
+
+            var remaining = cap - result.Count;
+            if (remaining <= 0)
+            {
+                truncated = true;
+                break;
+            }
+
+            if (hits.Count > remaining)
+            {
+                result.AddRange(hits.GetRange(0, remaining));
+                truncated = true;
+                break;
+            }
+
+            result.AddRange(hits);
+            if (perAssemblyTruncated[i])
+            {
+                truncated = true;
+                break;
+            }
+        }
+
+        return new InboundCallersResult(result.ToArray(), truncated);
     }
 
-    private void ScanAssemblyForCallers(
+    private (List<InboundCallHit> Hits, bool Truncated) ScanAssemblyForCallers(
         string path, string typeName, ReverseLookupOptions options,
-        Func<InboundCallHit, bool> tryAdd, Func<bool> isTruncated, CancellationToken cancellationToken)
+        int cap, Func<bool> shouldStop, CancellationToken cancellationToken)
     {
+        var hits = new List<InboundCallHit>();
+        var truncated = false;
+
         try
         {
             using var metadata = _readers.AcquireMetadata(path);
             var pe = metadata.PEReader;
             var md = metadata.Reader;
             var resolver = metadata.Resolver;
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            var stateMachineTypes = StateMachines.OwnersByStateMachine(md).Keys.ToHashSet();
+            var stateMachines = metadata.StateMachines;
+            var seen = new HashSet<(string CallerType, string CallerMethod, string ReferenceKind, string Target)>();
             var unwrappedProxies = new HashSet<MethodDefinitionHandle>();
-            var proxies = new List<(string CallerType, MethodDefinitionHandle Method)>();
+            var proxies = new List<(string CallerType, MethodDefinitionHandle Method, MethodDefinition MethodDef)>();
 
-            bool ScanMethod(string callerType, MethodDefinitionHandle methodHandle)
+            bool ScanMethod(string callerType, MethodDefinitionHandle methodHandle, MethodDefinition methodDef)
             {
-                var references = ReadBodyReferences(pe, md, resolver, MetadataTokens.GetToken(methodHandle), unwrappedProxies);
+                string? callerMethod = null;
+
+                bool RecordIfMatch(IlRefKind kind, ResolvedMember resolved)
+                {
+                    if (!MetadataTypeNameMatcher.Matches(resolved.DeclaringType, typeName, options.CaseSensitive))
+                        return true;
+
+                    callerMethod ??= md.GetString(methodDef.Name);
+                    var referenceKind = ReferenceKindName(kind);
+                    if (!seen.Add((callerType, callerMethod, referenceKind, resolved.Display)))
+                        return true;
+
+                    if (hits.Count >= cap)
+                    {
+                        truncated = true;
+                        return false;
+                    }
+
+                    hits.Add(new InboundCallHit(path, callerType, callerMethod, referenceKind, resolved.Display));
+                    return true;
+                }
+
+                if (!stateMachines.TryGetBody(methodHandle, out _) && (methodDef.ImplAttributes & MethodBodyKinds.RuntimeAsyncFlag) == 0)
+                {
+                    if (!TryGetMethodBody(pe, methodDef, out var il)) return true;
+
+                    foreach (var tokenRef in IlInstructionReader.ReadTokenInstructions(il))
+                    {
+                        if (resolver.Resolve(tokenRef.Token) is not { } resolved) continue;
+                        if (!RecordIfMatch(tokenRef.Kind, resolved)) return false;
+                    }
+                    return true;
+                }
+
+                var references = ReadBodyReferences(pe, md, resolver, stateMachines, methodHandle, unwrappedProxies);
                 if (references == null) return true;
 
-                var callerMethod = md.GetString(md.GetMethodDefinition(methodHandle).Name);
                 foreach (var (tokenRef, resolved) in references)
                 {
-                    if (!MetadataTypeNameMatcher.Matches(resolved.DeclaringType, typeName, options.CaseSensitive)) continue;
-
-                    var referenceKind = ReferenceKindName(tokenRef.Kind);
-                    if (!seen.Add($"{callerType}|{callerMethod}|{referenceKind}|{resolved.Display}")) continue;
-
-                    if (!tryAdd(new InboundCallHit(path, callerType, callerMethod, referenceKind, resolved.Display)))
+                    if (!RecordIfMatch(tokenRef.Kind, resolved))
                         return false;
                 }
                 return true;
@@ -254,8 +354,9 @@ public class IlAnalysisService : IIlAnalysisService
             foreach (var typeHandle in md.TypeDefinitions)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (isTruncated()) return;
-                if (stateMachineTypes.Contains(typeHandle)) continue;
+                if (shouldStop()) return (hits, truncated);
+                if (stateMachines.IsStateMachineType(typeHandle)) continue;
+
                 var typeDef = md.GetTypeDefinition(typeHandle);
                 if (!options.IncludeNonPublic && !IsTypeVisible(md, typeDef)) continue;
 
@@ -264,26 +365,43 @@ public class IlAnalysisService : IIlAnalysisService
                 foreach (var methodHandle in typeDef.GetMethods())
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    if (shouldStop()) return (hits, truncated);
+
                     var methodDef = md.GetMethodDefinition(methodHandle);
                     if (!options.IncludeNonPublic && !IsMethodPublic(methodDef.Attributes)) continue;
 
-                    if (md.GetString(methodDef.Name).StartsWith(BaseCallProxyPrefix, StringComparison.Ordinal))
-                        proxies.Add((callerType, methodHandle));
-                    else if (!ScanMethod(callerType, methodHandle))
-                        return;
+                    if (md.StringComparer.StartsWith(methodDef.Name, BaseCallProxyPrefix))
+                        proxies.Add((callerType, methodHandle, methodDef));
+                    else if (!ScanMethod(callerType, methodHandle, methodDef))
+                        return (hits, truncated);
                 }
             }
 
-            foreach (var (callerType, proxy) in proxies)
+            foreach (var (callerType, proxy, proxyDef) in proxies)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!unwrappedProxies.Contains(proxy) && !ScanMethod(callerType, proxy)) return;
+                if (shouldStop()) return (hits, truncated);
+                if (!unwrappedProxies.Contains(proxy) && !ScanMethod(callerType, proxy, proxyDef))
+                    return (hits, truncated);
             }
         }
         catch (BadImageFormatException) { }
         catch (FileLoadException) { }
         catch (FileNotFoundException) { }
         catch (IOException) { }
+
+        return (hits, truncated);
+    }
+
+    private static int CompareInboundHits(InboundCallHit a, InboundCallHit b)
+    {
+        var cmp = StringComparer.Ordinal.Compare(a.CallerTypeFullName, b.CallerTypeFullName);
+        if (cmp != 0) return cmp;
+        cmp = StringComparer.Ordinal.Compare(a.CallerMethod, b.CallerMethod);
+        if (cmp != 0) return cmp;
+        cmp = StringComparer.Ordinal.Compare(a.ReferenceKind, b.ReferenceKind);
+        if (cmp != 0) return cmp;
+        return StringComparer.Ordinal.Compare(a.TargetMember, b.TargetMember);
     }
 
     private (Type? TargetType, List<MethodBase> Targets) ResolveTargets(
@@ -310,12 +428,12 @@ public class IlAnalysisService : IIlAnalysisService
                 {
                     if (NameEquals(method.Name, methodName, options.CaseSensitive)) targets.Add(method);
                 }
-                if (IsStaticConstructorName(methodName))
+                if (IsStaticConstructorName(methodName, options.CaseSensitive))
                 {
                     var cctor = SafeGetTypeInitializer(targetType);
-                    if (cctor != null) targets.Add(cctor);
+                    if (cctor != null && (options.IncludeNonPublic || cctor.IsPublic)) targets.Add(cctor);
                 }
-                else if (IsInstanceConstructorName(methodName))
+                else if (IsInstanceConstructorName(methodName, options.CaseSensitive))
                 {
                     foreach (var ctor in SafeGetConstructors(targetType, flags))
                         if (!ctor.IsStatic) targets.Add(ctor);
@@ -326,66 +444,91 @@ public class IlAnalysisService : IIlAnalysisService
         return (targetType, targets);
     }
 
-    private const string BaseCallProxyPrefix = "<>n__";
-
     private static List<(IlTokenRef Ref, ResolvedMember Member)>? ReadBodyReferences(
-        PEReader pe, MetadataReader md, MetadataTokenResolver resolver, int metadataToken,
-        HashSet<MethodDefinitionHandle>? unwrappedProxies = null)
+        PEReader pe, MetadataReader md, MetadataTokenResolver resolver, StateMachineMap stateMachines,
+        MethodDefinitionHandle handle, HashSet<MethodDefinitionHandle>? unwrappedProxies = null)
     {
-        if (!TryGetMethodHandle(metadataToken, out MethodDefinitionHandle handle)) return null;
-
-        StateMachineBody body = StateMachines.BodyOf(md, handle);
-        string? stateMachine = body.StateMachine.IsNil ? null : resolver.TypeDefName(body.StateMachine);
         List<(IlTokenRef, ResolvedMember)>? references = null;
+        MethodBodyKind bodyKind;
 
-        foreach (var method in body.Methods)
+        if (stateMachines.TryGetBody(handle, out var body))
         {
-            var il = TryGetMethodBody(pe, md, MetadataTokens.GetToken(method), out var hadBody);
-            if (!hadBody) continue;
-
-            references ??= [];
-            var promisePending = false;
-            foreach (var tokenRef in IlInstructionReader.ReadTokenInstructions(il, includeFieldAddresses: stateMachine != null))
+            bodyKind = body.Kind;
+            var stateMachine = resolver.TypeDefName(body.StateMachine);
+            foreach (var method in body.Methods)
             {
-                if (resolver.Resolve(tokenRef.Token) is not { } resolved) continue;
-                if (tokenRef.Kind == IlRefKind.LdFldA)
-                {
-                    promisePending = resolved.DeclaringType == stateMachine && MethodBodyKinds.IsIteratorPromiseField(resolved);
-                    continue;
-                }
-                if (resolved.DeclaringType == stateMachine) continue;
-                if (promisePending && !IsFieldAccess(tokenRef.Kind) && MethodBodyKinds.IsValueTaskSourceCore(resolved))
-                {
-                    promisePending = false;
-                    continue;
-                }
-                if (stateMachine != null && IsBaseCallProxy(resolved))
-                    references.AddRange(BaseCallProxyTargets(pe, md, resolver, tokenRef.Token, unwrappedProxies));
-                else
-                    references.Add((tokenRef, resolved));
+                if (!TryGetMethodBody(pe, md.GetMethodDefinition(method), out var il)) continue;
+
+                references ??= [];
+                AppendBodyReferences(pe, md, resolver, il, stateMachine, unwrappedProxies, references);
+            }
+        }
+        else
+        {
+            var methodDef = md.GetMethodDefinition(handle);
+            bodyKind = (methodDef.ImplAttributes & MethodBodyKinds.RuntimeAsyncFlag) != 0
+                ? MethodBodyKind.RuntimeAsync
+                : MethodBodyKind.Plain;
+
+            if (TryGetMethodBody(pe, methodDef, out var il))
+            {
+                references = [];
+                AppendBodyReferences(pe, md, resolver, il, stateMachine: null, unwrappedProxies, references);
             }
         }
 
-        return references != null && MethodBodyKinds.IsAsync(body.Kind) ? WithoutAwaitPlumbing(references) : references;
+        return references != null && MethodBodyKinds.IsAsync(bodyKind) ? WithoutAwaitPlumbing(references) : references;
+    }
+
+    private static void AppendBodyReferences(
+        PEReader pe, MetadataReader md, MetadataTokenResolver resolver, BlobReader il,
+        string? stateMachine, HashSet<MethodDefinitionHandle>? unwrappedProxies,
+        List<(IlTokenRef Ref, ResolvedMember Member)> references)
+    {
+        var promisePending = false;
+        foreach (var tokenRef in IlInstructionReader.ReadTokenInstructions(il))
+        {
+            if (resolver.Resolve(tokenRef.Token) is not { } resolved) continue;
+
+            if (tokenRef.Kind is IlRefKind.LdFldA or IlRefKind.LdsFldA)
+                promisePending = stateMachine != null
+                    && resolved.DeclaringType == stateMachine
+                    && MethodBodyKinds.IsIteratorPromiseField(resolved);
+
+            if (stateMachine != null && resolved.DeclaringType == stateMachine) continue;
+
+            if (promisePending && !IsFieldAccess(tokenRef.Kind) && MethodBodyKinds.IsValueTaskSourceCore(resolved))
+            {
+                promisePending = false;
+                continue;
+            }
+
+            if (stateMachine != null && IsBaseCallProxy(resolved))
+                AppendBaseCallProxyTargets(pe, md, resolver, tokenRef.Token, unwrappedProxies, references);
+            else
+                references.Add((tokenRef, resolved));
+        }
     }
 
     private static bool IsBaseCallProxy(ResolvedMember member) =>
         member.Kind == MemberRefKind.Method && member.MemberName.StartsWith(BaseCallProxyPrefix, StringComparison.Ordinal);
 
-    private static IEnumerable<(IlTokenRef Ref, ResolvedMember Member)> BaseCallProxyTargets(
+    private static void AppendBaseCallProxyTargets(
         PEReader pe, MetadataReader md, MetadataTokenResolver resolver, int proxyToken,
-        HashSet<MethodDefinitionHandle>? unwrappedProxies)
+        HashSet<MethodDefinitionHandle>? unwrappedProxies,
+        List<(IlTokenRef Ref, ResolvedMember Member)> references)
     {
         var proxy = resolver.LocalMethodDefinition(proxyToken);
-        if (proxy.IsNil) yield break;
+        if (proxy.IsNil) return;
         unwrappedProxies?.Add(proxy);
 
-        var il = TryGetMethodBody(pe, md, MetadataTokens.GetToken(proxy), out var hadBody);
-        if (!hadBody) yield break;
+        if (!TryGetMethodBody(pe, md.GetMethodDefinition(proxy), out var il)) return;
 
         foreach (var tokenRef in IlInstructionReader.ReadTokenInstructions(il))
+        {
             if (!IsFieldAccess(tokenRef.Kind) && resolver.Resolve(tokenRef.Token) is { } target)
-                yield return (tokenRef, target);
+                references.Add((tokenRef, target));
+        }
     }
 
     private static List<(IlTokenRef Ref, ResolvedMember Member)> WithoutAwaitPlumbing(List<(IlTokenRef Ref, ResolvedMember Member)> references)
@@ -441,23 +584,20 @@ public class IlAnalysisService : IIlAnalysisService
         return true;
     }
 
-    private static byte[]? TryGetMethodBody(PEReader pe, MetadataReader md, int metadataToken, out bool hadBody)
+    private static bool TryGetMethodBody(PEReader pe, MethodDefinition def, out BlobReader il)
     {
-        hadBody = false;
-        EntityHandle handle;
-        try { handle = MetadataTokens.EntityHandle(metadataToken); }
-        catch (ArgumentException) { return null; }
-        if (handle.Kind != HandleKind.MethodDefinition) return null;
+        il = default;
+        if (def.RelativeVirtualAddress == 0) return false;
 
-        var def = md.GetMethodDefinition((MethodDefinitionHandle)handle);
-        if (def.RelativeVirtualAddress == 0) return null;
-
-        MethodBodyBlock body;
-        try { body = pe.GetMethodBody(def.RelativeVirtualAddress); }
-        catch (BadImageFormatException) { return null; }
-
-        hadBody = true;
-        return body.GetILBytes();
+        try
+        {
+            il = pe.GetMethodBody(def.RelativeVirtualAddress).GetILReader();
+            return true;
+        }
+        catch (BadImageFormatException)
+        {
+            return false;
+        }
     }
 
     private static BindingFlags BuildMemberFlags(bool includeNonPublic)
@@ -494,17 +634,22 @@ public class IlAnalysisService : IIlAnalysisService
     private static bool NameEquals(string a, string b, bool caseSensitive) =>
         string.Equals(a, b, caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
 
-    private static bool IsInstanceConstructorName(string methodName) =>
-        methodName is ".ctor" or "ctor";
+    private static bool IsInstanceConstructorName(string methodName, bool caseSensitive) =>
+        NameEquals(methodName, ".ctor", caseSensitive) || NameEquals(methodName, "ctor", caseSensitive);
 
-    private static bool IsStaticConstructorName(string methodName) =>
-        methodName is ".cctor" or "cctor";
+    private static bool IsStaticConstructorName(string methodName, bool caseSensitive) =>
+        NameEquals(methodName, ".cctor", caseSensitive) || NameEquals(methodName, "cctor", caseSensitive);
 
     private static bool IsFieldAccess(IlRefKind kind) =>
-        kind is IlRefKind.LdFld or IlRefKind.LdsFld or IlRefKind.StFld or IlRefKind.StsFld;
+        kind is IlRefKind.LdFld or IlRefKind.LdsFld or IlRefKind.StFld or IlRefKind.StsFld or IlRefKind.LdFldA or IlRefKind.LdsFldA;
 
-    private static string FieldAccessName(IlRefKind kind) =>
-        kind is IlRefKind.LdFld or IlRefKind.LdsFld ? "read" : "write";
+    private static string FieldAccessName(IlRefKind kind) => kind switch
+    {
+        IlRefKind.LdFld or IlRefKind.LdsFld => "read",
+        IlRefKind.StFld or IlRefKind.StsFld => "write",
+        IlRefKind.LdFldA or IlRefKind.LdsFldA => "address",
+        _ => "read"
+    };
 
     private static string CallKindName(IlRefKind kind) => kind switch
     {
@@ -520,6 +665,7 @@ public class IlAnalysisService : IIlAnalysisService
     {
         IlRefKind.LdFld or IlRefKind.LdsFld => "ilFieldRead",
         IlRefKind.StFld or IlRefKind.StsFld => "ilFieldWrite",
+        IlRefKind.LdFldA or IlRefKind.LdsFldA => "ilFieldAddress",
         _ => "ilCall"
     };
 

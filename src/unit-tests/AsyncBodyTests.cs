@@ -148,12 +148,13 @@ public class AsyncBodyTests
         var result = Il.GetMethodCalls(Classic.Value, "Acme.Async.Signal", "CompleteAsync", new IlAnalysisOptions(IncludeNonPublic: true))!;
 
         Assert.Contains("System.Threading.Tasks.Sources.ManualResetValueTaskSourceCore`1.SetResult", result.Calls.Select(c => c.Target));
+        Assert.Contains(result.FieldAccesses, f => f.Target == "Acme.Async.Signal._source" && f.Access == "address");
     }
 
     [Fact]
     public void InboundCallers_OmitUnwrappedBaseCallProxies()
     {
-        var hits = Il.FindInboundCallers([Classic.Value], "Acme.Async.Repository", new ReverseLookupOptions(IncludeNonPublic: true));
+        var hits = Il.FindInboundCallers([Classic.Value], "Acme.Async.Repository", new ReverseLookupOptions(IncludeNonPublic: true)).Hits;
 
         Assert.Contains(hits, h => h is { CallerTypeFullName: "Acme.Async.CachedRepository", CallerMethod: "LoadAsync" });
         Assert.DoesNotContain(hits, h => h.CallerMethod.StartsWith("<>n__", StringComparison.Ordinal));
@@ -192,6 +193,7 @@ public class AsyncBodyTests
         Assert.Contains("Acme.Async.Store.Normalize", result.Calls.Select(c => c.Target));
         Assert.Contains("System.Threading.Tasks.Task.Yield", result.Calls.Select(c => c.Target));
         Assert.DoesNotContain(result.Calls, c => c.Target.Contains("ManualResetValueTaskSourceCore", StringComparison.Ordinal));
+        Assert.DoesNotContain(result.FieldAccesses, f => f.Target.Contains("<>v__promiseOfValueOrEnd", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -207,7 +209,7 @@ public class AsyncBodyTests
     [Fact]
     public void InboundCallers_AttributeStateMachineBodiesToTheirMethod()
     {
-        var hits = Il.FindInboundCallers([Classic.Value], "Acme.Async.Store", new ReverseLookupOptions());
+        var hits = Il.FindInboundCallers([Classic.Value], "Acme.Async.Store", new ReverseLookupOptions()).Hits;
 
         Assert.Contains(hits, h => h is { CallerTypeFullName: "Acme.Async.Client", CallerMethod: "RunAsync", TargetMember: "Acme.Async.Store.SaveAsync" });
         Assert.DoesNotContain(hits, h => h.CallerTypeFullName.Contains('<'));
@@ -219,7 +221,7 @@ public class AsyncBodyTests
     [InlineData("System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1")]
     public void InboundCallers_IgnoreStateMachineScaffolding(string typeName)
     {
-        var hits = Il.FindInboundCallers([Classic.Value], typeName, new ReverseLookupOptions(IncludeNonPublic: true));
+        var hits = Il.FindInboundCallers([Classic.Value], typeName, new ReverseLookupOptions(IncludeNonPublic: true)).Hits;
 
         Assert.Empty(hits);
     }
@@ -227,7 +229,7 @@ public class AsyncBodyTests
     [Fact]
     public void InboundCallers_HidePrivateMethodStateMachinesWithoutNonPublic()
     {
-        var hits = Il.FindInboundCallers([Classic.Value], "System.Threading.Tasks.Task", new ReverseLookupOptions());
+        var hits = Il.FindInboundCallers([Classic.Value], "System.Threading.Tasks.Task", new ReverseLookupOptions()).Hits;
 
         Assert.DoesNotContain(hits, h => h.CallerMethod == "Normalize");
         Assert.Contains(hits, h => h.CallerMethod == "SaveAsync");
@@ -280,7 +282,7 @@ public class AsyncBodyTests
         if (RuntimeAsync.Value is not { } runtimeAsync) return;
 
         static string[] Callers(string path, string typeName) =>
-            Il.FindInboundCallers([path], typeName, new ReverseLookupOptions(IncludeNonPublic: true))
+            Il.FindInboundCallers([path], typeName, new ReverseLookupOptions(IncludeNonPublic: true)).Hits
                 .Select(h => $"{h.CallerTypeFullName}.{h.CallerMethod}->{h.TargetMember}")
                 .ToArray();
 

@@ -142,6 +142,7 @@ public sealed class SharedInspectionContextProvider : IInspectionContextProvider
             PEReader = peReader;
             Reader = peReader.GetMetadataReader();
             Resolver = new MetadataTokenResolver(Reader);
+            StateMachines = new Lazy<StateMachineMap>(() => Il.StateMachines.BuildMap(Reader), LazyThreadSafetyMode.ExecutionAndPublication);
         }
 
         public PEReader PEReader { get; }
@@ -149,6 +150,8 @@ public sealed class SharedInspectionContextProvider : IInspectionContextProvider
         public MetadataReader Reader { get; }
 
         public MetadataTokenResolver Resolver { get; }
+
+        public Lazy<StateMachineMap> StateMachines { get; }
 
         protected override void DisposeResource() => PEReader.Dispose();
     }
@@ -236,7 +239,9 @@ public sealed class SharedInspectionContextProvider : IInspectionContextProvider
             static (e, s) => e.FileStampTicks == s.Ticks && e.FileLength == s.Length,
             shouldRetire: null);
 
-        return new MetadataReaderLease(entry.PEReader, entry.Reader, entry.Resolver, () => ReleaseEntry(_metadataEntries, entry));
+        return new MetadataReaderLease(
+            entry.PEReader, entry.Reader, entry.Resolver, entry.StateMachines,
+            () => ReleaseEntry(_metadataEntries, entry));
     }
 
     public void Dispose()

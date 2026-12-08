@@ -15,6 +15,10 @@ public record InboundCallHit(
     string ReferenceKind,
     string TargetMember);
 
+public record InboundCallersResult(
+    InboundCallHit[] Hits,
+    bool Truncated);
+
 public record IlAnalysisOptions(
     bool CaseSensitive = false,
     bool IncludeNonPublic = false);

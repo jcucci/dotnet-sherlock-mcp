@@ -2,6 +2,8 @@ using System.Reflection;
 using System.Text.Json;
 using Sherlock.MCP.Runtime;
 using Sherlock.MCP.Runtime.Caching;
+using Sherlock.MCP.Runtime.Contracts.Il;
+using Sherlock.MCP.Runtime.Contracts.ReverseLookup;
 using Sherlock.MCP.Runtime.Telemetry;
 using Sherlock.MCP.Server.Middleware;
 using Sherlock.MCP.Server.Tools;
@@ -400,5 +402,48 @@ public class ReverseLookupToolsTests
 
         Assert.DoesNotContain("InvalidContinuationToken", page2);
         Assert.Equal(1, JsonElement.Parse(page2).GetProperty("data").GetProperty("count").GetInt32());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FindReferencesTo_IlDepth_PropagatesExplicitTruncatedFlag(bool inboundTruncated)
+    {
+        var hits = Enumerable.Range(0, 500)
+            .Select(i => new InboundCallHit(
+                _testAssemblyPath, "Test.Caller", $"Call{i}", "ilCall", "Test.Target.Run"))
+            .ToArray();
+        var stubIl = new FixedInboundIlAnalysisService(new InboundCallersResult(hits, inboundTruncated));
+
+        var result = ReverseLookupTools.FindReferencesTo(
+            _svc,
+            stubIl,
+            _middleware,
+            _runtimeOptions,
+            TestHandles.Registry,
+            assemblyPath: _testAssemblyPath,
+            typeName: "NonExistentSignatureTarget",
+            analysisDepth: "il",
+            maxItems: 10,
+            noCache: true).Text();
+
+        var data = JsonElement.Parse(result).GetProperty("data");
+        Assert.Equal(500, data.GetProperty("hardCap").GetInt32());
+        Assert.Equal(inboundTruncated, data.GetProperty("truncated").GetBoolean());
+    }
+
+    private sealed class FixedInboundIlAnalysisService(InboundCallersResult result) : IIlAnalysisService
+    {
+        public MethodCallsResult? GetMethodCalls(
+            string assemblyPath, string typeName, string methodName, IlAnalysisOptions options,
+            CancellationToken cancellationToken = default) => null;
+
+        public CallGraph? GetCallGraph(
+            string assemblyPath, string typeName, string methodName, IlAnalysisOptions options,
+            int depth, int maxNodes, CancellationToken cancellationToken = default) => null;
+
+        public InboundCallersResult FindInboundCallers(
+            string[] assemblyPaths, string typeName, ReverseLookupOptions options,
+            IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default) => result;
     }
 }

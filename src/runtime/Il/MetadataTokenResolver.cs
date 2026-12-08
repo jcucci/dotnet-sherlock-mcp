@@ -44,31 +44,38 @@ internal sealed class MetadataTokenResolver
         catch (ArgumentException) { return null; }
         if (handle.IsNil) return null;
 
-        switch (handle.Kind)
+        try
         {
-            case HandleKind.MethodDefinition:
+            switch (handle.Kind)
             {
-                var def = _md.GetMethodDefinition((MethodDefinitionHandle)handle);
-                return new ResolvedMember(TypeDefName(def.GetDeclaringType()), _md.GetString(def.Name), MemberRefKind.Method);
+                case HandleKind.MethodDefinition:
+                {
+                    var def = _md.GetMethodDefinition((MethodDefinitionHandle)handle);
+                    return new ResolvedMember(TypeDefName(def.GetDeclaringType()), _md.GetString(def.Name), MemberRefKind.Method);
+                }
+                case HandleKind.FieldDefinition:
+                {
+                    var def = _md.GetFieldDefinition((FieldDefinitionHandle)handle);
+                    return new ResolvedMember(TypeDefName(def.GetDeclaringType()), _md.GetString(def.Name), MemberRefKind.Field);
+                }
+                case HandleKind.MemberReference:
+                {
+                    var mr = _md.GetMemberReference((MemberReferenceHandle)handle);
+                    var kind = mr.GetKind() == MemberReferenceKind.Field ? MemberRefKind.Field : MemberRefKind.Method;
+                    return new ResolvedMember(ParentName(mr.Parent), _md.GetString(mr.Name), kind);
+                }
+                case HandleKind.MethodSpecification:
+                {
+                    var spec = _md.GetMethodSpecification((MethodSpecificationHandle)handle);
+                    return ResolveUncached(MetadataTokens.GetToken(spec.Method));
+                }
+                default:
+                    return null;
             }
-            case HandleKind.FieldDefinition:
-            {
-                var def = _md.GetFieldDefinition((FieldDefinitionHandle)handle);
-                return new ResolvedMember(TypeDefName(def.GetDeclaringType()), _md.GetString(def.Name), MemberRefKind.Field);
-            }
-            case HandleKind.MemberReference:
-            {
-                var mr = _md.GetMemberReference((MemberReferenceHandle)handle);
-                var kind = mr.GetKind() == MemberReferenceKind.Field ? MemberRefKind.Field : MemberRefKind.Method;
-                return new ResolvedMember(ParentName(mr.Parent), _md.GetString(mr.Name), kind);
-            }
-            case HandleKind.MethodSpecification:
-            {
-                var spec = _md.GetMethodSpecification((MethodSpecificationHandle)handle);
-                return ResolveUncached(MetadataTokens.GetToken(spec.Method));
-            }
-            default:
-                return null;
+        }
+        catch (BadImageFormatException)
+        {
+            return null;
         }
     }
 
@@ -84,11 +91,11 @@ internal sealed class MetadataTokenResolver
     public ImmutableArray<string> ResolveMethodParameterTypes(int token)
     {
         if (!TryGetEntityHandle(token, out var handle)) return ImmutableArray<string>.Empty;
-        if (handle.Kind == HandleKind.MethodSpecification)
-            handle = _md.GetMethodSpecification((MethodSpecificationHandle)handle).Method;
-
         try
         {
+            if (handle.Kind == HandleKind.MethodSpecification)
+                handle = _md.GetMethodSpecification((MethodSpecificationHandle)handle).Method;
+
             return handle.Kind switch
             {
                 HandleKind.MethodDefinition => _md.GetMethodDefinition((MethodDefinitionHandle)handle).DecodeSignature(_instantiatedProvider, null).ParameterTypes,
@@ -137,21 +144,25 @@ internal sealed class MetadataTokenResolver
 
     public MethodDefinitionHandle LocalMethodDefinition(int token)
     {
-        EntityHandle handle;
-        try { handle = MetadataTokens.EntityHandle(token); }
-        catch (ArgumentException) { return default; }
-        if (handle.IsNil) return default;
+        if (!TryGetEntityHandle(token, out var handle)) return default;
 
-        return LocalMethodDefinition(handle);
+        try { return LocalMethodDefinition(handle); }
+        catch (BadImageFormatException) { return default; }
     }
 
     private MethodDefinitionHandle LocalMethodDefinition(EntityHandle handle) => handle.Kind switch
     {
-        HandleKind.MethodDefinition => (MethodDefinitionHandle)handle,
+        HandleKind.MethodDefinition => ValidateMethodDefinition((MethodDefinitionHandle)handle),
         HandleKind.MethodSpecification => LocalMethodDefinition(_md.GetMethodSpecification((MethodSpecificationHandle)handle).Method),
         HandleKind.MemberReference => LocalMethodForReference(_md.GetMemberReference((MemberReferenceHandle)handle)),
         _ => default
     };
+
+    private MethodDefinitionHandle ValidateMethodDefinition(MethodDefinitionHandle handle)
+    {
+        var row = MetadataTokens.GetRowNumber(handle);
+        return row >= 1 && row <= _md.GetTableRowCount(TableIndex.MethodDef) ? handle : default;
+    }
 
     private MethodDefinitionHandle LocalMethodForReference(MemberReference reference)
     {
@@ -261,11 +272,35 @@ internal sealed class StringSignatureTypeProvider : ISignatureTypeProvider<strin
     public string GetTypeFromSpecification(MetadataReader reader, object? genericContext, TypeSpecificationHandle handle, byte rawTypeKind) =>
         reader.GetTypeSpecification(handle).DecodeSignature(this, genericContext);
 
-    public string GetGenericInstantiation(string genericType, ImmutableArray<string> typeArguments) =>
-        _keepGenericArguments ? $"{StripArity(genericType)}<{string.Join(", ", typeArguments)}>" : genericType;
+    public string GetGenericInstantiation(string genericType, ImmutableArray<string> typeArguments)
+    {
+        if (!_keepGenericArguments || typeArguments.IsDefaultOrEmpty) return genericType;
 
-    private static string StripArity(string name) =>
-        string.Join("+", name.Split('+').Select(segment => segment.IndexOf('`') is var tick and > 0 ? segment[..tick] : segment));
+        var parts = genericType.Split('+');
+        var consumed = 0;
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var segment = parts[i];
+            var tick = segment.IndexOf('`');
+            if (tick <= 0 || !int.TryParse(segment.AsSpan(tick + 1), out var arity) || arity <= 0)
+                continue;
+
+            var take = Math.Min(arity, typeArguments.Length - consumed);
+            if (take <= 0)
+            {
+                parts[i] = segment[..tick];
+                continue;
+            }
+
+            parts[i] = $"{segment[..tick]}<{string.Join(", ", typeArguments.Skip(consumed).Take(take))}>";
+            consumed += take;
+        }
+
+        var formatted = string.Join("+", parts);
+        return consumed < typeArguments.Length
+            ? $"{formatted}<{string.Join(", ", typeArguments.Skip(consumed))}>"
+            : formatted;
+    }
 
     public string GetPrimitiveType(PrimitiveTypeCode typeCode) => typeCode switch
     {
@@ -291,7 +326,12 @@ internal sealed class StringSignatureTypeProvider : ISignatureTypeProvider<strin
     };
 
     public string GetSZArrayType(string elementType) => $"{elementType}[]";
-    public string GetArrayType(string elementType, ArrayShape shape) => $"{elementType}[]";
+    public string GetArrayType(string elementType, ArrayShape shape)
+    {
+        if (shape.Rank > 32)
+            throw new BadImageFormatException($"Invalid array rank {shape.Rank}.");
+        return shape.Rank <= 1 ? $"{elementType}[]" : $"{elementType}[{new string(',', shape.Rank - 1)}]";
+    }
     public string GetByReferenceType(string elementType) => $"{elementType}&";
     public string GetPointerType(string elementType) => $"{elementType}*";
     public string GetPinnedType(string elementType) => elementType;

@@ -472,7 +472,7 @@ public class ServerEdgeCasesTests
         public CallGraph? GetCallGraph(string assemblyPath, string typeName, string methodName, IlAnalysisOptions options, int depth, int maxNodes, CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("Scan must not run on invalid continuation token");
 
-        public InboundCallHit[] FindInboundCallers(string[] assemblyPaths, string typeName, ReverseLookupOptions options, IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        public InboundCallersResult FindInboundCallers(string[] assemblyPaths, string typeName, ReverseLookupOptions options, IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("Scan must not run on invalid continuation token");
     }
 
@@ -533,6 +533,6 @@ public class ServerEdgeCasesTests
     {
         public MethodCallsResult? GetMethodCalls(string assemblyPath, string typeName, string methodName, IlAnalysisOptions options, CancellationToken cancellationToken = default) => null;
         public CallGraph? GetCallGraph(string assemblyPath, string typeName, string methodName, IlAnalysisOptions options, int depth, int maxNodes, CancellationToken cancellationToken = default) => graph;
-        public InboundCallHit[] FindInboundCallers(string[] assemblyPaths, string typeName, ReverseLookupOptions options, IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default) => [];
+        public InboundCallersResult FindInboundCallers(string[] assemblyPaths, string typeName, ReverseLookupOptions options, IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default) => new([], false);
     }
 }

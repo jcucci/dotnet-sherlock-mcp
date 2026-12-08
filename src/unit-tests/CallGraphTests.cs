@@ -84,6 +84,39 @@ public class CallGraphTests
     public void UnknownMethod_ReturnsNull() =>
         Assert.Null(_svc.GetCallGraph(_testAssemblyPath, Subject, "Missing", _options, depth: 1, maxNodes: 50));
 
+    [Fact]
+    public void OverloadForwarding_AtRoot_DoesNotProduceFalseSelfLoop()
+    {
+        var forwarder = typeof(OverloadForwardSubject).FullName!;
+        var graph = _svc.GetCallGraph(_testAssemblyPath, forwarder, nameof(OverloadForwardSubject.Forward), _options, depth: 2, maxNodes: 50)!;
+
+        var root = Node(graph, $"{forwarder}.Forward");
+        Assert.DoesNotContain(graph.Edges, e => e.From == root.Id && e.To == root.Id);
+        Assert.Contains(graph.Nodes, n => n.Display == $"{forwarder}.Leaf");
+    }
+
+    [Fact]
+    public void OverloadForwarding_Transitive_DoesNotProduceFalseSelfLoop_AndExpandsTarget()
+    {
+        var forwarder = typeof(OverloadForwardSubject).FullName!;
+        var graph = _svc.GetCallGraph(_testAssemblyPath, forwarder, nameof(OverloadForwardSubject.Entry), _options, depth: 3, maxNodes: 50)!;
+
+        var forwardNode = Node(graph, $"{forwarder}.Forward");
+        var leafNode = Node(graph, $"{forwarder}.Leaf");
+        Assert.DoesNotContain(graph.Edges, e => e.From == forwardNode.Id && e.To == forwardNode.Id);
+        Assert.Contains(graph.Edges, e => e.From == forwardNode.Id && e.To == leafNode.Id);
+    }
+
+    [Fact]
+    public void OverloadWithTrueSelfRecursion_StillProducesSelfLoop()
+    {
+        var forwarder = typeof(OverloadForwardSubject).FullName!;
+        var graph = _svc.GetCallGraph(_testAssemblyPath, forwarder, nameof(OverloadForwardSubject.Recurse), _options, depth: 3, maxNodes: 50)!;
+
+        var root = Node(graph, $"{forwarder}.Recurse");
+        Assert.Contains(graph.Edges, e => e.From == root.Id && e.To == root.Id);
+    }
+
     private CallGraph Graph(string methodName, int depth, int maxNodes = 50) =>
         _svc.GetCallGraph(_testAssemblyPath, Subject, methodName, _options, depth, maxNodes)
         ?? throw new InvalidOperationException($"{methodName} not found");

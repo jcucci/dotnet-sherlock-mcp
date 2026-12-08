@@ -269,7 +269,7 @@ public class MetadataFidelityRegressionTests
         Assert.DoesNotContain(completions.Values, v => v.Contains(leakedName, StringComparison.Ordinal));
 
         var callers = new IlAnalysisService(Contexts, (IMetadataReaderProvider)Contexts).FindInboundCallers(
-            [FixturesAssemblyPath], "Fidelity.CallTarget", new ReverseLookupOptions { IncludeNonPublic = false });
+            [FixturesAssemblyPath], "Fidelity.CallTarget", new ReverseLookupOptions { IncludeNonPublic = false }).Hits;
         Assert.DoesNotContain(callers, h => h.CallerTypeFullName.Contains(leakedName, StringComparison.Ordinal));
     }
 

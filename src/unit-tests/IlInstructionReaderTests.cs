@@ -1,4 +1,9 @@
+using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
 using Sherlock.MCP.Runtime.Il;
+using Sherlock.MCP.Tests.IlAnalysisFixtures;
 
 namespace Sherlock.MCP.Tests;
 
@@ -107,5 +112,49 @@ public class IlInstructionReaderTests
         Assert.Equal(
             [new IlTokenRef(IlRefKind.LdStr, 0x70000001), new IlTokenRef(IlRefKind.LdToken, 0x02000001), new IlTokenRef(IlRefKind.Call, SampleToken)],
             withOperands);
+    }
+
+    [Fact]
+    public void ClassifiesFieldAddressOpcodes()
+    {
+        // ldflda <tok>; ldsflda <tok>; ret
+        byte[] il = [0x7C, .. SampleTokenBytes, 0x7F, .. SampleTokenBytes, 0x2A];
+
+        var refs = IlInstructionReader.ReadTokenInstructions(il);
+
+        Assert.Equal(
+            [new IlTokenRef(IlRefKind.LdFldA, SampleToken), new IlTokenRef(IlRefKind.LdsFldA, SampleToken)],
+            refs);
+    }
+
+    [Fact]
+    public void TwoByteUnknownOpcode_StopsGracefully()
+    {
+        // call <tok>; 0xFE 0x25 (out-of-table); call <tok>; ret
+        byte[] outOfRange = [0x28, .. SampleTokenBytes, 0xFE, 0x25, 0x28, .. SampleTokenBytes, 0x2A];
+        // call <tok>; 0xFE 0x08 (unassigned slot inside table); call <tok>; ret
+        byte[] unassigned = [0x28, .. SampleTokenBytes, 0xFE, 0x08, 0x28, .. SampleTokenBytes, 0x2A];
+
+        Assert.Single(IlInstructionReader.ReadTokenInstructions(outOfRange));
+        Assert.Single(IlInstructionReader.ReadTokenInstructions(unassigned));
+    }
+
+    [Fact]
+    public void BlobReader_MatchesByteArrayReader()
+    {
+        var method = typeof(IlSampleSubject).GetMethod(nameof(IlSampleSubject.DoWork))!;
+        using var stream = File.OpenRead(Assembly.GetExecutingAssembly().Location);
+        using var pe = new PEReader(stream, PEStreamOptions.PrefetchEntireImage);
+        var md = pe.GetMetadataReader();
+        var def = md.GetMethodDefinition((MethodDefinitionHandle)MetadataTokens.EntityHandle(method.MetadataToken));
+        var body = pe.GetMethodBody(def.RelativeVirtualAddress);
+
+        var fromBytes = IlInstructionReader.ReadTokenInstructions(body.GetILBytes(), includeOperandLoads: true);
+        var fromBlob = new List<IlTokenRef>();
+        foreach (var tokenRef in IlInstructionReader.ReadTokenInstructions(body.GetILReader(), includeOperandLoads: true))
+            fromBlob.Add(tokenRef);
+
+        Assert.NotEmpty(fromBlob);
+        Assert.Equal(fromBytes, fromBlob);
     }
 }

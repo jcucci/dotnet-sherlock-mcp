@@ -84,3 +84,45 @@ public class LocalCache<TValue>
 
     private void Store(TValue value, int ttl) => Console.WriteLine(ttl);
 }
+
+public class FieldAddressSubject
+{
+    private Guid _instanceGuid;
+    private static Guid _staticGuid;
+    private int _refCounter;
+    private static int _staticRefCounter;
+    private int _outValue;
+
+    static FieldAddressSubject()
+    {
+        _staticGuid = Guid.Empty;
+    }
+
+    public FieldAddressSubject()
+    {
+        _instanceGuid = Guid.Empty;
+    }
+
+    public string TouchFieldsByAddress()
+    {
+        Interlocked.Increment(ref _refCounter);
+        Interlocked.Increment(ref _staticRefCounter);
+        var parsed = int.TryParse("1", out _outValue);
+        return parsed ? _instanceGuid.ToString() + _staticGuid.ToString() : string.Empty;
+    }
+}
+
+public class OverloadForwardSubject
+{
+    public void Entry() => Forward(1);
+
+    public void Forward(int value) => Forward(value.ToString());
+
+    public void Forward(string text) => Leaf(text);
+
+    private void Leaf(string text) => Console.WriteLine(text);
+
+    public int Recurse(int n) => n <= 0 ? 0 : Recurse(n - 1);
+
+    public int Recurse(string s) => Recurse(s.Length);
+}
