@@ -16,16 +16,41 @@ internal readonly record struct ResolvedMember(string DeclaringType, string Memb
     public string Display => string.IsNullOrEmpty(DeclaringType) ? MemberName : $"{DeclaringType}.{MemberName}";
 }
 
-// Resolves an IL metadata-token operand to a "Namespace.Type.Member" display string.
-// Pure metadata: no type-system loading. Declaring-type names use the same format as Type.FullName
-// (namespace + '.' name, '+' for nested types, backtick arity preserved) so callers can compare
-// against MLC Type.FullName values directly.
 internal sealed class MetadataTokenResolver
 {
+    internal readonly record struct MethodStackEffect(int ParameterCount, bool IsInstance, bool HasReturn, bool IsValid)
+    {
+        public int CallPopCount => ParameterCount + (IsInstance ? 1 : 0);
+    }
+
+    internal readonly record struct GenericNameContext(ImmutableArray<string> TypeParameters, ImmutableArray<string> MethodParameters)
+    {
+        public static readonly GenericNameContext Empty = new(ImmutableArray<string>.Empty, ImmutableArray<string>.Empty);
+
+        public bool IsEmpty => TypeParameters.IsDefaultOrEmpty && MethodParameters.IsDefaultOrEmpty;
+
+        public static GenericNameContext From(MetadataReader md, TypeDefinitionHandle typeHandle, MethodDefinitionHandle methodHandle)
+        {
+            var typeParams = ReadNames(md, md.GetTypeDefinition(typeHandle).GetGenericParameters());
+            var methodParams = ReadNames(md, md.GetMethodDefinition(methodHandle).GetGenericParameters());
+            return typeParams.IsEmpty && methodParams.IsEmpty ? Empty : new GenericNameContext(typeParams, methodParams);
+        }
+
+        private static ImmutableArray<string> ReadNames(MetadataReader md, GenericParameterHandleCollection handles)
+        {
+            if (handles.Count == 0) return ImmutableArray<string>.Empty;
+            var builder = ImmutableArray.CreateBuilder<string>(handles.Count);
+            foreach (var handle in handles)
+                builder.Add(md.GetString(md.GetGenericParameter(handle).Name));
+            return builder.MoveToImmutable();
+        }
+    }
+
     private readonly MetadataReader _md;
     private readonly StringSignatureTypeProvider _provider;
     private readonly StringSignatureTypeProvider _instantiatedProvider;
     private readonly ConcurrentDictionary<int, ResolvedMember?> _resolved = new();
+    private readonly ConcurrentDictionary<int, MethodStackEffect> _stackEffects = new();
     private readonly ConcurrentDictionary<TypeDefinitionHandle, string> _typeDefNames = new();
 
     public MetadataTokenResolver(MetadataReader md)
@@ -79,12 +104,12 @@ internal sealed class MetadataTokenResolver
         }
     }
 
-    public ImmutableArray<string> ResolveMethodGenericArguments(int token)
+    public ImmutableArray<string> ResolveMethodGenericArguments(int token, GenericNameContext genericContext = default)
     {
         if (!TryGetEntityHandle(token, out var handle) || handle.Kind != HandleKind.MethodSpecification)
             return ImmutableArray<string>.Empty;
 
-        try { return _md.GetMethodSpecification((MethodSpecificationHandle)handle).DecodeSignature(_instantiatedProvider, null); }
+        try { return _md.GetMethodSpecification((MethodSpecificationHandle)handle).DecodeSignature(_instantiatedProvider, genericContext); }
         catch (BadImageFormatException) { return ImmutableArray<string>.Empty; }
     }
 
@@ -98,16 +123,79 @@ internal sealed class MetadataTokenResolver
 
             return handle.Kind switch
             {
-                HandleKind.MethodDefinition => _md.GetMethodDefinition((MethodDefinitionHandle)handle).DecodeSignature(_instantiatedProvider, null).ParameterTypes,
+                HandleKind.MethodDefinition => _md.GetMethodDefinition((MethodDefinitionHandle)handle).DecodeSignature(_instantiatedProvider, GenericNameContext.Empty).ParameterTypes,
                 HandleKind.MemberReference when _md.GetMemberReference((MemberReferenceHandle)handle).GetKind() == MemberReferenceKind.Method =>
-                    _md.GetMemberReference((MemberReferenceHandle)handle).DecodeMethodSignature(_instantiatedProvider, null).ParameterTypes,
+                    _md.GetMemberReference((MemberReferenceHandle)handle).DecodeMethodSignature(_instantiatedProvider, GenericNameContext.Empty).ParameterTypes,
                 _ => ImmutableArray<string>.Empty
             };
         }
         catch (BadImageFormatException) { return ImmutableArray<string>.Empty; }
     }
 
-    public string? ResolveTypeToken(int token)
+    public MethodStackEffect ResolveMethodStackEffect(int token) =>
+        _stackEffects.GetOrAdd(token, ResolveMethodStackEffectUncached);
+
+    private MethodStackEffect ResolveMethodStackEffectUncached(int token)
+    {
+        if (!TryGetEntityHandle(token, out var handle)) return default;
+
+        try
+        {
+            if (handle.Kind == HandleKind.MethodSpecification)
+                handle = _md.GetMethodSpecification((MethodSpecificationHandle)handle).Method;
+
+            BlobHandle signatureHandle;
+            switch (handle.Kind)
+            {
+                case HandleKind.MethodDefinition:
+                    signatureHandle = _md.GetMethodDefinition((MethodDefinitionHandle)handle).Signature;
+                    break;
+                case HandleKind.MemberReference:
+                    var mr = _md.GetMemberReference((MemberReferenceHandle)handle);
+                    if (mr.GetKind() != MemberReferenceKind.Method) return default;
+                    signatureHandle = mr.Signature;
+                    break;
+                default:
+                    return default;
+            }
+
+            var blob = _md.GetBlobReader(signatureHandle);
+            var header = blob.ReadSignatureHeader();
+            if (header.Kind != SignatureKind.Method) return default;
+            if (header.IsGeneric) blob.ReadCompressedInteger();
+            var paramCount = blob.ReadCompressedInteger();
+            if ((uint)paramCount > (uint)blob.RemainingBytes) return default;
+            var hasReturn = !IsVoidReturn(ref blob);
+            return new MethodStackEffect(paramCount, header.IsInstance && !header.HasExplicitThis, hasReturn, IsValid: true);
+        }
+        catch (BadImageFormatException)
+        {
+            return default;
+        }
+    }
+
+    private static bool IsVoidReturn(ref BlobReader blob)
+    {
+        while (blob.RemainingBytes > 0)
+        {
+            var code = (SignatureTypeCode)blob.ReadByte();
+            switch (code)
+            {
+                case SignatureTypeCode.RequiredModifier:
+                case SignatureTypeCode.OptionalModifier:
+                    blob.ReadTypeHandle();
+                    continue;
+                case SignatureTypeCode.Pinned:
+                    continue;
+                default:
+                    return code == SignatureTypeCode.Void;
+            }
+        }
+
+        return false;
+    }
+
+    public string? ResolveTypeToken(int token, GenericNameContext genericContext = default)
     {
         if (!TryGetEntityHandle(token, out var handle)) return null;
 
@@ -117,11 +205,31 @@ internal sealed class MetadataTokenResolver
             {
                 HandleKind.TypeDefinition => _instantiatedProvider.GetTypeFromDefinition(_md, (TypeDefinitionHandle)handle, 0),
                 HandleKind.TypeReference => _instantiatedProvider.GetTypeFromReference(_md, (TypeReferenceHandle)handle, 0),
-                HandleKind.TypeSpecification => _md.GetTypeSpecification((TypeSpecificationHandle)handle).DecodeSignature(_instantiatedProvider, null),
+                HandleKind.TypeSpecification => _md.GetTypeSpecification((TypeSpecificationHandle)handle).DecodeSignature(_instantiatedProvider, genericContext),
                 _ => null
             };
         }
         catch (BadImageFormatException) { return null; }
+    }
+
+    public bool IsLocalMember(int token)
+    {
+        if (!TryGetEntityHandle(token, out var handle)) return false;
+
+        try
+        {
+            if (handle.Kind == HandleKind.MethodSpecification)
+                handle = _md.GetMethodSpecification((MethodSpecificationHandle)handle).Method;
+
+            return handle.Kind switch
+            {
+                HandleKind.MethodDefinition => !ValidateMethodDefinition((MethodDefinitionHandle)handle).IsNil,
+                HandleKind.FieldDefinition => true,
+                HandleKind.MemberReference => !LocalTypeDefinition(_md.GetMemberReference((MemberReferenceHandle)handle).Parent).IsNil,
+                _ => false
+            };
+        }
+        catch (BadImageFormatException) { return false; }
     }
 
     public string? ResolveUserString(int token)
@@ -219,7 +327,7 @@ internal sealed class MetadataTokenResolver
             case HandleKind.TypeReference:
                 return _provider.GetTypeFromReference(_md, (TypeReferenceHandle)parent, 0);
             case HandleKind.TypeSpecification:
-                try { return _md.GetTypeSpecification((TypeSpecificationHandle)parent).DecodeSignature(_provider, null); }
+                try { return _md.GetTypeSpecification((TypeSpecificationHandle)parent).DecodeSignature(_provider, GenericNameContext.Empty); }
                 catch (BadImageFormatException) { return "<generic>"; }
             case HandleKind.MethodDefinition:
             {
@@ -236,7 +344,7 @@ internal sealed class MetadataTokenResolver
 // portion is needed for call resolution, so by default generic instantiations collapse to the open
 // generic-type-definition name (e.g. System.Collections.Generic.List`1). With keepGenericArguments
 // they render like TypeNameFormatter.FriendlyFullName (e.g. System.Collections.Generic.List<System.String>).
-internal sealed class StringSignatureTypeProvider : ISignatureTypeProvider<string, object?>
+internal sealed class StringSignatureTypeProvider : ISignatureTypeProvider<string, MetadataTokenResolver.GenericNameContext>
 {
     private readonly MetadataReader _md;
     private readonly bool _keepGenericArguments;
@@ -269,7 +377,7 @@ internal sealed class StringSignatureTypeProvider : ISignatureTypeProvider<strin
         return string.IsNullOrEmpty(ns) ? name : $"{ns}.{name}";
     }
 
-    public string GetTypeFromSpecification(MetadataReader reader, object? genericContext, TypeSpecificationHandle handle, byte rawTypeKind) =>
+    public string GetTypeFromSpecification(MetadataReader reader, MetadataTokenResolver.GenericNameContext genericContext, TypeSpecificationHandle handle, byte rawTypeKind) =>
         reader.GetTypeSpecification(handle).DecodeSignature(this, genericContext);
 
     public string GetGenericInstantiation(string genericType, ImmutableArray<string> typeArguments)
@@ -336,7 +444,14 @@ internal sealed class StringSignatureTypeProvider : ISignatureTypeProvider<strin
     public string GetPointerType(string elementType) => $"{elementType}*";
     public string GetPinnedType(string elementType) => elementType;
     public string GetModifiedType(string modifier, string unmodifiedType, bool isRequired) => unmodifiedType;
-    public string GetGenericMethodParameter(object? genericContext, int index) => $"!!{index}";
-    public string GetGenericTypeParameter(object? genericContext, int index) => $"!{index}";
+    public string GetGenericMethodParameter(MetadataTokenResolver.GenericNameContext genericContext, int index) =>
+        !genericContext.MethodParameters.IsDefaultOrEmpty && (uint)index < (uint)genericContext.MethodParameters.Length
+            ? genericContext.MethodParameters[index]
+            : $"!!{index}";
+
+    public string GetGenericTypeParameter(MetadataTokenResolver.GenericNameContext genericContext, int index) =>
+        !genericContext.TypeParameters.IsDefaultOrEmpty && (uint)index < (uint)genericContext.TypeParameters.Length
+            ? genericContext.TypeParameters[index]
+            : $"!{index}";
     public string GetFunctionPointerType(MethodSignature<string> signature) => "System.IntPtr";
 }

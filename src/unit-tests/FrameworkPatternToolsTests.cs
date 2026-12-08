@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using Sherlock.MCP.Runtime;
+using Sherlock.MCP.Runtime.Contracts.ReverseLookup;
 using Sherlock.MCP.Runtime.FrameworkPatterns;
 using Sherlock.MCP.Runtime.Inspection;
 using Sherlock.MCP.Server.Tools;
@@ -44,23 +45,54 @@ public class FrameworkPatternToolsTests
     }
 
     [Fact]
-    public void FindEfEntities_PagesWithContinuationToken()
+    public void FindEndpoints_CrossAssemblyHandler_LinksCallerTypeInsteadOfBrokenExternalLink()
     {
-        var firstPage = Data(FrameworkPatternTools.FindEfEntities(
+        var result = FrameworkPatternTools.FindEndpoints(
             _svc, TestMiddleware.Fresh, _runtimeOptions, TestHandles.Registry,
-            assemblyPath: _testAssemblyPath, maxItems: 1, noCache: true).Text());
+            assemblyPath: _testAssemblyPath, routeContains: "/external-handler", projection: "full", noCache: true);
 
+        var first = Data(result.Text()).GetProperty("results")[0];
+        Assert.Equal("System.Environment", first.GetProperty("handlerType").GetString());
+        Assert.Equal("Exit", first.GetProperty("handlerMethod").GetString());
+        Assert.Contains(result.Links(), l => l.Name == typeof(EndpointMappings).FullName);
+        Assert.DoesNotContain(result.Links(), l => l.Name == "System.Environment");
+    }
+
+    [Fact]
+    public void FindEfEntities_PagesWithContinuationToken_ReusesUnpagedScanCache()
+    {
+        var spy = new CountingFrameworkPatternService(_svc);
+        var middleware = TestMiddleware.Fresh;
+
+        var firstPage = Data(FrameworkPatternTools.FindEfEntities(
+            spy, middleware, _runtimeOptions, TestHandles.Registry,
+            assemblyPath: _testAssemblyPath, maxItems: 1).Text());
+
+        Assert.Equal(1, spy.EfCalls);
         Assert.True(firstPage.GetProperty("total").GetInt32() > 1);
         var token = firstPage.GetProperty("nextToken").GetString();
         Assert.False(string.IsNullOrEmpty(token));
 
         var secondPage = Data(FrameworkPatternTools.FindEfEntities(
-            _svc, TestMiddleware.Fresh, _runtimeOptions, TestHandles.Registry,
-            assemblyPath: _testAssemblyPath, maxItems: 1, continuationToken: token, noCache: true).Text());
+            spy, middleware, _runtimeOptions, TestHandles.Registry,
+            assemblyPath: _testAssemblyPath, maxItems: 1, continuationToken: token).Text());
 
+        Assert.Equal(1, spy.EfCalls);
         Assert.NotEqual(
             firstPage.GetProperty("results")[0].GetRawText(),
             secondPage.GetProperty("results")[0].GetRawText());
+
+        // Switching projection also reuses the unpaged scan cache
+        _ = Data(FrameworkPatternTools.FindEfEntities(
+            spy, middleware, _runtimeOptions, TestHandles.Registry,
+            assemblyPath: _testAssemblyPath, maxItems: 1, projection: "full").Text());
+        Assert.Equal(1, spy.EfCalls);
+
+        // noCache bypasses both caches
+        _ = Data(FrameworkPatternTools.FindEfEntities(
+            spy, middleware, _runtimeOptions, TestHandles.Registry,
+            assemblyPath: _testAssemblyPath, maxItems: 1, noCache: true).Text());
+        Assert.Equal(2, spy.EfCalls);
     }
 
     [Fact]
@@ -120,4 +152,24 @@ public class FrameworkPatternToolsTests
 
     private static string? ErrorCode(string text) =>
         JsonElement.Parse(text).GetProperty("code").GetString();
+
+    private sealed class CountingFrameworkPatternService(IFrameworkPatternService inner) : IFrameworkPatternService
+    {
+        public int EfCalls { get; private set; }
+
+        public EndpointHit[] FindEndpoints(string[] assemblyPaths, EndpointFilter filter, ReverseLookupOptions options, IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default) =>
+            inner.FindEndpoints(assemblyPaths, filter, options, progress, cancellationToken);
+
+        public ServiceRegistrationHit[] FindServiceRegistrations(string[] assemblyPaths, ServiceRegistrationFilter filter, ReverseLookupOptions options, IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default) =>
+            inner.FindServiceRegistrations(assemblyPaths, filter, options, progress, cancellationToken);
+
+        public EfEntityHit[] FindEfEntities(string[] assemblyPaths, EfEntityFilter filter, ReverseLookupOptions options, IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default)
+        {
+            EfCalls++;
+            return inner.FindEfEntities(assemblyPaths, filter, options, progress, cancellationToken);
+        }
+
+        public HandlerHit[] FindHandlers(string[] assemblyPaths, HandlerFilter filter, ReverseLookupOptions options, IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default) =>
+            inner.FindHandlers(assemblyPaths, filter, options, progress, cancellationToken);
+    }
 }

@@ -34,9 +34,15 @@ public class FrameworkPatternService : IFrameworkPatternService
     {
         ["IRequestHandler`1"] = "request",
         ["IRequestHandler`2"] = "request",
+        ["ICommandHandler`1"] = "command",
+        ["ICommandHandler`2"] = "command",
+        ["IQueryHandler`2"] = "query",
         ["INotificationHandler`1"] = "notification",
         ["IStreamRequestHandler`2"] = "stream",
-        ["IPipelineBehavior`2"] = "behavior"
+        ["IStreamCommandHandler`2"] = "stream",
+        ["IStreamQueryHandler`2"] = "stream",
+        ["IPipelineBehavior`2"] = "behavior",
+        ["IStreamPipelineBehavior`2"] = "behavior"
     };
 
     private static readonly string[] HandlerNamespaces = ["MediatR", "Mediator"];
@@ -66,15 +72,27 @@ public class FrameworkPatternService : IFrameworkPatternService
 
         AssemblyScanner.ScanInParallel(_contexts, assemblyPaths, (path, ctx) =>
         {
-            foreach (var type in AssemblyScanner.GetScannableTypes(ctx, options, cancellationToken).Where(ControllerEndpointReader.IsController))
-                foreach (var hit in ControllerEndpointReader.Read(path, type))
-                    hits.Add(hit);
-
             using var metadata = _readers.AcquireMetadata(path);
-            IlCallSiteWalker.Walk(metadata, site =>
+            var allowPocoControllers = ControllerEndpointReader.ReferencesMvc(metadata.Reader);
+
+            foreach (var type in AssemblyScanner.GetScannableTypes(ctx, options, cancellationToken))
             {
-                if (MinimalApiDetector.Detect(path, site) is { } hit) hits.Add(hit);
-            }, cancellationToken);
+                foreach (var hit in ControllerEndpointReader.ReadIfController(path, type, allowPocoControllers))
+                    hits.Add(hit);
+            }
+
+            if (!MinimalApiDetector.MayContainEndpoints(metadata.Reader)) return;
+
+            IlCallSiteWalker.Walk(
+                metadata,
+                MinimalApiDetector.Capture,
+                MinimalApiDetector.IsCandidateTarget,
+                site =>
+                {
+                    if (MinimalApiDetector.Detect(path, metadata, site) is { } hit) hits.Add(hit);
+                    return IlCallSiteWalker.EvalValue.Unknown;
+                },
+                cancellationToken);
         }, progress, cancellationToken);
 
         return hits
@@ -98,10 +116,20 @@ public class FrameworkPatternService : IFrameworkPatternService
         var implementationMatcher = CompileOptional(filter.ImplementationType, options.CaseSensitive);
 
         AssemblyScanner.ScanMetadataInParallel(_readers, assemblyPaths, (path, metadata) =>
-            IlCallSiteWalker.Walk(metadata, site =>
-            {
-                if (ServiceRegistrationDetector.Detect(path, metadata, site) is { } hit) hits.Add(hit);
-            }, cancellationToken), progress, cancellationToken);
+        {
+            if (!ServiceRegistrationDetector.MayContainRegistrations(metadata.Reader)) return;
+
+            var assemblyHits = new List<ServiceRegistrationHit>();
+            IlCallSiteWalker.Walk(
+                metadata,
+                ServiceRegistrationDetector.Capture,
+                ServiceRegistrationDetector.IsCandidateTarget,
+                site => ServiceRegistrationDetector.Detect(path, metadata, site, assemblyHits),
+                cancellationToken);
+
+            foreach (var hit in assemblyHits)
+                hits.Add(hit);
+        }, progress, cancellationToken);
 
         return hits
             .Where(h => MatchesRegistration(h, filter, serviceMatcher, implementationMatcher))
@@ -127,8 +155,8 @@ public class FrameworkPatternService : IFrameworkPatternService
         {
             foreach (var context in AssemblyScanner.GetScannableTypes(ctx, options, cancellationToken).Where(IsDbContext))
             {
-                if (contextMatcher is not null && !contextMatcher.Matches(context)) continue;
-                foreach (var hit in DbSets(path, context, entityMatcher))
+                if (contextMatcher is not null && !MatchesTypeSafe(contextMatcher, context)) continue;
+                foreach (var hit in DbSets(path, context, entityMatcher, options.IncludeNonPublic))
                     hits.Add(hit);
             }
         }, progress, cancellationToken);
@@ -151,7 +179,7 @@ public class FrameworkPatternService : IFrameworkPatternService
         {
             foreach (var type in AssemblyScanner.GetScannableTypes(ctx, options, cancellationToken))
             {
-                if (!type.IsClass || type.IsAbstract) continue;
+                if ((!type.IsClass && !type.IsValueType) || type.IsAbstract || type.IsEnum) continue;
                 foreach (var hit in Handlers(path, type))
                     if (MatchesHandler(hit.Hit, hit.Message, filter, messageMatcher)) hits.Add(hit.Hit);
             }
@@ -169,48 +197,139 @@ public class FrameworkPatternService : IFrameworkPatternService
     private static bool IsDbContext(Type type) =>
         type.IsClass && AssemblyScanner.GetBaseTypeChain(type).Any(b => b.FullName == DbContextType);
 
-    private static IEnumerable<EfEntityHit> DbSets(string path, Type context, CompiledTypeNameMatcher? entityMatcher)
+    private static IEnumerable<EfEntityHit> DbSets(
+        string path, Type context, CompiledTypeNameMatcher? entityMatcher, bool includeNonPublic)
     {
-        foreach (var property in AssemblyScanner.GetPropertiesSafe(context, BindingFlags.Public | BindingFlags.Instance))
+        string contextFullName;
+        string? contextMetadataName;
+        try
         {
-            Type propertyType;
-            try { propertyType = property.PropertyType; }
-            catch { continue; }
-            if (!propertyType.IsGenericType || GenericDefinitionName(propertyType) != DbSetType) continue;
+            contextFullName = TypeNameFormatter.FriendlyFullName(context);
+            contextMetadataName = context.FullName;
+        }
+        catch
+        {
+            yield break;
+        }
 
-            var entity = propertyType.GetGenericArguments()[0];
-            if (entityMatcher is not null && !entityMatcher.Matches(entity)) continue;
+        var flags = BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+        if (includeNonPublic) flags |= BindingFlags.NonPublic;
 
-            yield return new EfEntityHit(
-                AssemblyPath: path,
-                ContextTypeFullName: TypeNameFormatter.FriendlyFullName(context),
-                PropertyName: property.Name,
-                EntityTypeFullName: TypeNameFormatter.FriendlyFullName(entity),
-                TypeMetadataName: context.FullName);
+        var seenProperties = new HashSet<string>(StringComparer.Ordinal);
+        for (Type? current = context; current is not null; current = SafeBaseType(current))
+        {
+            var currentFullName = SafeFullName(current);
+            if (currentFullName is DbContextType or "System.Object") break;
+
+            var isInherited = current != context;
+            foreach (var property in AssemblyScanner.GetPropertiesSafe(current, flags))
+            {
+                if (isInherited && IsPrivateProperty(property)) continue;
+                if (!seenProperties.Add(property.Name)) continue;
+
+                EfEntityHit? hit = null;
+                try
+                {
+                    var propertyType = property.PropertyType;
+                    if (!propertyType.IsGenericType || GenericDefinitionName(propertyType) != DbSetType) continue;
+
+                    var genericArgs = propertyType.GetGenericArguments();
+                    if (genericArgs.Length == 0) continue;
+
+                    var entity = genericArgs[0];
+                    if (entityMatcher is not null && !entityMatcher.Matches(entity)) continue;
+
+                    hit = new EfEntityHit(
+                        AssemblyPath: path,
+                        ContextTypeFullName: contextFullName,
+                        PropertyName: property.Name,
+                        EntityTypeFullName: TypeNameFormatter.FriendlyFullName(entity),
+                        TypeMetadataName: contextMetadataName);
+                }
+                catch
+                {
+                    continue;
+                }
+
+                yield return hit;
+            }
         }
     }
 
     private static IEnumerable<(HandlerHit Hit, Type Message)> Handlers(string path, Type type)
     {
+        string handlerFullName;
+        string? handlerMetadataName;
+        try
+        {
+            handlerFullName = TypeNameFormatter.FriendlyFullName(type);
+            handlerMetadataName = type.FullName;
+        }
+        catch
+        {
+            yield break;
+        }
+
         foreach (var iface in AssemblyScanner.GetInterfacesSafe(type))
         {
-            if (!iface.IsGenericType || !HandlerNamespaces.Contains(iface.Namespace)) continue;
-            if (!HandlerInterfaces.TryGetValue(iface.Name, out var kind)) continue;
+            (HandlerHit Hit, Type Message)? result = null;
+            try
+            {
+                if (!iface.IsGenericType || !HandlerNamespaces.Contains(iface.Namespace)) continue;
+                if (!HandlerInterfaces.TryGetValue(iface.Name, out var kind)) continue;
 
-            Type[] arguments;
-            try { arguments = iface.GetGenericArguments(); }
-            catch { continue; }
+                var arguments = iface.GetGenericArguments();
+                if (arguments.Length == 0) continue;
 
-            var hit = new HandlerHit(
-                AssemblyPath: path,
-                HandlerTypeFullName: TypeNameFormatter.FriendlyFullName(type),
-                Kind: kind,
-                MessageTypeFullName: TypeNameFormatter.FriendlyFullName(arguments[0]),
-                ResponseTypeFullName: arguments.Length > 1 ? TypeNameFormatter.FriendlyFullName(arguments[1]) : null,
-                InterfaceFullName: TypeNameFormatter.FriendlyFullName(iface),
-                TypeMetadataName: type.FullName);
-            yield return (hit, arguments[0]);
+                var hit = new HandlerHit(
+                    AssemblyPath: path,
+                    HandlerTypeFullName: handlerFullName,
+                    Kind: kind,
+                    MessageTypeFullName: TypeNameFormatter.FriendlyFullName(arguments[0]),
+                    ResponseTypeFullName: arguments.Length > 1 ? TypeNameFormatter.FriendlyFullName(arguments[1]) : null,
+                    InterfaceFullName: TypeNameFormatter.FriendlyFullName(iface),
+                    TypeMetadataName: handlerMetadataName);
+                result = (hit, arguments[0]);
+            }
+            catch
+            {
+                continue;
+            }
+
+            yield return result.Value;
         }
+    }
+
+    private static bool IsPrivateProperty(PropertyInfo property)
+    {
+        try
+        {
+            var getter = property.GetGetMethod(nonPublic: true);
+            var setter = property.GetSetMethod(nonPublic: true);
+            return (getter is null || getter.IsPrivate) && (setter is null || setter.IsPrivate);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static Type? SafeBaseType(Type type)
+    {
+        try { return type.BaseType; }
+        catch { return null; }
+    }
+
+    private static string? SafeFullName(Type type)
+    {
+        try { return type.FullName; }
+        catch { return null; }
+    }
+
+    private static bool MatchesTypeSafe(CompiledTypeNameMatcher matcher, Type type)
+    {
+        try { return matcher.Matches(type); }
+        catch { return false; }
     }
 
     private static string? GenericDefinitionName(Type type)
@@ -224,9 +343,9 @@ public class FrameworkPatternService : IFrameworkPatternService
         if (filter.RouteContains is { Length: > 0 } fragment &&
             hit.RouteTemplate?.Contains(fragment, StringComparison.OrdinalIgnoreCase) != true) return false;
 
-        return filter.HttpMethod is not { Length: > 0 } verb ||
-               hit.HttpMethods.Length == 0 ||
-               hit.HttpMethods.Contains(verb, StringComparer.OrdinalIgnoreCase);
+        if (filter.HttpMethod is not { Length: > 0 } verb) return true;
+        if (hit.Kind == "minimalApiGroup") return false;
+        return hit.HttpMethods.Length == 0 || hit.HttpMethods.Contains(verb, StringComparer.OrdinalIgnoreCase);
     }
 
     private static bool MatchesRegistration(
@@ -241,7 +360,7 @@ public class FrameworkPatternService : IFrameworkPatternService
     private static bool MatchesHandler(HandlerHit hit, Type message, HandlerFilter filter, CompiledTypeNameMatcher? messageMatcher)
     {
         if (filter.Kind is { Length: > 0 } kind && !hit.Kind.Equals(kind, StringComparison.OrdinalIgnoreCase)) return false;
-        return messageMatcher is null || messageMatcher.Matches(message);
+        return messageMatcher is null || MatchesTypeSafe(messageMatcher, message);
     }
 
     private static CompiledTypeNameMatcher? CompileOptional(string? typeName, bool caseSensitive) =>
