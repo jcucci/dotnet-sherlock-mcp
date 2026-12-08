@@ -1,4 +1,5 @@
 using System.Reflection;
+using Sherlock.MCP.Runtime.ExtensionMembers;
 
 namespace Sherlock.MCP.Runtime;
 
@@ -60,14 +61,17 @@ public static class TypeNameResolver
 
     internal static IEnumerable<Type> LoadableTypes(Assembly assembly)
     {
+        IEnumerable<Type> types;
         try
         {
-            return assembly.GetTypes();
+            types = assembly.GetTypes();
         }
         catch (ReflectionTypeLoadException ex)
         {
-            return ex.Types.OfType<Type>();
+            types = ex.Types.OfType<Type>();
         }
+
+        return types.Where(t => !ExtensionMemberReader.IsSkeletonType(t));
     }
 
     private static IEnumerable<Func<Type, bool>> Predicates(string typeName, StringComparison comparison)
@@ -82,9 +86,24 @@ public static class TypeNameResolver
         }
 
         if (typeName.Contains('<'))
-            yield return t => string.Equals(TypeNameFormatter.FriendlyFullName(t), typeName, comparison);
+        {
+            yield return t =>
+            {
+                if (!t.IsGenericType) return false;
+                var friendly = TypeNameFormatter.FriendlyFullName(t);
+                return string.Equals(friendly, typeName, comparison)
+                       || string.Equals(friendly.Replace('+', '.'), typeName, comparison);
+            };
+        }
 
         yield return t => string.Equals(t.Name, typeName, comparison);
+
+        if (typeName.Contains('<'))
+            yield return t => t.IsGenericType && string.Equals(TypeNameFormatter.FriendlyName(t), typeName, comparison);
+
+        var matcher = TypeNameMatcher.Compile(typeName, caseSensitive: comparison == StringComparison.Ordinal);
+        if (matcher.IsValid)
+            yield return t => matcher.Matches(t);
     }
 
     private static bool IsFullNameMatch(Type type, string typeName, StringComparison comparison) =>
@@ -96,7 +115,7 @@ public static class TypeNameResolver
         {
             return assembly.GetType(typeName);
         }
-        catch (Exception ex) when (ex is ArgumentException or FileLoadException or BadImageFormatException)
+        catch (Exception ex) when (ex is ArgumentException or FileNotFoundException or FileLoadException or BadImageFormatException)
         {
             return null;
         }

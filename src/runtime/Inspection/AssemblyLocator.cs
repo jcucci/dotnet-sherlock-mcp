@@ -32,6 +32,10 @@ public static class AssemblyLocator
         string root, string className,
         IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default)
     {
+        var matcher = MetadataTypeNameMatcher.Compile(className, caseSensitive: false);
+        if (!matcher.IsValid)
+            return [];
+
         var files = EnumerateAllAssemblies(root, cancellationToken).ToList();
 
         var counter = new ProgressCounter(progress, files.Count);
@@ -41,7 +45,7 @@ public static class AssemblyLocator
             new ParallelOptions { CancellationToken = cancellationToken },
             path =>
             {
-                if (DeclaresVisibleType(path, className))
+                if (DeclaresVisibleType(path, matcher))
                     matches.Add(path);
                 counter.Increment(Path.GetFileName(path));
             });
@@ -136,7 +140,7 @@ public static class AssemblyLocator
         }
     }
 
-    private static bool DeclaresVisibleType(string assemblyPath, string className)
+    private static bool DeclaresVisibleType(string assemblyPath, CompiledTypeNameMatcher matcher)
     {
         try
         {
@@ -148,7 +152,7 @@ public static class AssemblyLocator
             var md = pe.GetMetadataReader();
             return md.TypeDefinitions.Any(handle =>
                 TryGetVisibleName(md, handle, out var name) &&
-                MetadataTypeNameMatcher.Matches(name, className, caseSensitive: false));
+                matcher.Matches(name));
         }
         catch (Exception ex) when (ex is BadImageFormatException or IOException or UnauthorizedAccessException or ArgumentOutOfRangeException)
         {

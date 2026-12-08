@@ -19,11 +19,11 @@ public static class DecompilationTargets
 
     public static string FormatSignature(MemberInfo member) => member switch
     {
-        ConstructorInfo ctor => $"{(ctor.IsStatic ? "static " : "")}{ConstructorName(ctor)}({FormatParameters(ctor)})",
-        MethodInfo method => $"{SafeName(() => method.ReturnType)} {method.Name}({FormatParameters(method)})",
-        PropertyInfo property => FormatProperty(property),
-        FieldInfo field => $"{SafeName(() => field.FieldType)} {field.Name}",
-        EventInfo evt => $"event {SafeName(() => evt.EventHandlerType!)} {evt.Name}",
+        ConstructorInfo ctor => MemberSignatureFormatter.FormatConstructor(ctor, includeStaticModifier: true),
+        MethodInfo method => MemberSignatureFormatter.FormatMethod(method),
+        PropertyInfo property => MemberSignatureFormatter.FormatProperty(property),
+        FieldInfo field => MemberSignatureFormatter.FormatField(field),
+        EventInfo evt => MemberSignatureFormatter.FormatEvent(evt),
         _ => member.Name
     };
 
@@ -90,31 +90,6 @@ public static class DecompilationTargets
         ];
         return names.Any(name => name != null && string.Equals(Normalize(name), wanted, comparison));
     }
-
-    private static string ConstructorName(ConstructorInfo ctor)
-    {
-        var name = ctor.DeclaringType?.Name ?? ctor.Name;
-        var tick = name.IndexOf('`');
-        return tick > 0 ? name[..tick] : name;
-    }
-
-    private static string FormatProperty(PropertyInfo property)
-    {
-        var indexParameters = Safe(property.GetIndexParameters) ?? [];
-        var type = SafeName(() => property.PropertyType);
-        return indexParameters.Length == 0
-            ? $"{type} {property.Name}"
-            : $"{type} this[{string.Join(", ", indexParameters.Select(FormatParameter))}]";
-    }
-
-    private static string FormatParameters(MethodBase method) =>
-        string.Join(", ", (Safe(method.GetParameters) ?? []).Select(FormatParameter));
-
-    private static string FormatParameter(ParameterInfo parameter) =>
-        $"{SafeName(() => parameter.ParameterType)} {parameter.Name}";
-
-    private static string SafeName(Func<Type?> type) =>
-        Safe(() => type() is { } resolved ? TypeNameFormatter.FriendlyName(resolved) : null) ?? "?";
 
     private static string Normalize(string typeName) =>
         string.Concat(typeName.Where(c => !char.IsWhiteSpace(c)));

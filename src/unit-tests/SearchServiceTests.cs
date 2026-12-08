@@ -110,4 +110,16 @@ public class SearchServiceTests
         Assert.Equal(0, result.Total);
         Assert.Empty(result.Items);
     }
+
+    [Fact]
+    public void SearchMembers_DelegateType_UsesDelegateKeywordInSignature()
+    {
+        var result = _svc.SearchMembers(
+            _testAssemblyPath, nameof(SampleSearchDelegate), Options(kinds: "type"), offset: 0, pageSize: 50);
+
+        var hit = Assert.Single(result.Items, h => h.Name == nameof(SampleSearchDelegate));
+        Assert.StartsWith("delegate ", hit.Signature, StringComparison.Ordinal);
+    }
 }
+
+public delegate void SampleSearchDelegate(int value);

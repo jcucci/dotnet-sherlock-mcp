@@ -297,7 +297,7 @@ public static class ReverseLookupTools
     }
 
     [McpServerTool(Title = "Find References To", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<ReferencesData>))]
-    [Description("Finds all references to a type across one or more assemblies: base types, implemented interfaces, method returns/parameters, field/property/event types (recurses into generic arguments). With analysisDepth='il', also scans method bodies for inbound callers ('who calls into this type?'). Bounded sweep with hardCap to protect against runaway scans; check truncated=true. Returns lean summary by default; projection='full' adds assemblyPath, signature, dedupeKey.")]
+    [Description("Finds all references to a type across one or more assemblies: base types, implemented interfaces, generic constraints, method/constructor/indexer parameters, returns, fields, properties, events, custom attributes, and C# 14 extension blocks (recurses into generic arguments). With analysisDepth='il', also scans method bodies for inbound callers ('who calls into this type?'). Bounded sweep with hardCap to protect against runaway scans; check truncated=true. Returns lean summary by default; projection='full' adds assemblyPath, signature, dedupeKey.")]
     public static CallToolResult FindReferencesTo(
         IReverseLookupService reverseLookup,
         IIlAnalysisService ilAnalysis,

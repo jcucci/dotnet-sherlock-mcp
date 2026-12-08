@@ -1,8 +1,8 @@
 using System.Reflection;
 using Sherlock.MCP.Runtime.Contracts.Common;
 using Sherlock.MCP.Runtime.Contracts.Search;
-using Sherlock.MCP.Runtime.Inspection;
 using Sherlock.MCP.Runtime.ExtensionMembers;
+using Sherlock.MCP.Runtime.Inspection;
 
 namespace Sherlock.MCP.Runtime;
 
@@ -23,7 +23,12 @@ public class SearchService : ISearchService
         var comparison = options.CaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
         var flags = BuildMemberFlags(options);
 
-        bool WantsKind(string kind) => options.MemberKinds == null || options.MemberKinds.Contains(kind);
+        var wantsType = WantsKind(options, "type");
+        var wantsMethod = WantsKind(options, "method");
+        var wantsProperty = WantsKind(options, "property");
+        var wantsField = WantsKind(options, "field");
+        var wantsEvent = WantsKind(options, "event");
+
         bool NameMatches(string name) => name.Contains(nameContains, comparison);
 
         var candidates = new List<Candidate>();
@@ -36,40 +41,49 @@ public class SearchService : ISearchService
             foreach (var type in GetScannableTypes(ctx, options))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var declaringName = TypeNameFormatter.FriendlyFullName(type);
-                var metadataName = type.FullName ?? declaringName;
-                var extensions = ExtensionMemberReader.Read(type);
 
-                if (WantsKind("type") && NameMatches(type.Name))
-                    candidates.Add(new Candidate(DeclaringTypeOf(type), "type", FriendlyTypeName(type), TokenOf(type), type, metadataName));
+                string? declaringName = null;
+                string? metadataName = null;
+                string DeclaringName() => declaringName ??= TypeNameFormatter.FriendlyFullName(type);
+                string MetadataName() => metadataName ??= type.FullName ?? DeclaringName();
 
+                if (wantsType && NameMatches(type.Name))
+                    candidates.Add(new Candidate(DeclaringTypeOf(type), "type", TypeNameFormatter.FriendlyName(type), TokenOf(type), type, MetadataName()));
 
-                if (WantsKind("method"))
+                ExtensionMemberSet? extensions = null;
+                if ((wantsMethod || wantsProperty) && ExtensionMemberReader.CouldHaveExtensions(type))
+                    extensions = ExtensionMemberReader.Read(type);
+
+                if (wantsMethod)
                     foreach (var method in GetMethodsSafe(type, flags))
-                        if (NameMatches(method.Name) && !extensions.IsImplementation(method))
-                            candidates.Add(new Candidate(declaringName, "method", method.Name, TokenOf(method), method, metadataName));
+                        if (NameMatches(method.Name) && (extensions == null || !extensions.IsImplementation(method)))
+                            candidates.Add(new Candidate(DeclaringName(), "method", method.Name, TokenOf(method), method, MetadataName()));
 
-                if (WantsKind("property"))
+                if (wantsProperty)
                     foreach (var prop in GetPropertiesSafe(type, flags))
                         if (NameMatches(prop.Name))
-                            candidates.Add(new Candidate(declaringName, "property", prop.Name, TokenOf(prop), prop, metadataName));
+                            candidates.Add(new Candidate(DeclaringName(), "property", prop.Name, TokenOf(prop), prop, MetadataName()));
 
-                foreach (var extension in extensions.Members)
+                if (extensions != null)
                 {
-                    var kind = extension.Skeleton is MethodInfo ? "method" : "property";
-                    if (WantsKind(kind) && NameMatches(extension.Skeleton.Name) && IsVisible(extension, options))
-                        candidates.Add(new Candidate(declaringName, kind, extension.Skeleton.Name, TokenOf(extension.Skeleton), extension, metadataName));
+                    foreach (var extension in extensions.Members)
+                    {
+                        var isMethod = extension.Skeleton is MethodInfo;
+                        if (!(isMethod ? wantsMethod : wantsProperty)) continue;
+                        if (NameMatches(extension.Skeleton.Name) && IsVisible(extension, options))
+                            candidates.Add(new Candidate(DeclaringName(), isMethod ? "method" : "property", extension.Skeleton.Name, TokenOf(extension.Skeleton), extension, MetadataName()));
+                    }
                 }
 
-                if (WantsKind("field"))
+                if (wantsField)
                     foreach (var field in GetFieldsSafe(type, flags))
                         if (NameMatches(field.Name))
-                            candidates.Add(new Candidate(declaringName, "field", field.Name, TokenOf(field), field, metadataName));
+                            candidates.Add(new Candidate(DeclaringName(), "field", field.Name, TokenOf(field), field, MetadataName()));
 
-                if (WantsKind("event"))
+                if (wantsEvent)
                     foreach (var evt in GetEventsSafe(type, flags))
                         if (NameMatches(evt.Name))
-                            candidates.Add(new Candidate(declaringName, "event", evt.Name, TokenOf(evt), evt, metadataName));
+                            candidates.Add(new Candidate(DeclaringName(), "event", evt.Name, TokenOf(evt), evt, MetadataName()));
             }
 
             var sorted = candidates
@@ -99,16 +113,19 @@ public class SearchService : ISearchService
     private readonly record struct Candidate(
         string DeclaringType, string MemberKind, string Name, int Token, object Member, string TypeMetadataName);
 
+    private static bool WantsKind(SearchOptions options, string kind) =>
+        options.MemberKinds == null || options.MemberKinds.Contains(kind);
+
     private static MemberSearchHit BuildHit(Candidate c)
     {
         var signature = c.Member switch
         {
-            MethodInfo m => FormatMethodSignature(m),
-            PropertyInfo p => FormatPropertySignature(p),
-            FieldInfo f => FormatFieldSignature(f),
-            EventInfo e => FormatEventSignature(e),
-            Type t => FormatTypeSignature(t),
-            ExtensionMember e => e.Qualify(e.Skeleton is MethodInfo method ? FormatMethodSignature(method) : FormatPropertySignature((PropertyInfo)e.Skeleton)),
+            MethodInfo m => MemberSignatureFormatter.FormatMethod(m),
+            PropertyInfo p => MemberSignatureFormatter.FormatProperty(p),
+            FieldInfo f => MemberSignatureFormatter.FormatField(f),
+            EventInfo e => MemberSignatureFormatter.FormatEvent(e),
+            Type t => MemberSignatureFormatter.FormatType(t),
+            ExtensionMember e => MemberSignatureFormatter.FormatExtension(e),
             _ => c.Name
         };
         return new MemberSearchHit(c.DeclaringType, c.MemberKind, c.Name, signature, c.TypeMetadataName);
@@ -133,39 +150,6 @@ public class SearchService : ISearchService
     {
         try { return member.MetadataToken; }
         catch { return 0; }
-    }
-
-    private static string FormatPropertySignature(PropertyInfo prop)
-    {
-        string pt;
-        try { pt = FriendlyTypeName(prop.PropertyType); }
-        catch { pt = "?"; }
-        return $"{pt} {prop.Name}";
-    }
-
-    private static string FormatFieldSignature(FieldInfo field)
-    {
-        string ft;
-        try { ft = FriendlyTypeName(field.FieldType); }
-        catch { ft = "?"; }
-        return $"{ft} {field.Name}";
-    }
-
-    private static string FormatEventSignature(EventInfo evt)
-    {
-        string et;
-        try { et = evt.EventHandlerType != null ? FriendlyTypeName(evt.EventHandlerType) : "?"; }
-        catch { et = "?"; }
-        return $"event {et} {evt.Name}";
-    }
-
-    private static string FormatTypeSignature(Type type)
-    {
-        var keyword = type.IsInterface ? "interface"
-            : type.IsEnum ? "enum"
-            : type.IsValueType ? "struct"
-            : "class";
-        return $"{keyword} {TypeNameFormatter.FriendlyFullName(type)}";
     }
 
     private static BindingFlags BuildMemberFlags(SearchOptions options)
@@ -214,27 +198,4 @@ public class SearchService : ISearchService
         try { return t.GetEvents(flags); }
         catch { return Array.Empty<EventInfo>(); }
     }
-
-    private static string FormatMethodSignature(MethodInfo m)
-    {
-        string ret;
-        try { ret = FriendlyTypeName(m.ReturnType); }
-        catch { ret = "?"; }
-
-        ParameterInfo[] parameters;
-        try { parameters = m.GetParameters(); }
-        catch { parameters = Array.Empty<ParameterInfo>(); }
-
-        var ps = string.Join(", ", parameters.Select(p =>
-        {
-            string pt;
-            try { pt = FriendlyTypeName(p.ParameterType); }
-            catch { pt = "?"; }
-            return $"{pt} {p.Name}";
-        }));
-
-        return $"{ret} {m.Name}({ps})";
-    }
-
-    private static string FriendlyTypeName(Type t) => TypeNameFormatter.FriendlyName(t);
 }

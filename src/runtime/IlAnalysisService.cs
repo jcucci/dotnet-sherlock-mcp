@@ -4,6 +4,7 @@ using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
 using Sherlock.MCP.Runtime.Contracts.Il;
 using Sherlock.MCP.Runtime.Contracts.ReverseLookup;
+using Sherlock.MCP.Runtime.ExtensionMembers;
 using Sherlock.MCP.Runtime.Il;
 using Sherlock.MCP.Runtime.Inspection;
 
@@ -63,7 +64,7 @@ public class IlAnalysisService : IIlAnalysisService
                     continue;
                 }
 
-                var sourceMethod = FormatSignature(method);
+                var sourceMethod = MemberSignatureFormatter.FormatMethod(method);
                 foreach (var (tokenRef, resolved) in references)
                 {
                     if (IsFieldAccess(tokenRef.Kind))
@@ -188,6 +189,10 @@ public class IlAnalysisService : IIlAnalysisService
     {
         cancellationToken.ThrowIfCancellationRequested();
 
+        var matcher = MetadataTypeNameMatcher.Compile(typeName, options.CaseSensitive);
+        if (!matcher.IsValid)
+            return new InboundCallersResult([], false);
+
         var cap = Math.Max(1, options.HardCap);
         var paths = assemblyPaths
             .Where(File.Exists)
@@ -217,7 +222,7 @@ public class IlAnalysisService : IIlAnalysisService
                 if (index < Volatile.Read(ref stopFromIndex))
                 {
                     var (hits, assemblyTruncated) = ScanAssemblyForCallers(
-                        paths[index], typeName, options, cap,
+                        paths[index], matcher, options, cap,
                         () => index >= Volatile.Read(ref stopFromIndex),
                         cancellationToken);
                     perAssemblyHits[index] = hits;
@@ -287,7 +292,7 @@ public class IlAnalysisService : IIlAnalysisService
     }
 
     private (List<InboundCallHit> Hits, bool Truncated) ScanAssemblyForCallers(
-        string path, string typeName, ReverseLookupOptions options,
+        string path, CompiledTypeNameMatcher matcher, ReverseLookupOptions options,
         int cap, Func<bool> shouldStop, CancellationToken cancellationToken)
     {
         var hits = new List<InboundCallHit>();
@@ -310,7 +315,7 @@ public class IlAnalysisService : IIlAnalysisService
 
                 bool RecordIfMatch(IlRefKind kind, ResolvedMember resolved)
                 {
-                    if (!MetadataTypeNameMatcher.Matches(resolved.DeclaringType, typeName, options.CaseSensitive))
+                    if (!matcher.Matches(resolved.DeclaringType))
                         return true;
 
                     callerMethod ??= md.GetString(methodDef.Name);
@@ -407,21 +412,19 @@ public class IlAnalysisService : IIlAnalysisService
     private (Type? TargetType, List<MethodBase> Targets) ResolveTargets(
         string assemblyPath, string typeName, string methodName, IlAnalysisOptions options, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var flags = BuildMemberFlags(options.IncludeNonPublic);
         Type? targetType;
         var targets = new List<MethodBase>();
 
         using (var lease = _contexts.Acquire(assemblyPath))
         {
-            var matches = new List<Type>();
-            foreach (var candidate in SafeGetTypes(lease.Context))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (TypeNameMatcher.Matches(candidate, typeName, options.CaseSensitive)) matches.Add(candidate);
-            }
-
             var comparison = options.CaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-            targetType = TypeNameResolver.FromMatches(matches, typeName, comparison).OrThrowIfAmbiguous(typeName);
+            targetType = TypeNameResolver.Resolve(
+                lease.Assembly,
+                () => SafeGetTypes(lease.Context).Where(t => !ExtensionMemberReader.IsSkeletonType(t)),
+                typeName,
+                comparison).OrThrowIfAmbiguous(typeName);
             if (targetType != null)
             {
                 foreach (var method in SafeGetMethods(targetType, flags))
@@ -687,25 +690,4 @@ public class IlAnalysisService : IIlAnalysisService
 
     private static bool IsMethodPublic(MethodAttributes attributes) =>
         (attributes & MethodAttributes.MemberAccessMask) == MethodAttributes.Public;
-
-    private static string FormatSignature(MethodBase method)
-    {
-        string ret;
-        try { ret = method is MethodInfo mi ? TypeNameFormatter.FriendlyName(mi.ReturnType) : "void"; }
-        catch { ret = "?"; }
-
-        ParameterInfo[] parameters;
-        try { parameters = method.GetParameters(); }
-        catch { parameters = Array.Empty<ParameterInfo>(); }
-
-        var ps = string.Join(", ", parameters.Select(p =>
-        {
-            string pt;
-            try { pt = TypeNameFormatter.FriendlyName(p.ParameterType); }
-            catch { pt = "?"; }
-            return $"{pt} {p.Name}";
-        }));
-
-        return $"{ret} {method.Name}({ps})";
-    }
 }

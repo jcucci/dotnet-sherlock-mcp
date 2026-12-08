@@ -9,12 +9,16 @@ internal static class AssemblyScanner
 {
     internal static void ScanInParallel(
         IInspectionContextProvider contexts, string[] assemblyPaths, Action<string, IAssemblyInspectionContext> scan,
-        IProgress<ScanProgress>? progress, CancellationToken cancellationToken) =>
-        ForEachAssembly(assemblyPaths, path => TryScan(() =>
+        IProgress<ScanProgress>? progress, CancellationToken cancellationToken, Func<bool>? shouldStop = null) =>
+        ForEachAssembly(assemblyPaths, path =>
         {
-            using var lease = contexts.Acquire(path);
-            scan(path, lease.Context);
-        }), progress, cancellationToken);
+            if (shouldStop?.Invoke() == true) return;
+            TryScan(() =>
+            {
+                using var lease = contexts.Acquire(path);
+                scan(path, lease.Context);
+            });
+        }, progress, cancellationToken);
 
     internal static void ScanMetadataInParallel(
         IMetadataReaderProvider readers, string[] assemblyPaths, Action<string, MetadataReaderLease> scan,

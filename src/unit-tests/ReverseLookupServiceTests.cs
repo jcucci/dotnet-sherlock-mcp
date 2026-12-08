@@ -1,6 +1,7 @@
 using System.Reflection;
 using Sherlock.MCP.Runtime;
 using Sherlock.MCP.Runtime.Contracts.ReverseLookup;
+using Sherlock.MCP.Runtime.Inspection;
 using Sherlock.MCP.Tests.ReverseLookupFixtures;
 
 namespace Sherlock.MCP.Tests;
@@ -251,5 +252,111 @@ public class ReverseLookupServiceTests
             _defaultOptions);
 
         Assert.Empty(hits);
+    }
+
+    [Fact]
+    public void FindReferences_FindsGenericBaseTypeAndInterfaceArguments()
+    {
+        var result = _svc.FindReferences([_testAssemblyPath], "RecordedEvent", _defaultOptions);
+
+        Assert.Contains(result.Hits, h =>
+            h.DeclaringTypeFullName == typeof(RecordedEventSnapshotBase).FullName
+            && h.ReferenceKind == "baseType");
+        Assert.Contains(result.Hits, h =>
+            h.DeclaringTypeFullName == typeof(TypedReader).FullName
+            && h.ReferenceKind == "interface");
+    }
+
+    [Fact]
+    public void FindReferences_FindsGenericTypeAndMethodConstraints()
+    {
+        var result = _svc.FindReferences([_testAssemblyPath], "RecordedEvent", _defaultOptions);
+
+        Assert.Contains(result.Hits, h =>
+            h.DeclaringTypeFullName == "Sherlock.MCP.Tests.ReverseLookupFixtures.ConstrainedEventHolder<T>"
+            && h.MemberKind == "type"
+            && h.ReferenceKind == "genericConstraint");
+        Assert.Contains(result.Hits, h =>
+            h.DeclaringTypeFullName == "Sherlock.MCP.Tests.ReverseLookupFixtures.GenericInterfaceConstrainedHolder<T>"
+            && h.MemberKind == "type"
+            && h.ReferenceKind == "genericConstraint");
+        Assert.Contains(result.Hits, h =>
+            h.DeclaringTypeFullName == "Sherlock.MCP.Tests.ReverseLookupFixtures.GenericInterfaceConstrainedHolder<T>"
+            && h.MemberKind == "method"
+            && h.MemberName == nameof(GenericInterfaceConstrainedHolder<TypedReader>.Process)
+            && h.ReferenceKind == "genericConstraint");
+    }
+
+    [Fact]
+    public void FindReferences_FindsIndexerParametersWithDistinctDedupeKeys()
+    {
+        var result = _svc.FindReferences([_testAssemblyPath], "RecordedEvent", _defaultOptions);
+        var indexerHits = result.Hits
+            .Where(h => h.DeclaringTypeFullName == typeof(IndexedAndAttributedStore).FullName
+                && h.MemberKind == "property"
+                && h.ReferenceKind == "parameter")
+            .ToArray();
+
+        Assert.Equal(2, indexerHits.Length);
+        Assert.Equal(2, indexerHits.Select(h => h.DedupeKey).Distinct().Count());
+    }
+
+    [Fact]
+    public void FindReferences_FindsCustomAttributesOnTypesMethodsAndParameters()
+    {
+        var direct = _svc.FindReferences([_testAssemblyPath], "ReferenceMarkerAttribute", _defaultOptions);
+        var storeName = typeof(IndexedAndAttributedStore).FullName;
+
+        Assert.Single(direct.Hits, h => h.DeclaringTypeFullName == storeName && h.MemberKind == "type" && h.ReferenceKind == "attribute");
+        Assert.Contains(direct.Hits, h => h.DeclaringTypeFullName == storeName && h.MemberKind == "method" && h.MemberName == nameof(IndexedAndAttributedStore.Tag) && h.ReferenceKind == "attribute");
+        Assert.Equal(2, direct.Hits.Count(h => h.DeclaringTypeFullName == storeName && h.MemberKind == "method" && h.ReferenceKind == "attribute"));
+        Assert.Equal(direct.Hits.Length, direct.Hits.Select(h => h.DedupeKey).Distinct().Count());
+
+        var genericArg = _svc.FindReferences([_testAssemblyPath], "RecordedEvent", _defaultOptions);
+        Assert.Contains(genericArg.Hits, h => h.DeclaringTypeFullName == storeName && h.MemberKind == "type" && h.ReferenceKind == "attribute");
+    }
+
+    [Fact]
+    public void FindReferences_HardCap_StopsAcquiringContextsForRemainingAssemblies()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"sherlock-cap-stop-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var count = Environment.ProcessorCount + 8;
+            var paths = new string[count];
+            for (var i = 0; i < count; i++)
+            {
+                paths[i] = Path.Combine(tempDir, $"copy_{i}.dll");
+                File.Copy(_testAssemblyPath, paths[i]);
+            }
+
+            var counting = new CountingContextProvider(new SharedInspectionContextProvider(new RuntimeOptions()));
+            var svc = new ReverseLookupService(counting);
+
+            var result = svc.FindReferences(paths, "RecordedEvent", new ReverseLookupOptions(HardCap: 1));
+
+            Assert.True(result.Truncated);
+            Assert.Single(result.Hits);
+            Assert.True(counting.AcquireCount < paths.Length,
+                $"Expected early stop before acquiring all {paths.Length} assemblies, but acquired {counting.AcquireCount}.");
+        }
+        finally
+        {
+            try { Directory.Delete(tempDir, recursive: true); } catch { }
+        }
+    }
+
+    private sealed class CountingContextProvider(IInspectionContextProvider inner) : IInspectionContextProvider
+    {
+        private int _acquireCount;
+
+        public int AcquireCount => Volatile.Read(ref _acquireCount);
+
+        public InspectionContextLease Acquire(string assemblyPath, IReadOnlyList<string>? additionalSearchDirectories = null)
+        {
+            Interlocked.Increment(ref _acquireCount);
+            return inner.Acquire(assemblyPath, additionalSearchDirectories);
+        }
     }
 }
