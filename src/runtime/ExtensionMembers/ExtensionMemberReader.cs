@@ -1,5 +1,5 @@
 using System.Reflection;
-using System.Text.RegularExpressions;
+using System.Text;
 
 namespace Sherlock.MCP.Runtime.ExtensionMembers;
 
@@ -36,20 +36,80 @@ public sealed record ExtensionReceiver(Type Type, string? Name, IReadOnlyList<Ty
     }
 }
 
-public sealed partial record ExtensionMember(MemberInfo Skeleton, ExtensionReceiver Receiver, bool IsStatic, IReadOnlyList<MethodInfo> Implementations)
+public sealed record ExtensionMember(MemberInfo Skeleton, ExtensionReceiver Receiver, bool IsStatic, IReadOnlyList<MethodInfo> Implementations)
 {
     public string Kind => Skeleton is PropertyInfo ? "property" : "method";
 
-    public string Normalize(string text) =>
-        GroupingTypeParameter().Replace(text, match =>
-            int.TryParse(match.Groups[1].ValueSpan, out var index) && index < Receiver.TypeParameters.Count
-                ? Receiver.TypeParameters[index].Name
-                : match.Value);
+    public string Normalize(string text)
+    {
+        if (Receiver.TypeParameters.Count == 0 || !text.Contains("$T", StringComparison.Ordinal))
+            return text;
+
+        StringBuilder? sb = null;
+        var copied = 0;
+        var i = 0;
+        while (i < text.Length)
+        {
+            var ch = text[i];
+            if (ch is '"' or '\'')
+            {
+                i = SkipQuotedLiteral(text, i, ch);
+                continue;
+            }
+
+            if (ch == '$' && i + 2 < text.Length && text[i + 1] == 'T' && char.IsAsciiDigit(text[i + 2])
+                && (i == 0 || !IsPrecedingIdentifierChar(text[i - 1])))
+            {
+                var digitsStart = i + 2;
+                var digitsEnd = digitsStart;
+                while (digitsEnd < text.Length && char.IsAsciiDigit(text[digitsEnd]))
+                    digitsEnd++;
+
+                if ((digitsEnd == text.Length || !IsFollowingIdentifierChar(text[digitsEnd]))
+                    && int.TryParse(text.AsSpan(digitsStart, digitsEnd - digitsStart), out var index)
+                    && index < Receiver.TypeParameters.Count)
+                {
+                    sb ??= new StringBuilder(text.Length);
+                    sb.Append(text, copied, i - copied);
+                    sb.Append(Receiver.TypeParameters[index].Name);
+                    copied = digitsEnd;
+                    i = digitsEnd;
+                    continue;
+                }
+            }
+
+            i++;
+        }
+
+        if (sb == null) return text;
+        sb.Append(text, copied, text.Length - copied);
+        return sb.ToString();
+    }
 
     public string Qualify(string signature) => $"{Receiver.Declaration} {Normalize(signature)}";
 
-    [GeneratedRegex(@"\$T(\d+)")]
-    private static partial Regex GroupingTypeParameter();
+    private static int SkipQuotedLiteral(string text, int start, char quote)
+    {
+        var i = start + 1;
+        while (i < text.Length)
+        {
+            if (text[i] == '\\')
+            {
+                i += 2;
+                continue;
+            }
+            if (text[i] == quote)
+                return i + 1;
+            i++;
+        }
+        return text.Length;
+    }
+
+    private static bool IsPrecedingIdentifierChar(char ch) =>
+        char.IsLetterOrDigit(ch) || ch is '_' or '$' or '@' or '.' or '+';
+
+    private static bool IsFollowingIdentifierChar(char ch) =>
+        char.IsLetterOrDigit(ch) || ch is '_' or '$';
 }
 
 public sealed class ExtensionMemberSet
@@ -120,38 +180,66 @@ public static class ExtensionMemberReader
                 .ToArray();
             if (groupings.Length == 0) return ExtensionMemberSet.Empty;
 
-            var implementations = container.GetMethods(Declared).Where(m => m.IsStatic).ToArray();
+            var implementations = container.GetMethods(Declared)
+                .Where(m => m.IsStatic)
+                .GroupBy(m => (m.Name, GenericArity(m)))
+                .ToDictionary(g => g.Key, g => g.ToArray());
             var members = groupings.SelectMany(grouping => ReadGrouping(grouping, implementations)).ToArray();
             return ExtensionMemberSet.Create(container.Module, members, groupings);
         }
-        catch (Exception ex) when (ex is FileNotFoundException or FileLoadException or TypeLoadException or BadImageFormatException)
+        catch (Exception ex) when (IsResolutionException(ex))
         {
             return ExtensionMemberSet.Empty;
         }
     }
 
-    private static IEnumerable<ExtensionMember> ReadGrouping(Type grouping, MethodInfo[] implementations)
+    private static IEnumerable<ExtensionMember> ReadGrouping(
+        Type grouping, Dictionary<(string Name, int Arity), MethodInfo[]> implementations)
     {
-        var receivers = grouping.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic)
-            .Where(t => t.Name.StartsWith(MarkerPrefix, StringComparison.Ordinal))
-            .Select(marker => (marker.Name, Receiver: ReadReceiver(marker)))
-            .Where(pair => pair.Receiver != null)
-            .ToDictionary(pair => pair.Name, pair => pair.Receiver!, StringComparer.Ordinal);
-        var blockArity = grouping.IsGenericTypeDefinition ? grouping.GetGenericArguments().Length : 0;
-
-        foreach (var member in grouping.GetMembers(Declared))
+        Dictionary<string, ExtensionReceiver> receivers;
+        int blockArity;
+        MemberInfo[] declaredMembers;
+        try
         {
-            var accessors = member switch
+            receivers = grouping.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic)
+                .Where(t => t.Name.StartsWith(MarkerPrefix, StringComparison.Ordinal))
+                .Select(marker => (marker.Name, Receiver: ReadReceiver(marker)))
+                .Where(pair => pair.Receiver != null)
+                .ToDictionary(pair => pair.Name, pair => pair.Receiver!, StringComparer.Ordinal);
+            blockArity = grouping.IsGenericTypeDefinition ? grouping.GetGenericArguments().Length : 0;
+            declaredMembers = grouping.GetMembers(Declared);
+        }
+        catch (Exception ex) when (IsResolutionException(ex))
+        {
+            yield break;
+        }
+
+        var candidateSignatures = new Dictionary<MethodInfo, (string Return, string[] Parameters)?>();
+
+        foreach (var member in declaredMembers)
+        {
+            MethodInfo[] accessors;
+            string? markerName;
+            try
             {
-                PropertyInfo property => property.GetAccessors(nonPublic: true),
-                MethodInfo { IsSpecialName: false } method => [method],
-                _ => []
-            };
-            if (accessors.Length == 0) continue;
-            if (MarkerName(member) is not { } markerName || !receivers.TryGetValue(markerName, out var receiver)) continue;
+                accessors = member switch
+                {
+                    PropertyInfo property => property.GetAccessors(nonPublic: true),
+                    MethodInfo method when !MemberAnalysisService.IsAccessorMethod(method) => [method],
+                    _ => []
+                };
+                if (accessors.Length == 0) continue;
+                markerName = MarkerName(member);
+            }
+            catch (Exception ex) when (IsResolutionException(ex))
+            {
+                continue;
+            }
+
+            if (markerName == null || !receivers.TryGetValue(markerName, out var receiver)) continue;
 
             var matched = accessors
-                .Select(accessor => FindImplementation(implementations, accessor, receiver, blockArity))
+                .Select(accessor => FindImplementation(implementations, candidateSignatures, accessor, receiver, blockArity))
                 .OfType<MethodInfo>()
                 .ToArray();
             yield return new ExtensionMember(member, receiver, accessors[0].IsStatic, matched);
@@ -160,11 +248,18 @@ public static class ExtensionMemberReader
 
     private static ExtensionReceiver? ReadReceiver(Type marker)
     {
-        var parameter = marker.GetMethod(MarkerMethod, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetParameters().FirstOrDefault();
-        if (parameter == null) return null;
-        Type[] typeParameters = marker.IsGenericTypeDefinition ? marker.GetGenericArguments() : [];
-        return new ExtensionReceiver(
-            parameter.ParameterType, string.IsNullOrEmpty(parameter.Name) ? null : parameter.Name, typeParameters, ReceiverModifier(parameter));
+        try
+        {
+            var parameter = marker.GetMethod(MarkerMethod, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetParameters().FirstOrDefault();
+            if (parameter == null) return null;
+            Type[] typeParameters = marker.IsGenericTypeDefinition ? marker.GetGenericArguments() : [];
+            return new ExtensionReceiver(
+                parameter.ParameterType, string.IsNullOrEmpty(parameter.Name) ? null : parameter.Name, typeParameters, ReceiverModifier(parameter));
+        }
+        catch (Exception ex) when (IsResolutionException(ex))
+        {
+            return null;
+        }
     }
 
     private static string? ReceiverModifier(ParameterInfo parameter)
@@ -179,21 +274,69 @@ public static class ExtensionMemberReader
             .FirstOrDefault(a => a.AttributeType.FullName == MarkerAttribute)?
             .ConstructorArguments.FirstOrDefault().Value as string;
 
-    private static MethodInfo? FindImplementation(MethodInfo[] implementations, MethodInfo skeleton, ExtensionReceiver receiver, int blockArity)
+    private static MethodInfo? FindImplementation(
+        Dictionary<(string Name, int Arity), MethodInfo[]> implementations,
+        Dictionary<MethodInfo, (string Return, string[] Parameters)?> candidateSignatures,
+        MethodInfo skeleton,
+        ExtensionReceiver receiver,
+        int blockArity)
     {
-        var methodArity = skeleton.IsGenericMethodDefinition ? skeleton.GetGenericArguments().Length : 0;
-        var expected = skeleton.GetParameters().Select(p => PositionalName(p.ParameterType, implementationArity: null));
-        if (!skeleton.IsStatic)
-            expected = expected.Prepend(PositionalName(receiver.Type, implementationArity: null));
-        var expectedParameters = expected.ToArray();
-        var expectedReturn = PositionalName(skeleton.ReturnType, implementationArity: null);
+        var methodArity = GenericArity(skeleton);
+        if (!implementations.TryGetValue((skeleton.Name, blockArity + methodArity), out var candidates))
+            return null;
 
-        return implementations.FirstOrDefault(candidate =>
-            candidate.Name == skeleton.Name
-            && GenericArity(candidate) == blockArity + methodArity
-            && PositionalName(candidate.ReturnType, blockArity) == expectedReturn
-            && candidate.GetParameters().Select(p => PositionalName(p.ParameterType, blockArity)).SequenceEqual(expectedParameters, StringComparer.Ordinal));
+        string[] expectedParameters;
+        string expectedReturn;
+        try
+        {
+            var expected = skeleton.GetParameters().Select(p => PositionalName(p.ParameterType, implementationArity: null));
+            if (!skeleton.IsStatic)
+                expected = expected.Prepend(PositionalName(receiver.Type, implementationArity: null));
+            expectedParameters = expected.ToArray();
+            expectedReturn = PositionalName(skeleton.ReturnType, implementationArity: null);
+        }
+        catch (Exception ex) when (IsResolutionException(ex))
+        {
+            return null;
+        }
+
+        foreach (var candidate in candidates)
+        {
+            if (TryGetCandidateSignature(candidate, blockArity, candidateSignatures) is not { } signature)
+                continue;
+            if (string.Equals(signature.Return, expectedReturn, StringComparison.Ordinal)
+                && signature.Parameters.SequenceEqual(expectedParameters, StringComparer.Ordinal))
+                return candidate;
+        }
+
+        return null;
     }
+
+    private static (string Return, string[] Parameters)? TryGetCandidateSignature(
+        MethodInfo candidate,
+        int blockArity,
+        Dictionary<MethodInfo, (string Return, string[] Parameters)?> cache)
+    {
+        if (cache.TryGetValue(candidate, out var cached))
+            return cached;
+
+        try
+        {
+            var signature = (
+                PositionalName(candidate.ReturnType, blockArity),
+                candidate.GetParameters().Select(p => PositionalName(p.ParameterType, blockArity)).ToArray());
+            cache[candidate] = signature;
+            return signature;
+        }
+        catch (Exception ex) when (IsResolutionException(ex))
+        {
+            cache[candidate] = null;
+            return null;
+        }
+    }
+
+    private static bool IsResolutionException(Exception ex) =>
+        ex is FileNotFoundException or FileLoadException or TypeLoadException or BadImageFormatException;
 
     private static int GenericArity(MethodInfo method) => method.IsGenericMethodDefinition ? method.GetGenericArguments().Length : 0;
 

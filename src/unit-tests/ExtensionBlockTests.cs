@@ -1,10 +1,14 @@
 using System.Text.Json;
+using Microsoft.CodeAnalysis;
 using Sherlock.MCP.Runtime;
 using Sherlock.MCP.Runtime.ApiDiff;
 using Sherlock.MCP.Runtime.Contracts.MemberAnalysis;
 using Sherlock.MCP.Runtime.Contracts.ReverseLookup;
 using Sherlock.MCP.Runtime.Contracts.Search;
+using Sherlock.MCP.Runtime.Decompilation;
+using Sherlock.MCP.Runtime.ExtensionMembers;
 using Sherlock.MCP.Runtime.Inspection;
+using Sherlock.MCP.Runtime.SourceLink;
 using Sherlock.MCP.Server.Tools;
 
 namespace Sherlock.MCP.Tests;
@@ -344,6 +348,252 @@ public class ExtensionBlockTests
         var extraRefs = service.FindReferences([constrainedAssembly], "IExtra", new ReverseLookupOptions()).Hits;
         var combineConstraint = Assert.Single(extraRefs, h => h.MemberKind == "method" && h.MemberName == "Combine" && h.ReferenceKind == "genericConstraint");
         Assert.Contains(" where TExtra : IExtra", combineConstraint.Signature, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ExtensionOperators_AndRegularOperators_AppearInMembersSearchAndReverseLookup()
+    {
+        var opAssembly = ExtensionBlockFixtures.Emit("""
+            namespace Acme.Ops
+            {
+                public class Box<T>
+                {
+                    public T Value { get; set; }
+                    public Box(T value) => Value = value;
+                }
+
+                public readonly struct Money
+                {
+                    public int Cents { get; }
+                    public Money(int cents) => Cents = cents;
+
+                    public static implicit operator int(Money m) => m.Cents;
+                    public static explicit operator Money(int cents) => new(cents);
+                    public static Money operator +(Money left, Money right) => new(left.Cents + right.Cents);
+                }
+
+                public static class BoxExtensions
+                {
+                    extension<T>(Box<T>)
+                    {
+                        public static Box<T> operator +(Box<T> left, Box<T> right) => left;
+                        public static Box<T> operator -(Box<T> value) => value;
+                    }
+
+                    extension(Box<int> box)
+                    {
+                        public void operator +=(int delta) => box.Value += delta;
+                    }
+                }
+            }
+            """);
+
+        var members = new MemberAnalysisService(Contexts)
+            .GetMembersPage(opAssembly, "Acme.Ops.BoxExtensions", kinds: null, options: null, offset: 0, pageSize: 50)
+            .Items;
+
+        var methods = members.Where(m => m.Kind == MemberKind.Method).ToArray();
+        Assert.Equal(["op_Addition", "op_AdditionAssignment", "op_UnaryNegation"], methods.Select(m => m.Name).Order(StringComparer.Ordinal));
+        Assert.All(methods, m =>
+        {
+            Assert.NotNull(m.Receiver);
+            Assert.True(m.Method!.IsOperator);
+            Assert.DoesNotContain("$T", m.Signature, StringComparison.Ordinal);
+        });
+        Assert.Equal(
+            "extension<T>(Box<T>) public static Box<T> op_Addition(Box<T> left, Box<T> right)",
+            Assert.Single(methods, m => m.Name == "op_Addition").Signature);
+        Assert.Equal(
+            "extension(Box<int> box) public void op_AdditionAssignment(int delta)",
+            Assert.Single(methods, m => m.Name == "op_AdditionAssignment").Signature);
+
+        var search = new SearchService(Contexts);
+        var opHits = search.SearchMembers(opAssembly, "op_", new SearchOptions(), offset: 0, pageSize: 50).Items;
+        Assert.Contains(opHits, h => h.DeclaringType == "Acme.Ops.BoxExtensions" && h.Name == "op_Addition" && h.Signature.StartsWith("extension<T>(Box<T>)", StringComparison.Ordinal));
+        Assert.Single(opHits, h => h.DeclaringType == "Acme.Ops.BoxExtensions" && h.Name == "op_Addition");
+        Assert.Contains(opHits, h => h.DeclaringType == "Acme.Ops.BoxExtensions" && h.Name == "op_AdditionAssignment");
+        Assert.Contains(opHits, h => h.DeclaringType == "Acme.Ops.Money" && h.Name == "op_Implicit");
+        Assert.Contains(opHits, h => h.DeclaringType == "Acme.Ops.Money" && h.Name == "op_Explicit");
+        Assert.Contains(opHits, h => h.DeclaringType == "Acme.Ops.Money" && h.Name == "op_Addition");
+
+        var reverse = new ReverseLookupService(Contexts);
+        var boxExtensions = reverse.FindExtensionMethodsFor([opAssembly], "Box<>", new ReverseLookupOptions());
+        Assert.Contains(boxExtensions, h => h.MethodName == "op_Addition");
+        Assert.Contains(boxExtensions, h => h.MethodName == "op_UnaryNegation");
+        Assert.Contains(boxExtensions, h => h.MethodName == "op_AdditionAssignment");
+
+        var moneyReturning = reverse.FindMethodsReturning([opAssembly], "Money", new ReverseLookupOptions());
+        Assert.Contains(moneyReturning, h => h.DeclaringTypeFullName == "Acme.Ops.Money" && h.MethodName == "op_Explicit");
+        Assert.Contains(moneyReturning, h => h.DeclaringTypeFullName == "Acme.Ops.Money" && h.MethodName == "op_Addition");
+
+        var boxReturning = reverse.FindMethodsReturning([opAssembly], "Box<>", new ReverseLookupOptions());
+        Assert.Single(boxReturning, h => h.MethodName == "op_Addition");
+        Assert.StartsWith("extension<T>(Box<T>)", Assert.Single(boxReturning, h => h.MethodName == "op_Addition").Signature, StringComparison.Ordinal);
+
+        var moneyRefs = reverse.FindReferences([opAssembly], "Money", new ReverseLookupOptions()).Hits;
+        Assert.Contains(moneyRefs, h => h.MemberName == "op_Implicit" && h.ReferenceKind == "parameter");
+        Assert.Contains(moneyRefs, h => h.MemberName == "op_Explicit" && h.ReferenceKind == "return");
+        Assert.Contains(moneyRefs, h => h.MemberName == "op_Addition" && h.ReferenceKind == "return");
+    }
+
+    [Fact]
+    public void Normalization_PreservesLiteralsAndIdentifiersWhileRewritingTypeParameters()
+    {
+        var litAssembly = ExtensionBlockFixtures.Emit("""
+            using System.Collections.Generic;
+
+            namespace Acme.Literals
+            {
+                public static class LiteralExtensions
+                {
+                    extension<T>(List<T> items)
+                    {
+                        public T Format(T value, string format = "$T0", char quote = '"', T? fallback = default) => value;
+                    }
+                }
+            }
+            """);
+
+        var page = new MemberAnalysisService(Contexts)
+            .GetMembersPage(litAssembly, "Acme.Literals.LiteralExtensions", kinds: null, options: null, offset: 0, pageSize: 50);
+        var format = Assert.Single(page.Items, m => m.Name == "Format");
+
+        Assert.Equal("T", format.Method!.ReturnTypeName);
+        Assert.Contains("string format = \"$T0\"", format.Signature, StringComparison.Ordinal);
+        Assert.Contains("char quote = '\"'", format.Signature, StringComparison.Ordinal);
+        Assert.Contains("T fallback = null", format.Signature, StringComparison.Ordinal);
+        Assert.StartsWith("extension<T>(List<T> items) public T Format(T value,", format.Signature, StringComparison.Ordinal);
+
+        using var lease = Contexts.Acquire(litAssembly);
+        var containerType = lease.Assembly.GetType("Acme.Literals.LiteralExtensions")!;
+        var extMember = Assert.Single(ExtensionMemberReader.Read(containerType).Members);
+
+        Assert.Equal("string format = \"$T0\", T value", extMember.Normalize("string format = \"$T0\", $T0 value"));
+        Assert.Equal("string escaped = \"\\\\\", T value", extMember.Normalize("string escaped = \"\\\\\", $T0 value"));
+        Assert.Equal("string quoted = \"\\\"$T0\\\"\", T value", extMember.Normalize("string quoted = \"\\\"$T0\\\"\", $T0 value"));
+        Assert.Equal("char q = '\"', T value", extMember.Normalize("char q = '\"', $T0 value"));
+        Assert.Equal("void M(Foo$T0 a, $T0Bar b, $T0_1 c, $$T0 d, Ns.$T0 e, T f)", extMember.Normalize("void M(Foo$T0 a, $T0Bar b, $T0_1 c, $$T0 d, Ns.$T0 e, $T0 f)"));
+        Assert.Equal("$T99", extMember.Normalize("$T99"));
+    }
+
+    [Fact]
+    public void ExtensionReceiver_FormatsUnmanagedAndAllowsRefStructConstraints()
+    {
+        var constrainedAssembly = ExtensionBlockFixtures.Emit("""
+            using System;
+
+            namespace Acme.SpecialConstraints
+            {
+                public static class SpecialConstraintExtensions
+                {
+                    extension<T>(Span<T> span) where T : unmanaged
+                    {
+                        public int ByteCount => span.Length;
+                    }
+
+                    extension<T>(T value) where T : allows ref struct
+                    {
+                        public bool IsPresent => true;
+                    }
+                }
+            }
+            """);
+
+        var items = new MemberAnalysisService(Contexts)
+            .GetMembersPage(constrainedAssembly, "Acme.SpecialConstraints.SpecialConstraintExtensions", kinds: null, options: null, offset: 0, pageSize: 50)
+            .Items;
+
+        var byteCount = Assert.Single(items, m => m.Name == "ByteCount");
+        Assert.StartsWith("extension<T>(Span<T> span) where T : unmanaged ", byteCount.Signature, StringComparison.Ordinal);
+
+        var isPresent = Assert.Single(items, m => m.Name == "IsPresent");
+        Assert.StartsWith("extension<T>(T value) where T : allows ref struct ", isPresent.Signature, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ExtensionMemberReader_UnresolvableSiblingOverload_DoesNotAbortHealthyExtensionBlocks()
+    {
+        var depDir = TestHandles.NewStateDirectory();
+        var depPath = ExtensionBlockFixtures.Emit("""
+            namespace MissingDep
+            {
+                public class Ghost { }
+            }
+            """, directory: depDir, assemblyName: "MissingDep");
+
+        var mainDir = TestHandles.NewStateDirectory();
+        var mainPath = ExtensionBlockFixtures.Emit("""
+            using System.Collections.Generic;
+            using MissingDep;
+
+            namespace Acme.BrokenSibling
+            {
+                public static class MixedExtensions
+                {
+                    public static Ghost Unrelated(Ghost g) => g;
+                    public static Ghost Shout(Ghost g) => g;
+                    public static Ghost Map<T>(Ghost g, T item) => g;
+
+                    extension(string s)
+                    {
+                        public string Shout() => s.ToUpperInvariant();
+                        public bool IsBlank => string.IsNullOrWhiteSpace(s);
+                    }
+
+                    extension<T>(List<T> list)
+                    {
+                        public int Map(T item) => list.Count;
+                    }
+                }
+            }
+            """, directory: mainDir, extraReferences: [MetadataReference.CreateFromFile(depPath)], assemblyName: "BrokenSibling");
+
+        File.Delete(depPath);
+
+        using var lease = Contexts.Acquire(mainPath);
+        var containerType = lease.Assembly.GetType("Acme.BrokenSibling.MixedExtensions")!;
+        var set = ExtensionMemberReader.Read(containerType);
+
+        Assert.Equal(["IsBlank", "Map", "Shout"], set.Members.Select(m => m.Skeleton.Name).Order(StringComparer.Ordinal));
+        Assert.All(set.Members, m => Assert.Single(m.Implementations));
+
+        var items = new MemberAnalysisService(Contexts)
+            .GetMembersPage(mainPath, "Acme.BrokenSibling.MixedExtensions", kinds: null, options: null, offset: 0, pageSize: 50)
+            .Items;
+        Assert.Contains(items, m => m.Name == "IsBlank" && m.Receiver == "string s");
+        Assert.Contains(items, m => m.Name == "Shout" && m.Receiver == "string s");
+        Assert.Contains(items, m => m.Name == "Map" && m.Receiver == "List<T> list");
+    }
+
+    [Fact]
+    public async Task DecompileMember_And_GetMemberSource_SupportExtensionPropertiesAndIndexers()
+    {
+        var decompiledProp = DecompilationTools.DecompileMember(
+            new DecompilerService(), Contexts, TestMiddleware.Fresh, TestHandles.Registry,
+            typeName: Container, memberName: "IsBlank", assemblyPath: AssemblyPath, noCache: true).Text();
+        var propData = JsonElement.Parse(decompiledProp).GetProperty("data");
+        Assert.Contains("IsNullOrWhiteSpace", propData.GetProperty("source").GetString(), StringComparison.Ordinal);
+
+        var decompiledIndexer = DecompilationTools.DecompileMember(
+            new DecompilerService(), Contexts, TestMiddleware.Fresh, TestHandles.Registry,
+            typeName: Container, memberName: "Item", parameterTypes: "int, bool", assemblyPath: AssemblyPath, noCache: true).Text();
+        var indexerData = JsonElement.Parse(decompiledIndexer).GetProperty("data");
+        Assert.Contains("fromEnd", indexerData.GetProperty("source").GetString(), StringComparison.Ordinal);
+
+        var pdbAssembly = PdbFixtures.Emit(
+            PdbKind.Embedded,
+            embedSource: true,
+            documents: new Dictionary<string, string> { ["TextExtensions.cs"] = ExtensionBlockFixtures.Types });
+
+        using var http = new HttpClient();
+        var sourceResult = await SourceTools.GetMemberSource(
+            new OriginalSourceService(new SourceFetcher(new RuntimeOptions { SourceFetch = SourceFetchMode.Off }, http)),
+            new DecompilerService(), Contexts, TestMiddleware.Fresh, TestHandles.Registry,
+            typeName: Container, memberName: "IsBlank", assemblyPath: pdbAssembly.AssemblyPath, noCache: true);
+        var sourceData = JsonElement.Parse(sourceResult.Text()).GetProperty("data");
+
+        Assert.Equal(SourceOrigins.Embedded, sourceData.GetProperty("origin").GetString());
+        Assert.Contains("public bool IsBlank => string.IsNullOrWhiteSpace(s);", sourceData.GetProperty("source").GetString(), StringComparison.Ordinal);
     }
 
     private static MemberSearchHit[] Search(string name) =>
