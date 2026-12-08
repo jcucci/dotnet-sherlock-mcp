@@ -1,21 +1,24 @@
+using System.ComponentModel;
+using System.Reflection;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Sherlock.MCP.Runtime;
+using Sherlock.MCP.Runtime.Decompilation;
+using Sherlock.MCP.Runtime.ExtensionMembers;
 using Sherlock.MCP.Runtime.Handles;
 using Sherlock.MCP.Runtime.Inspection;
 using Sherlock.MCP.Server.Middleware;
 using Sherlock.MCP.Server.Shared;
-using System.ComponentModel;
-using System.Reflection;
-using Sherlock.MCP.Runtime.ExtensionMembers;
 
 namespace Sherlock.MCP.Server.Tools;
 
 [McpServerToolType]
 public static class XmlDocTools
 {
+    private static readonly string[] OverloadDiscoveryTools = ["analyze_method", "get_type_members"];
+
     [McpServerTool(Title = "Get XML Docs for Type", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Gets XML documentation (summary, remarks, examples) for a type from adjacent .xml file. Requires XML docs to be generated during build. Lightweight response.")]
+    [Description("Gets XML documentation (summary, remarks, typeparams, examples) for a type from adjacent .xml file. Requires XML docs to be generated during build. Lightweight response.")]
     public static string GetXmlDocsForType(
         IXmlDocService xmlDocs,
         IInspectionContextProvider contexts,
@@ -61,14 +64,15 @@ public static class XmlDocTools
     }
 
     [McpServerTool(Title = "Get XML Docs for Member", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Gets XML documentation (summary, params, returns, exceptions) for a member from adjacent .xml file. Requires XML docs to be generated during build. Lightweight response.")]
+    [Description("Gets XML documentation (summary, remarks, typeparams, params, returns, exceptions, examples) for a member from adjacent .xml file. Requires XML docs to be generated during build. Lightweight response.")]
     public static string GetXmlDocsForMember(
         IXmlDocService xmlDocs,
         IInspectionContextProvider contexts,
         ToolMiddleware middleware,
         IAssemblyHandleRegistry handles,
         [Description("Type name. Prefer full name")] string typeName,
-        [Description("Member name (simple; if overloaded, first match used)")] string memberName,
+        [Description("Member name. Use '.ctor' for instance constructors, '.cctor' for the static constructor, or 'Item' for indexers.")] string memberName,
+        [Description("Comma-separated parameter types selecting a specific overload (e.g. 'string,int' or 'System.String,System.Int32'). Empty string selects the parameterless overload. Omit to use the first match.")] string? parameterTypes = null,
         [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
         [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
         [Description("Case sensitive matching (default: false)")] bool caseSensitive = false,
@@ -84,22 +88,21 @@ public static class XmlDocTools
                 return target.Error;
             assemblyPath = target.Path;
 
-            var cacheKey = CacheKeyHelper.Build("xml.member", CacheKeyHelper.XmlDocStamp(assemblyPath), typeName, memberName, caseSensitive);
+            var cacheKey = CacheKeyHelper.Build("xml.member", CacheKeyHelper.XmlDocStamp(assemblyPath), typeName, memberName, parameterTypes, caseSensitive);
             return middleware.Execute(cacheKey, () =>
             {
                 using var lease = contexts.Acquire(assemblyPath);
                 var comparison = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
                 var type = TypeNameResolver.Resolve(lease.Assembly, typeName, comparison).OrThrowIfAmbiguous(typeName);
                 if (type == null) return ToolErrors.TypeNotFound(lease.Context, typeName);
-                var member = (MemberInfo?) type.GetMembers(BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Static)
-                    .FirstOrDefault(m => string.Equals(m.Name, memberName, comparison));
-                var documented = member
-                    ?? ExtensionMemberReader.Read(type).Named(memberName, comparison).SelectMany(e => e.Implementations).FirstOrDefault();
-                if (documented == null) return ToolErrors.MemberNotFound(type, memberName, message: $"Member '{memberName}' not found");
-                var info = xmlDocs.GetXmlDocsForMember(documented);
+
+                var (documented, reportedName, error) = ResolveMember(type, memberName, parameterTypes, comparison);
+                if (error != null) return error;
+
+                var info = xmlDocs.GetXmlDocsForMember(documented!, exactOnly: parameterTypes != null);
                 return info == null
                     ? JsonHelpers.Error("XmlNotFound", "No XML docs found for member")
-                    : JsonHelpers.Envelope("xml.member", new { type = type.FullName, member = member?.Name ?? memberName, docs = info });
+                    : JsonHelpers.Envelope("xml.member", new { type = type.FullName, member = reportedName, docs = info });
             }, noCache);
         }
         catch (AmbiguousTypeNameException ex)
@@ -111,5 +114,94 @@ public static class XmlDocTools
             return ToolErrors.FromException(ex, "get member XML docs");
         }
     }
-}
 
+    private static (MemberInfo? Member, string? ReportedName, string? Error) ResolveMember(
+        Type type, string memberName, string? parameterTypes, StringComparison comparison)
+    {
+        var declared = DecompilationTargets.SelectMembers(
+            type, memberName, parameterTypes: null, comparison, includeNonPublic: true);
+
+        var inherited = IsConstructorAlias(memberName)
+            ? []
+            : type.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static)
+                .Where(m => m is MethodInfo or PropertyInfo or FieldInfo or EventInfo)
+                .Where(m => m.DeclaringType != type && string.Equals(m.Name, memberName, comparison))
+                .ToArray();
+
+        var extensions = ExtensionMemberReader.Read(type)
+            .Named(memberName, comparison)
+            .Where(e => e.Implementations.Count > 0)
+            .ToArray();
+
+        if (declared.Count == 0 && inherited.Length == 0 && extensions.Length == 0)
+            return (null, null, ToolErrors.MemberNotFound(type, memberName, message: $"Member '{memberName}' not found"));
+
+        if (parameterTypes == null)
+        {
+            if (declared.Count > 0) return (declared[0], declared[0].Name, null);
+            if (inherited.Length > 0) return (inherited[0], inherited[0].Name, null);
+            return (extensions[0].Implementations[0], memberName, null);
+        }
+
+        var matchedDeclared = DecompilationTargets.FilterByParameterTypes(declared, parameterTypes, comparison);
+        if (matchedDeclared.Count > 0)
+            return (matchedDeclared[0], matchedDeclared[0].Name, null);
+
+        var matchedInherited = DecompilationTargets.FilterByParameterTypes(inherited, parameterTypes, comparison);
+        if (matchedInherited.Count > 0)
+            return (matchedInherited[0], matchedInherited[0].Name, null);
+
+        if (MatchExtension(extensions, parameterTypes, comparison) is { } matchedExtension)
+            return (matchedExtension.Implementations[0], memberName, null);
+
+        var signatures = FormatCandidateSignatures(declared, inherited, extensions);
+        return (null, null, OverloadNotFound(type, memberName, parameterTypes, signatures));
+    }
+
+    private static ExtensionMember? MatchExtension(
+        IReadOnlyList<ExtensionMember> extensions, string parameterTypes, StringComparison comparison)
+    {
+        foreach (var ext in extensions)
+        {
+            if (DecompilationTargets.FilterByParameterTypes([ext.Skeleton], parameterTypes, comparison).Count > 0)
+                return ext;
+        }
+
+        foreach (var ext in extensions)
+        {
+            if (DecompilationTargets.FilterByParameterTypes(ext.Implementations, parameterTypes, comparison).Count > 0)
+                return ext;
+        }
+
+        return null;
+    }
+
+    private static string[] FormatCandidateSignatures(
+        IReadOnlyList<MemberInfo> declared,
+        IReadOnlyList<MemberInfo> inherited,
+        IReadOnlyList<ExtensionMember> extensions)
+    {
+        var extImplTokens = extensions
+            .SelectMany(e => e.Implementations)
+            .Select(m => m.MetadataToken)
+            .ToHashSet();
+
+        return declared
+            .Where(m => m is not MethodInfo mi || !extImplTokens.Contains(mi.MetadataToken))
+            .Concat(inherited)
+            .Select(DecompilationTargets.FormatSignature)
+            .Concat(extensions.Select(e => e.Qualify(DecompilationTargets.FormatSignature(e.Skeleton))))
+            .ToArray();
+    }
+
+    private static bool IsConstructorAlias(string memberName) =>
+        memberName is ".ctor" or "ctor" or ".cctor" or "cctor";
+
+    private static string OverloadNotFound(Type type, string memberName, string parameterTypes, string[] signatures) =>
+        JsonHelpers.ErrorWithGuidance(
+            "OverloadNotFound",
+            $"No overload of '{memberName}' on '{type.FullName ?? type.Name}' takes ({parameterTypes}).",
+            suggestion: "Pick parameterTypes from one of the listed overloads, or omit parameterTypes to use the first match.",
+            alternativeTools: OverloadDiscoveryTools,
+            recommendedParams: new { overloads = signatures });
+}

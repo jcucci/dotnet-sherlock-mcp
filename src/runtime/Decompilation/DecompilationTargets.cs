@@ -11,8 +11,14 @@ public static class DecompilationTargets
         if (includeNonPublic) flags |= BindingFlags.NonPublic;
 
         var members = Candidates(type, memberName, flags, comparison);
-        if (parameterTypes == null) return members;
+        return parameterTypes == null
+            ? members
+            : FilterByParameterTypes(members, parameterTypes, comparison);
+    }
 
+    public static IReadOnlyList<MemberInfo> FilterByParameterTypes(
+        IReadOnlyList<MemberInfo> members, string parameterTypes, StringComparison comparison)
+    {
         var wanted = SplitParameterTypes(parameterTypes);
         return members.Where(m => ParametersMatch(m, wanted, comparison)).ToArray();
     }
