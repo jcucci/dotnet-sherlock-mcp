@@ -58,3 +58,40 @@ public class EventStore
     public event Action<RecordedEvent>? OnAppended;
     public void RaiseOnAppended(RecordedEvent evt) => OnAppended?.Invoke(evt);
 }
+
+[AttributeUsage(AttributeTargets.All, AllowMultiple = true)]
+public sealed class ReferenceMarkerAttribute : Attribute
+{
+    public ReferenceMarkerAttribute(string tag = "") => Tag = tag;
+    public string Tag { get; }
+}
+
+[AttributeUsage(AttributeTargets.All)]
+public sealed class GenericReferenceMarkerAttribute<T> : Attribute { }
+
+public class RecordedEventSnapshotBase : Snapshot<RecordedEvent>
+{
+}
+
+public class ConstrainedEventHolder<T> where T : RecordedEvent
+{
+    public T? Item { get; set; }
+}
+
+public class GenericInterfaceConstrainedHolder<T> where T : ISampleEventReader<RecordedEvent>
+{
+    public void Process<TItem>(TItem item) where TItem : RecordedEvent { }
+}
+
+[ReferenceMarker("a")]
+[ReferenceMarker("b")]
+[GenericReferenceMarker<RecordedEvent>]
+public class IndexedAndAttributedStore
+{
+    public string this[RecordedEvent key] => key.Name;
+
+    public string this[RecordedEvent key, int offset] => $"{key.Name}:{offset}";
+
+    [ReferenceMarker("method")]
+    public void Tag([ReferenceMarker("param")] int value) { }
+}

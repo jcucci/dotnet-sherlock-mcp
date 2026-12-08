@@ -40,19 +40,64 @@ internal static class TypeNameFormatter
             var brackets = rank == 1 ? "[]" : "[" + new string(',', rank - 1) + "]";
             return FriendlyName(type.GetElementType()!) + brackets;
         }
+        if (type.IsGenericParameter) return type.Name;
         if (type.IsGenericType && !type.IsGenericTypeDefinition && type.GetGenericTypeDefinition().FullName == "System.Nullable`1")
             return FriendlyName(type.GetGenericArguments()[0]) + "?";
         if (type.IsGenericType)
-        {
-            var stem = type.GetGenericTypeDefinition().Name;
-            var tick = stem.IndexOf('`');
-            if (tick > 0) stem = stem.Substring(0, tick);
-            var args = type.GetGenericArguments().Select(FriendlyName);
-            return $"{stem}<{string.Join(", ", args)}>";
-        }
+            return FormatGenericFriendlyName(type);
+
         return type.FullName is string fullName && BuiltInTypeNames.TryGetValue(fullName, out var builtInName)
             ? builtInName
             : type.Name;
+    }
+
+    private static string FormatGenericFriendlyName(System.Type type)
+    {
+        var def = type.GetGenericTypeDefinition();
+        var args = type.GetGenericArguments();
+
+        if (!def.IsNested)
+            return FormatSegment(def.Name, args, 0, out _);
+
+        var chain = new List<System.Type>(4);
+        for (System.Type? current = def; current != null; current = current.DeclaringType)
+            chain.Add(current);
+        chain.Reverse();
+
+        var formatted = new List<string>(chain.Count);
+        var consumed = 0;
+        var firstGenericIndex = -1;
+
+        for (var i = 0; i < chain.Count; i++)
+        {
+            var text = FormatSegment(chain[i].Name, args, consumed, out var arity);
+            if (arity > 0 && firstGenericIndex < 0)
+                firstGenericIndex = i;
+            consumed += arity;
+            formatted.Add(text);
+        }
+
+        if (firstGenericIndex < 0)
+            return formatted[^1];
+
+        return firstGenericIndex == formatted.Count - 1
+            ? formatted[^1]
+            : string.Join(".", formatted.GetRange(firstGenericIndex, formatted.Count - firstGenericIndex));
+    }
+
+    private static string FormatSegment(string rawName, System.Type[] args, int offset, out int arity)
+    {
+        var tick = rawName.IndexOf('`');
+        if (tick > 0 && int.TryParse(rawName.AsSpan(tick + 1), out arity) && arity > 0 && offset + arity <= args.Length)
+        {
+            var own = new string[arity];
+            for (var i = 0; i < arity; i++)
+                own[i] = FriendlyName(args[offset + i]);
+            return $"{rawName[..tick]}<{string.Join(", ", own)}>";
+        }
+
+        arity = 0;
+        return rawName;
     }
 
     private static readonly Dictionary<string, string> BuiltInTypeNames = new(StringComparer.Ordinal)

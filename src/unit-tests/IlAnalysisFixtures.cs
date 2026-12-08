@@ -126,3 +126,12 @@ public class OverloadForwardSubject
 
     public int Recurse(string s) => Recurse(s.Length);
 }
+
+public class GenericAndNullableIlSubject
+{
+    public int UseDictionaryAndNullable(Dictionary<string, int> map, int? value)
+    {
+        map.TryGetValue("k", out var found);
+        return value.GetValueOrDefault(found);
+    }
+}

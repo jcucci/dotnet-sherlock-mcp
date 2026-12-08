@@ -94,6 +94,8 @@ public class FrameworkPatternService : IFrameworkPatternService
         IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default)
     {
         var hits = new ConcurrentBag<ServiceRegistrationHit>();
+        var serviceMatcher = CompileOptional(filter.ServiceType, options.CaseSensitive);
+        var implementationMatcher = CompileOptional(filter.ImplementationType, options.CaseSensitive);
 
         AssemblyScanner.ScanMetadataInParallel(_readers, assemblyPaths, (path, metadata) =>
             IlCallSiteWalker.Walk(metadata, site =>
@@ -102,7 +104,7 @@ public class FrameworkPatternService : IFrameworkPatternService
             }, cancellationToken), progress, cancellationToken);
 
         return hits
-            .Where(h => MatchesRegistration(h, filter, options.CaseSensitive))
+            .Where(h => MatchesRegistration(h, filter, serviceMatcher, implementationMatcher))
             .OrderBy(h => h.AssemblyPath, StringComparer.Ordinal)
             .ThenBy(h => h.ServiceTypeFullName, StringComparer.Ordinal)
             .ThenBy(h => h.ImplementationTypeFullName, StringComparer.Ordinal)
@@ -118,13 +120,15 @@ public class FrameworkPatternService : IFrameworkPatternService
         IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default)
     {
         var hits = new ConcurrentBag<EfEntityHit>();
+        var contextMatcher = CompileOptional(filter.ContextType, options.CaseSensitive);
+        var entityMatcher = CompileOptional(filter.EntityType, options.CaseSensitive);
 
         AssemblyScanner.ScanInParallel(_contexts, assemblyPaths, (path, ctx) =>
         {
             foreach (var context in AssemblyScanner.GetScannableTypes(ctx, options, cancellationToken).Where(IsDbContext))
             {
-                if (filter.ContextType is not null && !TypeNameMatcher.Matches(context, filter.ContextType, options.CaseSensitive)) continue;
-                foreach (var hit in DbSets(path, context, filter, options.CaseSensitive))
+                if (contextMatcher is not null && !contextMatcher.Matches(context)) continue;
+                foreach (var hit in DbSets(path, context, entityMatcher))
                     hits.Add(hit);
             }
         }, progress, cancellationToken);
@@ -141,6 +145,7 @@ public class FrameworkPatternService : IFrameworkPatternService
         IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default)
     {
         var hits = new ConcurrentBag<HandlerHit>();
+        var messageMatcher = CompileOptional(filter.MessageType, options.CaseSensitive);
 
         AssemblyScanner.ScanInParallel(_contexts, assemblyPaths, (path, ctx) =>
         {
@@ -148,7 +153,7 @@ public class FrameworkPatternService : IFrameworkPatternService
             {
                 if (!type.IsClass || type.IsAbstract) continue;
                 foreach (var hit in Handlers(path, type))
-                    if (MatchesHandler(hit.Hit, hit.Message, filter, options.CaseSensitive)) hits.Add(hit.Hit);
+                    if (MatchesHandler(hit.Hit, hit.Message, filter, messageMatcher)) hits.Add(hit.Hit);
             }
         }, progress, cancellationToken);
 
@@ -164,7 +169,7 @@ public class FrameworkPatternService : IFrameworkPatternService
     private static bool IsDbContext(Type type) =>
         type.IsClass && AssemblyScanner.GetBaseTypeChain(type).Any(b => b.FullName == DbContextType);
 
-    private static IEnumerable<EfEntityHit> DbSets(string path, Type context, EfEntityFilter filter, bool caseSensitive)
+    private static IEnumerable<EfEntityHit> DbSets(string path, Type context, CompiledTypeNameMatcher? entityMatcher)
     {
         foreach (var property in AssemblyScanner.GetPropertiesSafe(context, BindingFlags.Public | BindingFlags.Instance))
         {
@@ -174,7 +179,7 @@ public class FrameworkPatternService : IFrameworkPatternService
             if (!propertyType.IsGenericType || GenericDefinitionName(propertyType) != DbSetType) continue;
 
             var entity = propertyType.GetGenericArguments()[0];
-            if (filter.EntityType is not null && !TypeNameMatcher.Matches(entity, filter.EntityType, caseSensitive)) continue;
+            if (entityMatcher is not null && !entityMatcher.Matches(entity)) continue;
 
             yield return new EfEntityHit(
                 AssemblyPath: path,
@@ -224,28 +229,24 @@ public class FrameworkPatternService : IFrameworkPatternService
                hit.HttpMethods.Contains(verb, StringComparer.OrdinalIgnoreCase);
     }
 
-    private static bool MatchesRegistration(ServiceRegistrationHit hit, ServiceRegistrationFilter filter, bool caseSensitive)
+    private static bool MatchesRegistration(
+        ServiceRegistrationHit hit, ServiceRegistrationFilter filter,
+        CompiledTypeNameMatcher? serviceMatcher, CompiledTypeNameMatcher? implementationMatcher)
     {
         if (filter.Lifetime is { Length: > 0 } lifetime && !hit.Lifetime.Equals(lifetime, StringComparison.OrdinalIgnoreCase)) return false;
-        if (filter.ServiceType is { Length: > 0 } service && !MatchesMetadataName(hit.ServiceTypeFullName, service, caseSensitive)) return false;
-        return filter.ImplementationType is not { Length: > 0 } implementation ||
-               MatchesMetadataName(hit.ImplementationTypeFullName, implementation, caseSensitive);
+        if (serviceMatcher is not null && !serviceMatcher.Matches(hit.ServiceTypeFullName)) return false;
+        return implementationMatcher is null || implementationMatcher.Matches(hit.ImplementationTypeFullName);
     }
 
-    private static bool MatchesHandler(HandlerHit hit, Type message, HandlerFilter filter, bool caseSensitive)
+    private static bool MatchesHandler(HandlerHit hit, Type message, HandlerFilter filter, CompiledTypeNameMatcher? messageMatcher)
     {
         if (filter.Kind is { Length: > 0 } kind && !hit.Kind.Equals(kind, StringComparison.OrdinalIgnoreCase)) return false;
-        return filter.MessageType is not { Length: > 0 } messageType || TypeNameMatcher.Matches(message, messageType, caseSensitive);
+        return messageMatcher is null || messageMatcher.Matches(message);
     }
 
-    internal static bool MatchesMetadataName(string? candidate, string userSuppliedName, bool caseSensitive)
-    {
-        if (candidate is null) return false;
-        var comparison = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-        if (candidate.Equals(userSuppliedName, comparison)) return true;
+    private static CompiledTypeNameMatcher? CompileOptional(string? typeName, bool caseSensitive) =>
+        typeName is { Length: > 0 } ? TypeNameMatcher.Compile(typeName, caseSensitive) : null;
 
-        var genericStart = candidate.IndexOf('<');
-        var openName = genericStart > 0 ? candidate[..genericStart] : candidate;
-        return MetadataTypeNameMatcher.Matches(openName, userSuppliedName, caseSensitive);
-    }
+    internal static bool MatchesMetadataName(string? candidate, string userSuppliedName, bool caseSensitive) =>
+        MetadataTypeNameMatcher.Matches(candidate ?? string.Empty, userSuppliedName, caseSensitive);
 }

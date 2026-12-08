@@ -107,11 +107,14 @@ public static class ExtensionMemberReader
     public static bool IsSkeletonType(Type type) =>
         type.IsNested && (type.Name.StartsWith(GroupingPrefix, StringComparison.Ordinal) || type.Name.StartsWith(MarkerPrefix, StringComparison.Ordinal));
 
+    public static bool CouldHaveExtensions(Type container) =>
+        container.IsAbstract && container.IsSealed && !container.IsNested && !container.IsGenericType;
+
     public static ExtensionMemberSet Read(Type container)
     {
         try
         {
-            if (!container.IsAbstract || !container.IsSealed || container.IsNested) return ExtensionMemberSet.Empty;
+            if (!CouldHaveExtensions(container)) return ExtensionMemberSet.Empty;
             var groupings = container.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic)
                 .Where(t => t.Name.StartsWith(GroupingPrefix, StringComparison.Ordinal))
                 .ToArray();

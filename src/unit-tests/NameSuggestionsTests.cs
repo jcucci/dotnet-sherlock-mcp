@@ -72,4 +72,24 @@ public class NameSuggestionsTests
     [InlineData("same", "same", 0)]
     public void Distance_ComputesLevenshtein(string a, string b, int expected) =>
         Assert.Equal(expected, NameSuggestions.Distance(a, b));
+
+    [Fact]
+    public void Closest_NestedGenericType_UsesInnerSegmentAsSimpleName()
+    {
+        string[] nestedTypes = ["Ns.Outer`1", "Ns.Outer`1+Inner", "Ns.Outer<string, int>+Leaf<T>"];
+
+        Assert.Equal(["Ns.Outer`1+Inner"], NameSuggestions.Closest(nestedTypes, "Iner"));
+        Assert.Equal(["Ns.Outer`1"], NameSuggestions.Closest(nestedTypes, "Outr"));
+        Assert.Equal(["Ns.Outer<string, int>+Leaf<T>"], NameSuggestions.Closest(nestedTypes, "Leef"));
+    }
+
+    [Fact]
+    public void Closest_SubstringMatches_RespectLengthBounds()
+    {
+        string[] candidates = ["Ns.OrderProcessor", "Ns.Order", "Ns.Id", "Ns.E", "Ns.SuperLongUnrelatedFooClassName"];
+
+        Assert.Equal(["Ns.OrderProcessor"], NameSuggestions.Closest(candidates, "OrderProcesor"));
+        Assert.Empty(NameSuggestions.Closest(candidates, "Foo"));
+        Assert.Equal(["Ns.Add"], NameSuggestions.Closest(["Ns.Add", "Ns.add_Processed"], "Ad"));
+    }
 }

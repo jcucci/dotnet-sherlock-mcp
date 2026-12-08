@@ -73,9 +73,14 @@ public static class NameSuggestions
     private static int? Score(string candidate, string needle, int threshold)
     {
         var lengthGap = Math.Abs(candidate.Length - needle.Length);
-        if (candidate.Contains(needle, StringComparison.Ordinal) || needle.Contains(candidate, StringComparison.Ordinal))
-            return lengthGap;
+        if (candidate.Contains(needle, StringComparison.Ordinal))
+        {
+            var substringLimit = needle.Length >= 3 ? Math.Max(threshold, needle.Length * 2) : threshold;
+            return lengthGap <= substringLimit ? lengthGap : null;
+        }
         if (lengthGap > threshold) return null;
+        if (needle.Contains(candidate, StringComparison.Ordinal))
+            return lengthGap;
 
         var distance = Distance(candidate, needle);
         return distance <= threshold ? distance : null;
@@ -115,10 +120,31 @@ public static class NameSuggestions
 
     private static string SimpleName(string name)
     {
-        var generic = name.IndexOfAny(['<', '`', '[']);
-        var trimmed = generic > 0 ? name[..generic] : name;
-        var separator = trimmed.LastIndexOfAny(['.', '+', '/']);
-        return separator >= 0 && separator < trimmed.Length - 1 ? trimmed[(separator + 1)..] : trimmed;
+        var separator = LastTopLevelSeparator(name);
+        var segment = separator >= 0 && separator < name.Length - 1 ? name[(separator + 1)..] : name;
+        var generic = segment.IndexOfAny(['<', '`', '[']);
+        return generic > 0 ? segment[..generic] : segment;
+    }
+
+    private static int LastTopLevelSeparator(string name)
+    {
+        var depth = 0;
+        for (var i = name.Length - 1; i >= 0; i--)
+        {
+            switch (name[i])
+            {
+                case '>' or ']':
+                    depth++;
+                    break;
+                case '<' or '[':
+                    if (depth > 0) depth--;
+                    break;
+                case '.' or '+' or '/' when depth == 0:
+                    return i;
+            }
+        }
+
+        return -1;
     }
 
     private static bool IsCompilerGenerated(string name) => name.Contains('<');

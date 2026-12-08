@@ -269,6 +269,83 @@ public class ExtensionBlockTests
         Assert.Contains(change.Reasons, r => r.Description == "generic constraint added: T : struct" && r.Breaking);
     }
 
+    [Fact]
+    public void FindReferences_CoversExtensionBlockReceiversPropertiesIndexersAndStaticMembers()
+    {
+        var service = new ReverseLookupService(Contexts);
+
+        var stringRefs = service.FindReferences([AssemblyPath], "string", new ReverseLookupOptions()).Hits;
+        Assert.Contains(stringRefs, h => h.MemberKind == "property" && h.MemberName == "IsBlank" && h.ReferenceKind == "extensionReceiver");
+        Assert.Contains(stringRefs, h => h.MemberKind == "property" && h.MemberName == "Blank" && h.ReferenceKind == "extensionReceiver");
+        Assert.Contains(stringRefs, h => h.MemberKind == "property" && h.MemberName == "Blank" && h.ReferenceKind == "property");
+        Assert.Contains(stringRefs, h => h.MemberKind == "property" && h.MemberName == "Item" && h.ReferenceKind == "extensionReceiver");
+        Assert.Contains(stringRefs, h => h.MemberKind == "method" && h.MemberName == "Pair" && h.ReferenceKind == "extensionReceiver");
+        Assert.Contains(stringRefs, h => h.MemberKind == "method" && h.MemberName == "Shout" && h.ReferenceKind == "return" && h.Signature.StartsWith("extension(string s)", StringComparison.Ordinal));
+        Assert.DoesNotContain(stringRefs, h => h.MemberName == "Shout" && h.Signature == "string Shout(string s)");
+
+        var listRefs = service.FindReferences([AssemblyPath], "List<>", new ReverseLookupOptions()).Hits;
+        Assert.Equal(["AddTwice", "FirstOrNone", "Fold"], listRefs.Where(h => h.ReferenceKind == "extensionReceiver").Select(h => h.MemberName).Order(StringComparer.Ordinal));
+
+        var boolRefs = service.FindReferences([AssemblyPath], "bool", new ReverseLookupOptions()).Hits;
+        Assert.Contains(boolRefs, h => h.MemberKind == "property" && h.MemberName == "IsBlank" && h.ReferenceKind == "property");
+        Assert.Contains(boolRefs, h => h.MemberKind == "property" && h.MemberName == "Item" && h.ReferenceKind == "parameter");
+
+        var dateRefs = service.FindReferences([AssemblyPath], "DateTime", new ReverseLookupOptions()).Hits;
+        Assert.Contains(dateRefs, h => h.DeclaringTypeFullName == "Acme.Text.RefExtensions" && h.MemberKind == "property" && h.MemberName == "Decade" && h.ReferenceKind == "extensionReceiver");
+
+        var obsoleteRefs = service.FindReferences([AssemblyPath], "ObsoleteAttribute", new ReverseLookupOptions()).Hits;
+        Assert.Contains(obsoleteRefs, h => h.MemberKind == "property" && h.MemberName == "IsBlank" && h.ReferenceKind == "attribute");
+        Assert.Contains(obsoleteRefs, h => h.MemberKind == "method" && h.MemberName == "Pair" && h.ReferenceKind == "attribute");
+    }
+
+    [Fact]
+    public void FindMethodsReturning_CoversExtensionBlocksWithoutDuplicatingImplementations()
+    {
+        var hits = new ReverseLookupService(Contexts).FindMethodsReturning([AssemblyPath], "string", new ReverseLookupOptions());
+
+        var shout = Assert.Single(hits, h => h.MethodName == "Shout");
+        Assert.Equal("extension(string s) string Shout()", shout.Signature);
+        Assert.False(shout.IsStatic);
+
+        var pair = Assert.Single(hits, h => h.MethodName == "Pair");
+        Assert.Equal("extension(string) string Pair(string a, string b)", pair.Signature);
+        Assert.True(pair.IsStatic);
+    }
+
+    [Fact]
+    public void FindReferences_CoversExtensionBlockReceiverAndMethodGenericConstraints()
+    {
+        var constrainedAssembly = ExtensionBlockFixtures.Emit("""
+            using System.Collections.Generic;
+
+            namespace Acme.Constraints
+            {
+                public interface IMarker { }
+                public interface IExtra { }
+
+                public static class ConstrainedExtensions
+                {
+                    extension<T>(List<T> items) where T : IMarker
+                    {
+                        public int CountMarked => items.Count;
+                        public void Combine<TExtra>(TExtra extra) where TExtra : IExtra { }
+                    }
+                }
+            }
+            """);
+
+        var service = new ReverseLookupService(Contexts);
+
+        var markerRefs = service.FindReferences([constrainedAssembly], "IMarker", new ReverseLookupOptions()).Hits;
+        var countMarkedConstraint = Assert.Single(markerRefs, h => h.MemberKind == "property" && h.MemberName == "CountMarked" && h.ReferenceKind == "genericConstraint");
+        Assert.Equal("extension<T>(List<T> items) where T : IMarker int CountMarked", countMarkedConstraint.Signature);
+        Assert.Contains(markerRefs, h => h.MemberKind == "method" && h.MemberName == "Combine" && h.ReferenceKind == "genericConstraint");
+
+        var extraRefs = service.FindReferences([constrainedAssembly], "IExtra", new ReverseLookupOptions()).Hits;
+        var combineConstraint = Assert.Single(extraRefs, h => h.MemberKind == "method" && h.MemberName == "Combine" && h.ReferenceKind == "genericConstraint");
+        Assert.Contains(" where TExtra : IExtra", combineConstraint.Signature, StringComparison.Ordinal);
+    }
+
     private static MemberSearchHit[] Search(string name) =>
         new SearchService(Contexts).SearchMembers(AssemblyPath, name, new SearchOptions(), offset: 0, pageSize: 50).Items.ToArray();
 }

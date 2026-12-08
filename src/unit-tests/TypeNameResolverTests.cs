@@ -121,4 +121,37 @@ public class TypeNameResolverTests
 
         Assert.Same(alpha, resolution.Type);
     }
+
+    [Theory]
+    [InlineData("GenericHolder<T, U>")]
+    [InlineData("GenericHolder<,>")]
+    [InlineData("GenericHolder<int, string>")]
+    [InlineData("GenericHolder")]
+    public void Resolve_SimpleGenericNames_ReturnsGenericDefinition(string typeName)
+    {
+        var resolution = TypeNameResolver.Resolve(TestAssembly, typeName);
+
+        Assert.True(resolution.IsFound);
+        Assert.Equal(typeof(GenericHolder<,>).FullName, resolution.Type?.FullName);
+    }
+
+    [Theory]
+    [InlineData("Dictionary<TKey, TValue>.Enumerator")]
+    [InlineData("System.Collections.Generic.Dictionary<TKey, TValue>.Enumerator")]
+    public void Resolve_NestedGenericFriendlyName_ReturnsType(string typeName)
+    {
+        var resolution = TypeNameResolver.Resolve(typeof(Dictionary<,>).Assembly, typeName);
+
+        Assert.True(resolution.IsFound);
+        Assert.Equal(typeof(Dictionary<,>.Enumerator).FullName, resolution.Type?.FullName);
+    }
+
+    [Fact]
+    public void Resolve_AssemblyQualifiedNameWithUnloadedAssembly_FallsThroughToAssemblyTypes()
+    {
+        var resolution = TypeNameResolver.Resolve(TestAssembly, $"{AlphaWidget}, NonExistentAssembly, Version=9.9.9.9");
+
+        Assert.True(resolution.IsFound);
+        Assert.Equal(AlphaWidget, resolution.Type?.FullName);
+    }
 }

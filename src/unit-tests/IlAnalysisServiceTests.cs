@@ -258,4 +258,47 @@ public class IlAnalysisServiceTests
             try { Directory.Delete(tempDir, recursive: true); } catch { }
         }
     }
+
+    [Theory]
+    [InlineData("List<int>")]
+    [InlineData("List<string>")]
+    public void FindInboundCallers_AngleBracketGenericName_FindsIlCallers(string typeName)
+    {
+        var hits = _svc.FindInboundCallers([_testAssemblyPath], typeName, new ReverseLookupOptions()).Hits;
+
+        Assert.Contains(hits, h =>
+            h.CallerTypeFullName == SubjectFullName &&
+            h.CallerMethod == nameof(IlSampleSubject.DoWork) &&
+            h.TargetMember == $"{ListFullName}.Add");
+    }
+
+    [Fact]
+    public void FindInboundCallers_MultiArgGenericAndNullableShorthand_FindsIlCallers()
+    {
+        var subject = typeof(GenericAndNullableIlSubject).FullName!;
+
+        var dictHits = _svc.FindInboundCallers([_testAssemblyPath], "Dictionary<string, int>", new ReverseLookupOptions()).Hits;
+        Assert.Contains(dictHits, h =>
+            h.CallerTypeFullName == subject &&
+            h.CallerMethod == nameof(GenericAndNullableIlSubject.UseDictionaryAndNullable));
+
+        var nullableHits = _svc.FindInboundCallers([_testAssemblyPath], "int?", new ReverseLookupOptions()).Hits;
+        Assert.Contains(nullableHits, h =>
+            h.CallerTypeFullName == subject &&
+            h.CallerMethod == nameof(GenericAndNullableIlSubject.UseDictionaryAndNullable) &&
+            h.TargetMember.StartsWith("System.Nullable`1.", StringComparison.Ordinal));
+        Assert.DoesNotContain(nullableHits, h => h.TargetMember.StartsWith("System.Int32.", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("LocalCache")]
+    [InlineData("LocalCache<TValue>")]
+    [InlineData("LocalCache<>")]
+    public void GetMethodCalls_ResolvesSimpleGenericTypeNames(string typeName)
+    {
+        var result = _svc.GetMethodCalls(_testAssemblyPath, typeName, nameof(LocalCache<int>.Put), _options);
+
+        Assert.NotNull(result);
+        Assert.Equal(2, result!.MatchedOverloads);
+    }
 }
