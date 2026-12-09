@@ -1,5 +1,7 @@
 using System.Reflection;
+using System.Text.Json.Nodes;
 using Microsoft.CodeAnalysis;
+using Microsoft.Extensions.DependencyInjection;
 using Sherlock.MCP.Runtime;
 using Sherlock.MCP.Runtime.Decompilation;
 using Sherlock.MCP.Runtime.Inspection;
@@ -7,10 +9,13 @@ using Sherlock.MCP.Tests.DecompilationFixtures;
 
 namespace Sherlock.MCP.Tests;
 
-public class DecompilerServiceTests
+public class DecompilerServiceTests : IDisposable
 {
     private static readonly string TestAssemblyPath = Assembly.GetExecutingAssembly().Location;
-    private readonly IDecompilerService _decompiler = new DecompilerService();
+    private static readonly string RuntimeAssemblyPath = typeof(RuntimeOptions).Assembly.Location;
+    private readonly DecompilerService _decompiler = new();
+
+    public void Dispose() => _decompiler.Dispose();
 
     [Fact]
     public void DecompileMembers_ReturnsMethodBody()
@@ -225,5 +230,602 @@ public class DecompilerServiceTests
 
         Assert.Single(DecompilationTargets.SelectMembers(container, "AddTwice", parameterTypes: "T", StringComparison.Ordinal, includeNonPublic: false));
         Assert.Single(DecompilationTargets.SelectMembers(container, "AddTwice", parameterTypes: "List<T>, T", StringComparison.Ordinal, includeNonPublic: false));
+    }
+
+    [Fact]
+    public void DecompileType_ClassLibraryWithRestoredNuGetPackage_ResolvesFlagsEnumExtensionMethodAndTupleNames()
+    {
+        using var fixture = new AssetsFixture();
+        var (consumerPath, typeToken) = EmitClassLibraryWithNuGetDependency(fixture);
+
+        using var decompiler = new DecompilerService();
+        var resolvedSource = decompiler.DecompileType(consumerPath, typeToken);
+
+        Assert.Contains("AccessFlags.Read | AccessFlags.Write", resolvedSource);
+        Assert.Contains("input.Shout()", resolvedSource);
+        Assert.Contains(".Count", resolvedSource);
+        Assert.Contains(".Label", resolvedSource);
+
+        File.Delete(fixture.AssetsPath);
+        using var withoutAssetsDecompiler = new DecompilerService();
+        var unresolvedSource = withoutAssetsDecompiler.DecompileType(consumerPath, typeToken);
+
+        Assert.DoesNotContain("AccessFlags.Read | AccessFlags.Write", unresolvedSource);
+        Assert.DoesNotContain("input.Shout()", unresolvedSource);
+        Assert.DoesNotContain(".Count", unresolvedSource);
+        Assert.DoesNotContain(".Label", unresolvedSource);
+    }
+
+    [Fact]
+    public void Decompile_UnchangedAssembly_ReusesCachedTypeSystem()
+    {
+        using var decompiler = new DecompilerService();
+        var method = typeof(DecompileSubject).GetMethod(nameof(DecompileSubject.Total))!;
+
+        var first = decompiler.DecompileMembers(TestAssemblyPath, [method.MetadataToken]);
+        var second = decompiler.DecompileMembers(TestAssemblyPath, [method.MetadataToken]);
+        var typeSource = decompiler.DecompileType(TestAssemblyPath, typeof(DecompileSubject).MetadataToken);
+
+        Assert.Equal(first, second);
+        Assert.Contains("class DecompileSubject", typeSource);
+        Assert.Equal(1, decompiler.BuildCount);
+        Assert.Equal(1, decompiler.CachedTypeSystemCount);
+    }
+
+    [Fact]
+    public void Decompile_SearchDirectories_NormalizeAndSeparateCacheKeys()
+    {
+        using var decompiler = new DecompilerService();
+        var method = typeof(DecompileSubject).GetMethod(nameof(DecompileSubject.Total))!;
+        var dirA = Path.GetDirectoryName(TestAssemblyPath)!;
+        var dirB = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
+
+        decompiler.DecompileMembers(TestAssemblyPath, [method.MetadataToken]);
+        decompiler.DecompileMembers(TestAssemblyPath, [method.MetadataToken], [dirA, dirB]);
+        decompiler.DecompileMembers(TestAssemblyPath, [method.MetadataToken], [dirB + Path.DirectorySeparatorChar, dirA + Path.DirectorySeparatorChar, dirA]);
+
+        Assert.Equal(2, decompiler.BuildCount);
+        Assert.Equal(2, decompiler.CachedTypeSystemCount);
+    }
+
+    [Fact]
+    public void Decompile_DeletedCachedAssembly_ThrowsAndRetiresEntry()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"sherlock-decompile-del-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        using var decompiler = new DecompilerService();
+        try
+        {
+            var assemblyPath = ExtensionBlockFixtures.Emit("""
+                namespace Acme.Delete { public class Sample { public int Value() => 7; } }
+                """, directory: dir, assemblyName: "DeleteSubject");
+            var token = GetTypeToken(assemblyPath, "Acme.Delete.Sample");
+
+            decompiler.DecompileType(assemblyPath, token);
+            Assert.Equal(1, decompiler.CachedTypeSystemCount);
+
+            File.Delete(assemblyPath);
+
+            Assert.Throws<FileNotFoundException>(() => decompiler.DecompileType(assemblyPath, token));
+            Assert.Equal(0, decompiler.CachedTypeSystemCount);
+        }
+        finally
+        {
+            decompiler.Dispose();
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void DecompileType_RestoredNuGetPackage_IsNotShadowedByProjectReferenceSiblingDll()
+    {
+        using var fixture = new AssetsFixture();
+        var stagingDir = Path.Combine(fixture.Root, "staging");
+
+        var restoredDepSource = """
+            using System;
+            namespace Acme.ShadowDep
+            {
+                [Flags]
+                public enum ModeFlags { None = 0, RestoredAlpha = 1, RestoredBeta = 2 }
+            }
+            """;
+        var stagedRestored = ExtensionBlockFixtures.Emit(restoredDepSource, directory: stagingDir, assemblyName: "Acme.ShadowDep");
+        var packageAsset = fixture.AddPackageFile("Acme.ShadowDep", "2.0.0", "lib/net10.0/Acme.ShadowDep.dll", stagedRestored);
+
+        // Place a different version of Acme.ShadowDep.dll next to a referenced project's output.
+        var refBinDir = Directory.CreateDirectory(Path.Combine(fixture.Root, "Ref", "bin", "Debug", "net10.0")).FullName;
+        ExtensionBlockFixtures.Emit("""
+            namespace Acme.RefProj { public class Helper { } }
+            """, directory: refBinDir, assemblyName: "Ref");
+        ExtensionBlockFixtures.Emit("""
+            using System;
+            namespace Acme.ShadowDep
+            {
+                [Flags]
+                public enum ModeFlags { None = 0, StaleSiblingA = 1, StaleSiblingB = 2 }
+            }
+            """, directory: refBinDir, assemblyName: "Acme.ShadowDep");
+        Directory.Delete(stagingDir, recursive: true);
+
+        // List Ref before Acme.ShadowDep in targets so a directory-based search would hit Ref's bin/ first.
+        fixture.WriteAssets(
+            targets: new JsonObject
+            {
+                ["net10.0"] = new JsonObject
+                {
+                    ["Ref/1.0.0"] = new JsonObject { ["type"] = "project", ["compile"] = new JsonObject { ["bin/placeholder/Ref.dll"] = new JsonObject() } },
+                    ["Acme.ShadowDep/2.0.0"] = AssetsFixture.Package(compile: "lib/net10.0/Acme.ShadowDep.dll")
+                }
+            },
+            libraries: new JsonObject
+            {
+                ["Ref/1.0.0"] = AssetsFixture.Library("project", "../Ref/Ref.csproj"),
+                ["Acme.ShadowDep/2.0.0"] = AssetsFixture.Library("package", "acme.shadowdep/2.0.0")
+            },
+            frameworks: new JsonObject
+            {
+                ["net10.0"] = AssetsFixture.Framework("net10.0", ("Acme.ShadowDep", "[2.0.0, )"))
+            });
+
+        var binDir = fixture.BinDirectory("Debug", "net10.0");
+        var consumerPath = ExtensionBlockFixtures.Emit("""
+            using Acme.ShadowDep;
+            namespace Acme.ShadowConsumer
+            {
+                public class Consumer
+                {
+                    public ModeFlags GetMode() => ModeFlags.RestoredAlpha | ModeFlags.RestoredBeta;
+                }
+            }
+            """, directory: binDir, extraReferences: [MetadataReference.CreateFromFile(packageAsset)], assemblyName: "ShadowConsumer");
+
+        using var decompiler = new DecompilerService();
+        var source = decompiler.DecompileType(consumerPath, GetTypeToken(consumerPath, "Acme.ShadowConsumer.Consumer"));
+
+        Assert.Contains("ModeFlags.RestoredAlpha | ModeFlags.RestoredBeta", source);
+        Assert.DoesNotContain("StaleSibling", source);
+    }
+
+    [Fact]
+    public void Decompile_InstallingMissingTargetingPack_InvalidatesCachedTypeSystem()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"sherlock-decompile-packs-{Guid.NewGuid():N}");
+        var dotnetRoot = Path.Combine(dir, "dotnet");
+        Directory.CreateDirectory(dir);
+        Directory.CreateDirectory(dotnetRoot);
+
+        using var probeScope = NuGetCacheProbe.BeginTestScope();
+        var previousDotnetRoot = FrameworkReferenceResolver.DotnetRootOverride;
+        FrameworkReferenceResolver.DotnetRootOverride = dotnetRoot;
+        var clock = new ManualTimeProvider(DateTimeOffset.UtcNow);
+        using var decompiler = new DecompilerService(new RuntimeOptions(), clock);
+        try
+        {
+            var netCoreRefDir = Path.Combine(dotnetRoot, "packs", "Microsoft.NETCore.App.Ref", "8.0.10", "ref", "net8.0");
+            Directory.CreateDirectory(netCoreRefDir);
+
+            var assemblyPath = ExtensionBlockFixtures.Emit("""
+                [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v8.0")]
+                namespace Acme.Packs { public class Widget { public int Value() => 1; } }
+                """, directory: dir, assemblyName: "PacksSubject");
+            File.WriteAllText(
+                Path.ChangeExtension(assemblyPath, ".runtimeconfig.json"),
+                """{"runtimeOptions":{"frameworks":[{"name":"Microsoft.NETCore.App","version":"8.0.0"},{"name":"Acme.CustomFramework.App","version":"8.0.0"}]}}""");
+            var token = GetTypeToken(assemblyPath, "Acme.Packs.Widget");
+
+            decompiler.DecompileType(assemblyPath, token);
+            Assert.Equal(1, decompiler.BuildCount);
+
+            var customRefDir = Path.Combine(dotnetRoot, "packs", "Acme.CustomFramework.App.Ref", "8.0.10", "ref", "net8.0");
+            Directory.CreateDirectory(customRefDir);
+
+            // Within recheck interval: still cached.
+            decompiler.DecompileType(assemblyPath, token);
+            Assert.Equal(1, decompiler.BuildCount);
+
+            // Past recheck interval: pack presence invalidates cache.
+            clock.Advance(SharedInspectionContextProvider.DefaultPacksRecheckInterval + TimeSpan.FromSeconds(1));
+            decompiler.DecompileType(assemblyPath, token);
+            Assert.Equal(2, decompiler.BuildCount);
+            Assert.Equal(1, decompiler.CachedTypeSystemCount);
+        }
+        finally
+        {
+            FrameworkReferenceResolver.DotnetRootOverride = previousDotnetRoot;
+            decompiler.Dispose();
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void Decompile_RebuiltAssembly_InvalidatesCacheAndReturnsUpdatedSource()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"sherlock-decompile-rebuild-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        using var decompiler = new DecompilerService();
+        try
+        {
+            var assemblyPath = ExtensionBlockFixtures.Emit("""
+                namespace Acme.Rebuild
+                {
+                    public class Widget
+                    {
+                        public string Marker() => "v1-initial-marker";
+                    }
+                }
+                """, directory: dir, assemblyName: "RebuildSubject");
+
+            var tokenV1 = GetTypeToken(assemblyPath, "Acme.Rebuild.Widget");
+            var first = decompiler.DecompileType(assemblyPath, tokenV1);
+
+            Assert.Contains("v1-initial-marker", first);
+            Assert.Equal(1, decompiler.BuildCount);
+
+            ExtensionBlockFixtures.Emit("""
+                namespace Acme.Rebuild
+                {
+                    public class Widget
+                    {
+                        public string Marker() => "v2-rebuilt-marker";
+                    }
+                }
+                """, directory: dir, assemblyName: "RebuildSubject");
+            File.SetLastWriteTimeUtc(assemblyPath, DateTime.UtcNow.AddSeconds(5));
+
+            var tokenV2 = GetTypeToken(assemblyPath, "Acme.Rebuild.Widget");
+            var second = decompiler.DecompileType(assemblyPath, tokenV2);
+
+            Assert.Contains("v2-rebuilt-marker", second);
+            Assert.DoesNotContain("v1-initial-marker", second);
+            Assert.Equal(2, decompiler.BuildCount);
+            Assert.Equal(1, decompiler.CachedTypeSystemCount);
+        }
+        finally
+        {
+            decompiler.Dispose();
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void Decompile_AssetsFileUpdated_InvalidatesCachedTypeSystem()
+    {
+        using var fixture = new AssetsFixture();
+        var (consumerPath, typeToken) = EmitClassLibraryWithNuGetDependency(fixture);
+        using var decompiler = new DecompilerService();
+
+        var first = decompiler.DecompileType(consumerPath, typeToken);
+        Assert.Contains("AccessFlags.Read | AccessFlags.Write", first);
+        Assert.Equal(1, decompiler.BuildCount);
+
+        File.SetLastWriteTimeUtc(fixture.AssetsPath, DateTime.UtcNow.AddMinutes(1));
+        var second = decompiler.DecompileType(consumerPath, typeToken);
+
+        Assert.Contains("AccessFlags.Read | AccessFlags.Write", second);
+        Assert.Equal(2, decompiler.BuildCount);
+        Assert.Equal(1, decompiler.CachedTypeSystemCount);
+    }
+
+    [Fact]
+    public void Decompile_RuntimeConfigUpdated_InvalidatesCachedTypeSystem()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"sherlock-decompile-rtcfg-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        using var decompiler = new DecompilerService();
+        try
+        {
+            var assemblyPath = ExtensionBlockFixtures.Emit("""
+                namespace Acme.RuntimeCfg
+                {
+                    public class Sample
+                    {
+                        public int Answer() => 42;
+                    }
+                }
+                """, directory: dir, assemblyName: "RuntimeCfgSubject");
+            var token = GetTypeToken(assemblyPath, "Acme.RuntimeCfg.Sample");
+            var configPath = Path.ChangeExtension(assemblyPath, ".runtimeconfig.json");
+            File.WriteAllText(configPath, """{"runtimeOptions":{"framework":{"name":"Microsoft.NETCore.App","version":"10.0.0"}}}""");
+
+            decompiler.DecompileType(assemblyPath, token);
+            Assert.Equal(1, decompiler.BuildCount);
+
+            File.WriteAllText(configPath, """{"runtimeOptions":{"framework":{"name":"Microsoft.NETCore.App","version":"10.0.1"}}}""");
+            File.SetLastWriteTimeUtc(configPath, DateTime.UtcNow.AddMinutes(1));
+
+            decompiler.DecompileType(assemblyPath, token);
+            Assert.Equal(2, decompiler.BuildCount);
+            Assert.Equal(1, decompiler.CachedTypeSystemCount);
+        }
+        finally
+        {
+            decompiler.Dispose();
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void Decompile_OverCapacity_EvictsLeastRecentlyUsedEntries()
+    {
+        var thirdAssemblyPath = typeof(Sherlock.MCP.Server.Shared.CacheKeyHelper).Assembly.Location;
+        using var decompiler = new DecompilerService(new RuntimeOptions { MaxLoadedAssemblies = 2 });
+
+        var testToken = typeof(DecompileSubject).MetadataToken;
+        var runtimeToken = typeof(RuntimeOptions).MetadataToken;
+        var serverToken = typeof(Sherlock.MCP.Server.Shared.CacheKeyHelper).MetadataToken;
+
+        decompiler.DecompileType(TestAssemblyPath, testToken);
+        decompiler.DecompileType(RuntimeAssemblyPath, runtimeToken);
+        Assert.Equal(2, decompiler.BuildCount);
+        Assert.Equal(2, decompiler.CachedTypeSystemCount);
+
+        // Refresh TestAssemblyPath so RuntimeAssemblyPath becomes least recently used.
+        decompiler.DecompileType(TestAssemblyPath, testToken);
+        Assert.Equal(2, decompiler.BuildCount);
+
+        // Loading a third assembly evicts RuntimeAssemblyPath.
+        decompiler.DecompileType(thirdAssemblyPath, serverToken);
+        Assert.Equal(3, decompiler.BuildCount);
+        Assert.Equal(2, decompiler.CachedTypeSystemCount);
+
+        // TestAssemblyPath is still cached; RuntimeAssemblyPath must be rebuilt.
+        decompiler.DecompileType(TestAssemblyPath, testToken);
+        Assert.Equal(3, decompiler.BuildCount);
+
+        decompiler.DecompileType(RuntimeAssemblyPath, runtimeToken);
+        Assert.Equal(4, decompiler.BuildCount);
+        Assert.Equal(2, decompiler.CachedTypeSystemCount);
+    }
+
+    [Fact]
+    public void Decompile_ConcurrentCallsOnSameAssembly_CoalesceBuildAndMatchSerialResult()
+    {
+        using var decompiler = new DecompilerService();
+        var method = typeof(DecompileSubject).GetMethod(nameof(DecompileSubject.Total))!;
+        var expected = _decompiler.DecompileMembers(TestAssemblyPath, [method.MetadataToken])[0];
+
+        var results = new string[16];
+        Parallel.For(0, results.Length, i =>
+            results[i] = decompiler.DecompileMembers(TestAssemblyPath, [method.MetadataToken])[0]);
+
+        Assert.All(results, r => Assert.Equal(expected, r));
+        Assert.Equal(1, decompiler.BuildCount);
+        Assert.Equal(1, decompiler.CachedTypeSystemCount);
+    }
+
+    [Fact]
+    public void Decompile_CaseDistinctPaths_DoNotCollideOnCaseSensitiveFileSystem()
+    {
+        if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()) return;
+
+        var dir = Path.Combine(Path.GetTempPath(), $"sherlock-decompile-case-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        using var decompiler = new DecompilerService();
+        try
+        {
+            var upper = ExtensionBlockFixtures.Emit("""
+                namespace Acme.Case { public class Item { public string Tag() => "UPPER-TAG"; } }
+                """, directory: dir, assemblyName: "CaseSample");
+            var lower = ExtensionBlockFixtures.Emit("""
+                namespace Acme.Case { public class Item { public string Tag() => "lower-tag"; } }
+                """, directory: dir, assemblyName: "casesample");
+
+            var upperSource = decompiler.DecompileType(upper, GetTypeToken(upper, "Acme.Case.Item"));
+            var lowerSource = decompiler.DecompileType(lower, GetTypeToken(lower, "Acme.Case.Item"));
+
+            Assert.Contains("UPPER-TAG", upperSource);
+            Assert.Contains("lower-tag", lowerSource);
+            Assert.Equal(2, decompiler.CachedTypeSystemCount);
+        }
+        finally
+        {
+            decompiler.Dispose();
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void Decompile_MissingOrInvalidImage_ThrowsAndIsNotCached()
+    {
+        using var decompiler = new DecompilerService();
+        var missingPath = Path.Combine(Path.GetTempPath(), $"sherlock-decompile-missing-{Guid.NewGuid():N}.dll");
+        Assert.Throws<FileNotFoundException>(() => decompiler.DecompileType(missingPath, typeof(DecompileSubject).MetadataToken));
+        Assert.Equal(0, decompiler.CachedTypeSystemCount);
+
+        var tempPath = Path.Combine(Path.GetTempPath(), $"sherlock-decompile-invalid-{Guid.NewGuid():N}.dll");
+        try
+        {
+            File.WriteAllBytes(tempPath, [0x4D, 0x5A, 0x00, 0x01, 0x02, 0x03]);
+            Assert.Throws<BadImageFormatException>(() => decompiler.DecompileType(tempPath, typeof(DecompileSubject).MetadataToken));
+            Assert.Equal(0, decompiler.CachedTypeSystemCount);
+
+            File.Copy(TestAssemblyPath, tempPath, overwrite: true);
+            File.SetLastWriteTimeUtc(tempPath, DateTime.UtcNow.AddSeconds(5));
+            var source = decompiler.DecompileType(tempPath, typeof(DecompileSubject).MetadataToken);
+
+            Assert.Contains("class DecompileSubject", source);
+            Assert.Equal(1, decompiler.CachedTypeSystemCount);
+        }
+        finally
+        {
+            decompiler.Dispose();
+            try { File.Delete(tempPath); } catch { }
+        }
+    }
+
+    [Fact]
+    public void Dispose_IsIdempotentAndRejectsSubsequentCalls()
+    {
+        var decompiler = new DecompilerService();
+        var method = typeof(DecompileSubject).GetMethod(nameof(DecompileSubject.Total))!;
+        decompiler.DecompileMembers(TestAssemblyPath, [method.MetadataToken]);
+        Assert.Equal(1, decompiler.CachedTypeSystemCount);
+
+        decompiler.Dispose();
+        decompiler.Dispose();
+
+        Assert.Equal(0, decompiler.CachedTypeSystemCount);
+        Assert.Throws<ObjectDisposedException>(() => decompiler.DecompileMembers(TestAssemblyPath, [method.MetadataToken]));
+        Assert.Throws<ObjectDisposedException>(() => decompiler.DecompileType(TestAssemblyPath, typeof(DecompileSubject).MetadataToken));
+    }
+
+    [Fact]
+    public async Task Dispose_RacingWithConcurrentDecompiles_DoesNotHangOrCorruptState()
+    {
+        var paths = new[]
+        {
+            (Path: TestAssemblyPath, Token: typeof(DecompileSubject).MetadataToken),
+            (Path: RuntimeAssemblyPath, Token: typeof(RuntimeOptions).MetadataToken)
+        };
+
+        for (var iteration = 0; iteration < 6; iteration++)
+        {
+            var decompiler = new DecompilerService(new RuntimeOptions { MaxLoadedAssemblies = 2 });
+            using var start = new ManualResetEventSlim();
+
+            var tasks = Enumerable.Range(0, 6).Select(i => Task.Run(() =>
+            {
+                start.Wait();
+                try
+                {
+                    var target = paths[i % paths.Length];
+                    decompiler.DecompileType(target.Path, target.Token);
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+            })).ToArray();
+
+            var disposeTask = Task.Run(() =>
+            {
+                start.Wait();
+                decompiler.Dispose();
+            });
+
+            start.Set();
+            await Task.WhenAll([.. tasks, disposeTask]);
+            Assert.Equal(0, decompiler.CachedTypeSystemCount);
+        }
+    }
+
+    [Fact]
+    public void DependencyInjection_UsesRegisteredRuntimeOptions()
+    {
+        var services = new ServiceCollection()
+            .AddSingleton(new RuntimeOptions { MaxLoadedAssemblies = 1 })
+            .AddSingleton<IDecompilerService, DecompilerService>()
+            .BuildServiceProvider();
+
+        using (services)
+        {
+            var decompiler = Assert.IsType<DecompilerService>(services.GetRequiredService<IDecompilerService>());
+            decompiler.DecompileType(TestAssemblyPath, typeof(DecompileSubject).MetadataToken);
+            decompiler.DecompileType(RuntimeAssemblyPath, typeof(RuntimeOptions).MetadataToken);
+
+            Assert.Equal(1, decompiler.CachedTypeSystemCount);
+        }
+    }
+
+    private static (string ConsumerPath, int TypeToken) EmitClassLibraryWithNuGetDependency(AssetsFixture fixture)
+    {
+        var stagingDir = Path.Combine(fixture.Root, "staging");
+        var depSource = """
+            using System;
+
+            namespace Acme.NuGetDep
+            {
+                [Flags]
+                public enum AccessFlags
+                {
+                    None = 0,
+                    Read = 1,
+                    Write = 2,
+                    Execute = 4
+                }
+
+                public static class StringExtras
+                {
+                    public static string Shout(this string value) => value.ToUpperInvariant();
+                }
+
+                public static class TupleProvider
+                {
+                    public static (int Count, string Label) Describe(string text) => (text.Length, text);
+                }
+            }
+            """;
+
+        var stagedDep = ExtensionBlockFixtures.Emit(depSource, directory: stagingDir, assemblyName: "Acme.NuGetDep");
+        var packageAsset = fixture.AddPackageFile("Acme.NuGetDep", "1.0.0", "lib/net10.0/Acme.NuGetDep.dll", stagedDep);
+        Directory.Delete(stagingDir, recursive: true);
+
+        fixture.WriteAssets(
+            targets: new JsonObject
+            {
+                ["net10.0"] = new JsonObject
+                {
+                    ["Acme.NuGetDep/1.0.0"] = AssetsFixture.Package(compile: "lib/net10.0/Acme.NuGetDep.dll")
+                }
+            },
+            libraries: new JsonObject
+            {
+                ["Acme.NuGetDep/1.0.0"] = AssetsFixture.Library("package", "acme.nugetdep/1.0.0")
+            },
+            frameworks: new JsonObject
+            {
+                ["net10.0"] = AssetsFixture.Framework("net10.0", ("Acme.NuGetDep", "[1.0.0, )"))
+            });
+
+        var binDir = fixture.BinDirectory("Debug", "net10.0");
+        var consumerSource = """
+            using Acme.NuGetDep;
+
+            namespace Acme.Consumer
+            {
+                public class ConsumerService
+                {
+                    public AccessFlags DefaultFlags() => AccessFlags.Read | AccessFlags.Write;
+
+                    public int ShoutingCount(string input) => TupleProvider.Describe(input.Shout()).Count;
+
+                    public string DescribedLabel(string input) => TupleProvider.Describe(input).Label;
+                }
+            }
+            """;
+
+        var consumerPath = ExtensionBlockFixtures.Emit(
+            consumerSource,
+            directory: binDir,
+            extraReferences: [MetadataReference.CreateFromFile(packageAsset)],
+            assemblyName: "ConsumerLib");
+
+        Assert.False(File.Exists(Path.Combine(binDir, "Acme.NuGetDep.dll")));
+        return (consumerPath, GetTypeToken(consumerPath, "Acme.Consumer.ConsumerService"));
+    }
+
+    private static int GetTypeToken(string assemblyPath, string typeName)
+    {
+        using var contexts = new SharedInspectionContextProvider(new RuntimeOptions());
+        using var lease = contexts.Acquire(assemblyPath);
+        return lease.Assembly.GetType(typeName)!.MetadataToken;
+    }
+
+    private sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
+    {
+        private DateTimeOffset _now = start;
+        private long _ticks;
+
+        public override DateTimeOffset GetUtcNow() => _now;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => _ticks;
+
+        public void Advance(TimeSpan delta)
+        {
+            _now += delta;
+            _ticks += delta.Ticks;
+        }
     }
 }
