@@ -1,86 +1,109 @@
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CodeAnalysis.Text;
-
 namespace Sherlock.MCP.Runtime.SourceLink;
 
 public sealed class ParsedSourceDocument
 {
-    private readonly SourceText _text;
-    private readonly SyntaxNode _root;
+    private readonly record struct LineSpan(int Start, int End);
 
-    private ParsedSourceDocument(SourceText text, SyntaxNode root)
+    private readonly string _text;
+    private readonly LineSpan[] _lines;
+    private readonly List<CSharpMemberScanner.Span> _members;
+
+    private ParsedSourceDocument(string text, LineSpan[] lines, List<CSharpMemberScanner.Span> members)
     {
         _text = text;
-        _root = root;
+        _lines = lines;
+        _members = members;
     }
 
-    public static ParsedSourceDocument Parse(string document)
-    {
-        var tree = CSharpSyntaxTree.ParseText(document);
-        return new ParsedSourceDocument(tree.GetText(), tree.GetRoot());
-    }
+    public static ParsedSourceDocument Parse(string document) =>
+        new(document, ComputeLines(document), CSharpMemberScanner.Scan(document));
 
     public SourceSlice Slice(MemberSourceLocation location)
     {
-        if (_text.Lines.Count == 0)
+        if (_lines.Length == 0)
             return new SourceSlice(string.Empty, 1, 1);
 
         if (MemberSpan(location.AnchorLine, location.AnchorColumn) is { } span)
             return SliceSpan(span);
 
-        var start = Math.Clamp(location.StartLine, 1, _text.Lines.Count);
-        var end = Math.Clamp(location.EndLine, start, _text.Lines.Count);
+        var start = Math.Clamp(location.StartLine, 1, _lines.Length);
+        var end = Math.Clamp(location.EndLine, start, _lines.Length);
         return new SourceSlice(SourceSlicer.Dedent(ExtractLines(start, end)), start, end);
     }
 
-    private TextSpan? MemberSpan(int anchorLine, int anchorColumn)
+    private CSharpMemberScanner.Span? MemberSpan(int anchorLine, int anchorColumn)
     {
-        if (anchorLine < 1 || anchorLine > _text.Lines.Count) return null;
+        if (anchorLine < 1 || anchorLine > _lines.Length) return null;
 
-        var line = _text.Lines[anchorLine - 1];
+        var line = _lines[anchorLine - 1];
+        var lineLength = line.End - line.Start;
         int position;
-        if (anchorColumn > 1 && line.Span.Length > 0)
+        if (anchorColumn > 1 && lineLength > 0)
         {
-            position = line.Start + Math.Min(anchorColumn - 1, line.Span.Length - 1);
+            position = line.Start + Math.Min(anchorColumn - 1, lineLength - 1);
         }
         else
         {
-            var lineText = line.ToString();
-            position = line.Start + (lineText.Length - lineText.TrimStart().Length);
+            var offset = 0;
+            while (offset < lineLength && char.IsWhiteSpace(_text[line.Start + offset])) offset++;
+            position = line.Start + offset;
         }
 
-        var member = _root.FindToken(position).Parent?
-            .AncestorsAndSelf()
-            .FirstOrDefault(node => node is BaseMethodDeclarationSyntax or BasePropertyDeclarationSyntax or BaseTypeDeclarationSyntax);
-        if (member is null or BaseTypeDeclarationSyntax) return null;
+        if (FindMemberSpan(position) is { } span)
+            return span;
 
-        var docComment = member.GetLeadingTrivia().FirstOrDefault(trivia => trivia.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia)
-            || trivia.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia));
-        var startPosition = docComment.RawKind != 0 ? docComment.FullSpan.Start : member.SpanStart;
-        return TextSpan.FromBounds(startPosition, member.Span.End);
+        if (position < line.End && char.IsWhiteSpace(_text[position]))
+        {
+            var next = position;
+            while (next < line.End && char.IsWhiteSpace(_text[next])) next++;
+            if (next < line.End && FindMemberSpan(next) is { } nextSpan)
+                return nextSpan;
+        }
+
+        return null;
     }
 
-    private SourceSlice SliceSpan(TextSpan span)
+    private CSharpMemberScanner.Span? FindMemberSpan(int position)
     {
-        var startLine = _text.Lines.GetLineFromPosition(span.Start).LineNumber + 1;
-        var endLine = _text.Lines.GetLineFromPosition(span.End).LineNumber + 1;
+        var lo = 0;
+        var hi = _members.Count - 1;
+        var match = -1;
+        while (lo <= hi)
+        {
+            var mid = lo + ((hi - lo) / 2);
+            if (_members[mid].Start <= position)
+            {
+                match = mid;
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid - 1;
+            }
+        }
+
+        return match >= 0 && position < _members[match].End ? _members[match] : null;
+    }
+
+    private SourceSlice SliceSpan(CSharpMemberScanner.Span span)
+    {
+        var startLine = GetLineNumber(span.Start);
+        var endLine = GetLineNumber(span.End);
 
         if (startLine == endLine)
-            return new SourceSlice(_text.ToString(span).Trim(), startLine, endLine);
+            return new SourceSlice(_text.AsSpan(span.Start, span.End - span.Start).Trim().ToString(), startLine, endLine);
 
         var lines = ExtractLines(startLine, endLine);
-        var firstLine = _text.Lines[startLine - 1];
+        var firstLine = _lines[startLine - 1];
         if (HasNonWhitespace(_text, firstLine.Start, span.Start))
         {
             var indentLength = lines[0].Length - lines[0].TrimStart().Length;
-            lines[0] = lines[0][..indentLength] + _text.ToString(TextSpan.FromBounds(span.Start, firstLine.End));
+            lines[0] = lines[0][..indentLength] + _text[span.Start..firstLine.End];
         }
 
-        var lastLine = _text.Lines[endLine - 1];
+        var lastLine = _lines[endLine - 1];
         if (HasNonWhitespace(_text, span.End, lastLine.End))
-            lines[^1] = _text.ToString(TextSpan.FromBounds(lastLine.Start, span.End));
+            lines[^1] = _text[lastLine.Start..span.End];
 
         return new SourceSlice(SourceSlicer.Dedent(lines), startLine, endLine);
     }
@@ -89,11 +112,54 @@ public sealed class ParsedSourceDocument
     {
         var lines = new string[endLine - startLine + 1];
         for (var i = 0; i < lines.Length; i++)
-            lines[i] = _text.Lines[startLine - 1 + i].ToString();
+        {
+            var line = _lines[startLine - 1 + i];
+            lines[i] = _text[line.Start..line.End];
+        }
         return lines;
     }
 
-    private static bool HasNonWhitespace(SourceText text, int start, int end)
+    private int GetLineNumber(int position)
+    {
+        var lo = 0;
+        var hi = _lines.Length - 1;
+        var match = 0;
+        while (lo <= hi)
+        {
+            var mid = lo + ((hi - lo) / 2);
+            if (_lines[mid].Start <= position)
+            {
+                match = mid;
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid - 1;
+            }
+        }
+        return match + 1;
+    }
+
+    private static LineSpan[] ComputeLines(string text)
+    {
+        if (text.Length == 0) return [];
+
+        var lines = new List<LineSpan>();
+        var lineStart = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (c is not ('\r' or '\n' or '\u0085' or '\u2028' or '\u2029')) continue;
+
+            lines.Add(new LineSpan(lineStart, i));
+            if (c == '\r' && i + 1 < text.Length && text[i + 1] == '\n') i++;
+            lineStart = i + 1;
+        }
+        lines.Add(new LineSpan(lineStart, text.Length));
+        return lines.ToArray();
+    }
+
+    private static bool HasNonWhitespace(string text, int start, int end)
     {
         for (var i = start; i < end; i++)
             if (!char.IsWhiteSpace(text[i])) return true;
