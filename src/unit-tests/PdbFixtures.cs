@@ -41,7 +41,8 @@ internal static class PdbFixtures
     public static EmittedAssembly Emit(
         PdbKind pdb, bool embedSource = false, string sourceLinkUrlPrefix = SourceLinkUrlPrefix,
         IReadOnlyDictionary<string, string>? documents = null,
-        SourceHashAlgorithm hashAlgorithm = SourceHashAlgorithm.Sha256)
+        SourceHashAlgorithm hashAlgorithm = SourceHashAlgorithm.Sha256,
+        IEnumerable<string>? preprocessorSymbols = null)
     {
         documents ??= new Dictionary<string, string> { ["Widget.cs"] = WidgetSource };
         var directory = TestHandles.NewStateDirectory();
@@ -49,10 +50,13 @@ internal static class PdbFixtures
         var assemblyName = $"Acme.Widgets.{Guid.NewGuid():N}";
         var assemblyPath = Path.Combine(directory, $"{assemblyName}.dll");
         var pdbPath = Path.ChangeExtension(assemblyPath, ".pdb");
+        var parseOptions = preprocessorSymbols != null
+            ? CSharpParseOptions.Default.WithPreprocessorSymbols(preprocessorSymbols)
+            : CSharpParseOptions.Default;
         var texts = documents.ToDictionary(
             document => DocumentDirectory + document.Key,
             document => SourceText.From(document.Value, Utf8, hashAlgorithm));
-        var trees = texts.Select(text => CSharpSyntaxTree.ParseText(text.Value, path: text.Key)).ToArray();
+        var trees = texts.Select(text => CSharpSyntaxTree.ParseText(text.Value, parseOptions, path: text.Key)).ToArray();
         var compilation = CSharpCompilation.Create(
             assemblyName, trees, PlatformReferences(),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: OptimizationLevel.Debug));

@@ -472,6 +472,89 @@ public class SourceToolsTests
         Assert.All(sources, s => Assert.Equal(SourceOrigins.SourceLink, s.Origin));
     }
 
+    [Fact]
+    public async Task GetMemberSource_SlicesMemberInsideConditionalPreprocessorBranch()
+    {
+        var assembly = PdbFixtures.Emit(
+            PdbKind.Embedded,
+            embedSource: true,
+            preprocessorSymbols: ["CUSTOM_FEATURE"],
+            documents: new Dictionary<string, string>
+            {
+                ["Conditional.cs"] = """
+                    namespace Acme.Widgets;
+
+                    public class Conditional
+                    {
+                    #if CUSTOM_FEATURE
+                        /// <summary>Custom implementation.</summary>
+                        public int Compute(int x)
+                        {
+                            // custom branch comment
+                            return x + 100;
+                        }
+                    #else
+                        public int Compute(int x) => x;
+                    #endif
+                    }
+                    """
+            });
+
+        var data = Data(await Source("Acme.Widgets.Conditional", "Compute", assemblyPath: assembly.AssemblyPath));
+
+        Assert.Equal(SourceOrigins.Embedded, data.GetProperty("origin").GetString());
+        var source = data.GetProperty("source").GetString()!;
+        Assert.StartsWith("/// <summary>Custom implementation.</summary>", source);
+        Assert.Contains("// custom branch comment", source);
+        Assert.EndsWith("}", source);
+        Assert.DoesNotContain("#else", source);
+    }
+
+    [Fact]
+    public async Task GetMemberSource_SlicesAccessorEventAndRawStringMethod()
+    {
+        var assembly = PdbFixtures.Emit(
+            PdbKind.Embedded,
+            embedSource: true,
+            documents: new Dictionary<string, string>
+            {
+                ["EventsAndRaw.cs"] = """"
+                    using System;
+
+                    namespace Acme.Widgets;
+
+                    public class EventsAndRaw
+                    {
+                        private EventHandler? _fired;
+
+                        /// <summary>Custom event.</summary>
+                        public event EventHandler? Fired
+                        {
+                            add { _fired += value; }
+                            remove { _fired -= value; }
+                        }
+
+                        /// <summary>Returns JSON.</summary>
+                        public string Json() => """
+                            { "key": "value;" }
+                            """;
+                    }
+                    """"
+            });
+
+        var ev = Data(await Source("Acme.Widgets.EventsAndRaw", "Fired", assemblyPath: assembly.AssemblyPath))
+            .GetProperty("source").GetString()!;
+        var json = Data(await Source("Acme.Widgets.EventsAndRaw", "Json", assemblyPath: assembly.AssemblyPath))
+            .GetProperty("source").GetString()!;
+
+        Assert.StartsWith("/// <summary>Custom event.</summary>", ev);
+        Assert.Contains("remove { _fired -= value; }", ev);
+        Assert.EndsWith("}", ev);
+        Assert.StartsWith("/// <summary>Returns JSON.</summary>", json);
+        Assert.Contains("{ \"key\": \"value;\" }", json);
+        Assert.EndsWith("\"\"\";", json);
+    }
+
     private static async Task<string> Source(
         string typeName, string memberName, string? assemblyPath = null, FakeHandler? handler = null, RuntimeOptions? options = null,
         ToolMiddleware? middleware = null, int maxLines = 400, CancellationToken cancellationToken = default)
