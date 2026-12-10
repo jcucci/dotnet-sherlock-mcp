@@ -13,13 +13,21 @@ internal sealed record DependencyScope(string Stamp, string[]? SearchDirectories
         if (scope.Error != null)
             return new DependencyScope("", null, scope.Error);
 
-        var directories = scope.Paths
+        return new DependencyScope(CacheKeyHelper.AssemblyScopeStamp(scope.Paths), SearchDirectoriesFor(scope.Paths), null);
+    }
+
+    public static string[]? SearchDirectoriesFor(string[] scopePaths)
+    {
+        if (scopePaths.Length <= 1)
+            return null;
+
+        var directories = scopePaths
             .Skip(1)
             .Select(Path.GetDirectoryName)
             .OfType<string>()
             .Where(directory => directory.Length > 0)
             .Distinct(PathComparers.Comparer)
             .ToArray();
-        return new DependencyScope(CacheKeyHelper.AssemblyScopeStamp(scope.Paths), directories, null);
+        return directories.Length > 0 ? directories : null;
     }
 }

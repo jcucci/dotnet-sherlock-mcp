@@ -199,7 +199,7 @@ public class ExtensionBlockTests
         var result = MemberAnalysisTools.GetMemberAttributes(
             Contexts, TestMiddleware.Fresh, TestHandles.Registry, Container, "property", "IsBlank", assemblyPath: AssemblyPath, noCache: true);
         var attributes = JsonElement.Parse(result).GetProperty("data").GetProperty("attributes").EnumerateArray()
-            .Select(a => a.GetProperty("AttributeType").GetString()!).ToArray();
+            .Select(a => a.GetProperty("attributeType").GetString()!).ToArray();
 
         Assert.Equal(["System.ObsoleteAttribute"], attributes);
     }
@@ -208,11 +208,11 @@ public class ExtensionBlockTests
     public void XmlDocs_FindExtensionProperty()
     {
         var result = XmlDocTools.GetXmlDocsForMember(
-            new XmlDocService(), Contexts, TestMiddleware.Fresh, TestHandles.Registry, Container, "IsBlank", assemblyPath: AssemblyPath, noCache: true);
+            new XmlDocService(), Contexts, TestMiddleware.Fresh, TestHandles.Registry, Container, "IsBlank", assemblyPath: AssemblyPath, noCache: true).Text();
         var data = JsonElement.Parse(result).GetProperty("data");
 
         Assert.Equal("IsBlank", data.GetProperty("member").GetString());
-        Assert.Contains("empty or whitespace", data.GetProperty("docs").GetProperty("Summary").GetString());
+        Assert.Contains("empty or whitespace", data.GetProperty("docs").GetProperty("summary").GetString());
     }
 
     [Fact]
@@ -256,7 +256,7 @@ public class ExtensionBlockTests
         var result = MemberAnalysisTools.GetMemberAttributes(
             Contexts, TestMiddleware.Fresh, TestHandles.Registry, Container, "method", "Pair", assemblyPath: AssemblyPath, noCache: true);
         var attributes = JsonElement.Parse(result).GetProperty("data").GetProperty("attributes").EnumerateArray()
-            .Select(a => a.GetProperty("AttributeType").GetString()!).ToArray();
+            .Select(a => a.GetProperty("attributeType").GetString()!).ToArray();
 
         Assert.Equal(["System.ObsoleteAttribute"], attributes);
     }

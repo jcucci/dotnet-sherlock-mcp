@@ -56,13 +56,13 @@ public class CancellationAndProgressTests
         var token = Cancelled();
 
         Assert.Throws<OperationCanceledException>(() => _ilAnalysis.FindInboundCallers(ScanScope, "String", new ReverseLookupOptions(), cancellationToken: token));
-        Assert.Throws<OperationCanceledException>(() => _ilAnalysis.GetMethodCalls(TestAssemblyPath, nameof(CancellationAndProgressTests), nameof(Cancelled), new IlAnalysisOptions(), token));
+        Assert.Throws<OperationCanceledException>(() => _ilAnalysis.GetMethodCalls(TestAssemblyPath, nameof(CancellationAndProgressTests), nameof(Cancelled), new IlAnalysisOptions(), cancellationToken: token));
     }
 
     [Fact]
     public void Search_WithCancelledToken_ThrowsOperationCanceled() =>
         Assert.Throws<OperationCanceledException>(() =>
-            new SearchService().SearchMembers(TestAssemblyPath, "Cancel", new SearchOptions(), offset: 0, pageSize: 10, Cancelled()));
+            new SearchService().SearchMembers(TestAssemblyPath, "Cancel", new SearchOptions(), offset: 0, pageSize: 10, cancellationToken: Cancelled()));
 
     [Fact]
     public void AssemblyLocator_WithCancelledToken_ThrowsOperationCanceled()

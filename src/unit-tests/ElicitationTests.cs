@@ -108,20 +108,6 @@ public class ElicitationTests
     }
 
     [Fact]
-    public void GetTypeMethods_AmbiguousName_IsNotCached()
-    {
-        var cache = new InMemoryToolResponseCache();
-        var middleware = new ToolMiddleware(cache, new NoopTelemetry(), new RuntimeOptions());
-        var memberAnalysis = new MemberAnalysisService();
-
-        AssertAmbiguousError(MemberAnalysisTools.GetTypeMethods(memberAnalysis, Contexts, middleware, new RuntimeOptions(), TestHandles.Registry, assemblyPath: TestAssemblyPath, typeName: "DuplicateWidget").Text());
-        AssertAmbiguousError(MemberAnalysisTools.GetTypeMethods(memberAnalysis, Contexts, middleware, new RuntimeOptions(), TestHandles.Registry, assemblyPath: TestAssemblyPath, typeName: "DuplicateWidget").Text());
-
-        var resolved = JsonDocument.Parse(MemberAnalysisTools.GetTypeMethods(memberAnalysis, Contexts, middleware, new RuntimeOptions(), TestHandles.Registry, assemblyPath: TestAssemblyPath, typeName: Candidates[0]).Text());
-        Assert.NotEqual("error", resolved.RootElement.GetProperty("kind").GetString());
-    }
-
-    [Fact]
     public void GetMethodCalls_AmbiguousName_ReturnsAmbiguousTypeName()
     {
         var middleware = new ToolMiddleware(new InMemoryToolResponseCache(), new NoopTelemetry(), new RuntimeOptions());
@@ -136,7 +122,7 @@ public class ElicitationTests
     {
         var contexts = new SharedInspectionContextProvider(new RuntimeOptions());
 
-        var json = XmlDocTools.GetXmlDocsForType(new XmlDocService(), contexts, TestMiddleware.Fresh, TestHandles.Registry, assemblyPath: TestAssemblyPath, typeName: "DuplicateWidget");
+        var json = XmlDocTools.GetXmlDocsForType(new XmlDocService(), contexts, TestMiddleware.Fresh, TestHandles.Registry, assemblyPath: TestAssemblyPath, typeName: "DuplicateWidget").Text();
 
         AssertAmbiguousError(json);
     }

@@ -212,7 +212,7 @@ public class MetadataFidelityRegressionTests
             var data = JsonElement.Parse(ctorResult).GetProperty("data");
             Assert.Contains(
                 data.GetProperty("attributes").EnumerateArray(),
-                a => a.GetProperty("AttributeType").GetString() == "Fidelity.DerivedCustomAttribute");
+                a => a.GetProperty("attributeType").GetString() == "Fidelity.DerivedCustomAttribute");
         }
     }
 

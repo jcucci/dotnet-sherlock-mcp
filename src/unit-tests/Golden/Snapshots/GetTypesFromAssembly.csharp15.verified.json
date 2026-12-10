@@ -33,7 +33,7 @@
   ],
   "payload": {
     "kind": "type.list",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
       "assemblyPath": "{Fixture}/csharp15/Acme.Shapes.dll",
       "projection": "summary",
@@ -42,41 +42,41 @@
       "nextToken": null,
       "types": [
         {
-          "FullName": "Acme.Shapes.Circle",
-          "Namespace": "Acme.Shapes",
-          "Kind": 0
+          "fullName": "Acme.Shapes.Circle",
+          "namespace": "Acme.Shapes",
+          "kind": "class"
         },
         {
-          "FullName": "Acme.Shapes.Square",
-          "Namespace": "Acme.Shapes",
-          "Kind": 0
+          "fullName": "Acme.Shapes.Square",
+          "namespace": "Acme.Shapes",
+          "kind": "class"
         },
         {
-          "FullName": "Acme.Shapes.Shape",
-          "Namespace": "Acme.Shapes",
-          "Kind": 3,
-          "IsUnion": true
+          "fullName": "Acme.Shapes.Shape",
+          "namespace": "Acme.Shapes",
+          "kind": "struct",
+          "isUnion": true
         },
         {
-          "FullName": "Acme.Shapes.Animal",
-          "Namespace": "Acme.Shapes",
-          "Kind": 0,
-          "IsClosed": true
+          "fullName": "Acme.Shapes.Animal",
+          "namespace": "Acme.Shapes",
+          "kind": "class",
+          "isClosed": true
         },
         {
-          "FullName": "Acme.Shapes.Dog",
-          "Namespace": "Acme.Shapes",
-          "Kind": 0
+          "fullName": "Acme.Shapes.Dog",
+          "namespace": "Acme.Shapes",
+          "kind": "class"
         },
         {
-          "FullName": "Acme.Shapes.Cat",
-          "Namespace": "Acme.Shapes",
-          "Kind": 0
+          "fullName": "Acme.Shapes.Cat",
+          "namespace": "Acme.Shapes",
+          "kind": "class"
         },
         {
-          "FullName": "Acme.Shapes.Lion",
-          "Namespace": "Acme.Shapes",
-          "Kind": 0
+          "fullName": "Acme.Shapes.Lion",
+          "namespace": "Acme.Shapes",
+          "kind": "class"
         }
       ]
     }

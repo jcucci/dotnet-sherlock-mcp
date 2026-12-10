@@ -20,7 +20,7 @@ namespace Sherlock.MCP.Server.Tools;
 public static class TypeAnalysisTools
 {
     [McpServerTool(Title = "Get Types from Assembly", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<TypeListData>))]
-    [Description("Lists public types from an assembly. Returns a lean summary ({ FullName, Namespace, Kind }, plus IsUnion/IsClosed on C# 15 unions and closed types) by default - use this to browse or search large assemblies. Pass projection='full' when you need attributes, inheritance, interfaces, generic params, and nested types; prefer get_type_info for a single type instead. Returns totalTypeCount for pagination planning; use maxItems=25 for very large assemblies.")]
+    [Description("Lists public types from an assembly. Returns a lean summary ({ fullName, namespace, kind }, plus isUnion/isClosed on C# 15 unions and closed types) by default - use this to browse or search large assemblies. Pass projection='full' when you need attributes, inheritance, interfaces, generic params, and nested types; prefer get_type_info for a single type instead. Returns totalTypeCount for pagination planning; use maxItems=25 for very large assemblies.")]
     public static CallToolResult GetTypesFromAssembly(
         ITypeAnalysisService typeAnalysis,
         ToolMiddleware middleware,
@@ -31,7 +31,7 @@ public static class TypeAnalysisTools
         [Description("Maximum number of types to return (default: 50)")] int? maxItems = null,
         [Description("Items to skip (paging)")] int? skip = null,
         [Description("Continuation token for paging")] string? continuationToken = null,
-        [Description("Response shape. 'summary' (default, token-lean): { FullName, Namespace, Kind } only - use for browsing/searching. 'full': adds attributes, base type, interfaces, generic params, nested types - use only when you need those fields on every item.")] string projection = "summary",
+        [Description("Response shape. 'summary' (default, token-lean): { fullName, namespace, kind } only - use for browsing/searching. 'full': adds attributes, base type, interfaces, generic params, nested types - use only when you need those fields on every item.")] string projection = "summary",
         [Description("Optional paths to dependency assemblies (.dll) to help resolve types. Only needed when types fail to resolve and the assembly's dependencies are not next to it or in the NuGet cache - e.g. point at sibling DLLs in a build-output folder.")] string[]? additionalAssemblies = null,
         [Description("Bypass cache for this request")] bool noCache = false)
     {
@@ -128,7 +128,7 @@ public static class TypeAnalysisTools
     }
 
     [McpServerTool(Title = "Get Type Info", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<TypeInfoData>))]
-    [Description("Gets detailed metadata for a single type including accessibility, inheritance, interfaces, and member counts. C# 15 unions add UnionCases and closed types add ClosedDerivedTypes. Lightweight response - use as entry point before exploring members with get_type_members.")]
+    [Description("Gets detailed metadata for a single type including accessibility, inheritance, interfaces, and member counts. C# 15 unions add unionCases and closed types add closedDerivedTypes. Lightweight response - use as entry point before exploring members with get_type_members.")]
     public static CallToolResult GetTypeInfo(
         ITypeAnalysisService typeAnalysis,
         IInspectionContextProvider contexts,
@@ -148,12 +148,15 @@ public static class TypeAnalysisTools
             if (target.Error != null)
                 return ToolResponse.Result(target.Error);
             assemblyPath = target.Path;
+            var scope = DependencyScope.Build(assemblyPath, target.AdditionalAssemblies);
+            if (scope.Error != null)
+                return ToolResponse.Result(scope.Error);
 
-            var cacheKey = CacheKeyHelper.Build("type.info", CacheKeyHelper.AssemblyStamp(assemblyPath), typeName);
+            var cacheKey = CacheKeyHelper.Build("type.info", scope.Stamp, typeName);
             return middleware.Execute(cacheKey, () =>
             {
-                var info = typeAnalysis.GetTypeInfo(assemblyPath, typeName);
-                if (info == null) return (ToolResponse)ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
+                var info = typeAnalysis.GetTypeInfo(assemblyPath, typeName, scope.SearchDirectories);
+                if (info == null) return (ToolResponse)ToolErrors.TypeNotFound(contexts, assemblyPath, typeName, scope.SearchDirectories);
                 var envelope = JsonHelpers.Envelope("type.info", info, ToolHints.ForType(info));
                 return (ToolResponse)(ResponseSizeHelper.ValidateSerializedSize(envelope, "get_type_info") ?? envelope);
             }, noCache);
@@ -168,9 +171,9 @@ public static class TypeAnalysisTools
         }
     }
 
-    [McpServerTool(Title = "Get Type Hierarchy", ReadOnly = true, Destructive = false, OpenWorld = false)]
+    [McpServerTool(Title = "Get Type Hierarchy", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<TypeHierarchyData>))]
     [Description("Gets full inheritance chain and implemented interfaces for a type. Use to understand type relationships and find inherited members. Lightweight response. By default derivedTypes is null with a note, except for a C# 15 closed type, whose derivedTypes come from the subclasses it permits - pass additionalAssemblies to compute derived/implementing types via the same scan as find_implementations_of. format='mermaid' returns a Mermaid classDiagram instead of JSON fields.")]
-    public static string GetTypeHierarchy(
+    public static CallToolResult GetTypeHierarchy(
         ITypeAnalysisService typeAnalysis,
         IInspectionContextProvider contexts,
         IReverseLookupService reverseLookup,
@@ -195,20 +198,22 @@ public static class TypeAnalysisTools
         {
             var target = AssemblyScope.ResolveTarget(handles, assemblyPath, assemblyHandle, additionalAssemblies);
             if (target.Error != null)
-                return target.Error;
+                return ToolResponse.Result(target.Error);
             assemblyPath = target.Path;
             additionalAssemblies = target.AdditionalAssemblies;
 
             var normalizedFormat = Mermaid.NormalizeFormat(format);
-            if (normalizedFormat == null) return Mermaid.InvalidFormat();
+            if (normalizedFormat == null) return ToolResponse.Result(Mermaid.InvalidFormat());
             maxNodes = Math.Clamp(maxNodes, 1, Mermaid.MaxNodesLimit);
 
             string[]? scopePaths = null;
+            string[]? searchDirectories = null;
             if (additionalAssemblies is { Length: > 0 })
             {
                 var scope = AssemblyScope.BuildAndValidate(assemblyPath, additionalAssemblies);
-                if (scope.Error != null) return scope.Error;
+                if (scope.Error != null) return ToolResponse.Result(scope.Error);
                 scopePaths = scope.Paths;
+                searchDirectories = DependencyScope.SearchDirectoriesFor(scopePaths);
             }
 
             var cacheKey = CacheKeyHelper.Build(
@@ -217,8 +222,8 @@ public static class TypeAnalysisTools
 
             return middleware.Execute(cacheKey, () =>
             {
-                var hierarchy = typeAnalysis.GetTypeHierarchy(assemblyPath, typeName);
-                if (hierarchy == null) return ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
+                var hierarchy = typeAnalysis.GetTypeHierarchy(assemblyPath, typeName, searchDirectories);
+                if (hierarchy == null) return (ToolResponse)ToolErrors.TypeNotFound(contexts, assemblyPath, typeName, searchDirectories);
 
                 IReadOnlyDictionary<string, string[]>? derivedBaseChains = null;
                 if (scopePaths == null && hierarchy.DerivedTypes == null)
@@ -235,19 +240,19 @@ public static class TypeAnalysisTools
                 }
 
                 if (normalizedFormat == "mermaid")
-                    return HierarchyDiagram(hierarchy, maxNodes, derivedBaseChains);
+                    return (ToolResponse)HierarchyDiagram(hierarchy, maxNodes, derivedBaseChains);
 
                 var envelope = JsonHelpers.Envelope("type.hierarchy", hierarchy);
-                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_type_hierarchy") ?? envelope;
+                return (ToolResponse)(ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_type_hierarchy") ?? envelope);
             }, noCache);
         }
         catch (AmbiguousTypeNameException ex)
         {
-            return Elicitation.AmbiguousType(elicitation, ex);
+            return ToolResponse.Result(Elicitation.AmbiguousType(elicitation, ex));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return ToolErrors.FromException(ex, "get type hierarchy");
+            return ToolResponse.Result(ToolErrors.FromException(ex, "get type hierarchy"));
         }
     }
 
@@ -271,7 +276,7 @@ public static class TypeAnalysisTools
     }
 
     [McpServerTool(Title = "Get Generic Type Info", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Gets generic type parameters, constraints, and variance for generic types. Only useful for types where IsGenericType=true. Lightweight response.")]
+    [Description("Gets generic type parameters, constraints, and variance for generic types. Only useful for types where isGeneric=true. Lightweight response.")]
     public static string GetGenericTypeInfo(
         ITypeAnalysisService typeAnalysis,
         IInspectionContextProvider contexts,
@@ -292,12 +297,15 @@ public static class TypeAnalysisTools
             if (target.Error != null)
                 return target.Error;
             assemblyPath = target.Path;
+            var scope = DependencyScope.Build(assemblyPath, target.AdditionalAssemblies);
+            if (scope.Error != null)
+                return scope.Error;
 
-            var cacheKey = CacheKeyHelper.Build("type.generic", CacheKeyHelper.AssemblyStamp(assemblyPath), typeName);
+            var cacheKey = CacheKeyHelper.Build("type.generic", scope.Stamp, typeName);
             return middleware.Execute(cacheKey, () =>
             {
-                var genericInfo = typeAnalysis.GetGenericTypeInfo(assemblyPath, typeName);
-                if (genericInfo == null) return ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
+                var genericInfo = typeAnalysis.GetGenericTypeInfo(assemblyPath, typeName, scope.SearchDirectories);
+                if (genericInfo == null) return ToolErrors.TypeNotFound(contexts, assemblyPath, typeName, scope.SearchDirectories);
                 var envelope = JsonHelpers.Envelope("type.generic", genericInfo);
                 return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_generic_type_info") ?? envelope;
             }, noCache);
@@ -334,12 +342,15 @@ public static class TypeAnalysisTools
             if (target.Error != null)
                 return target.Error;
             assemblyPath = target.Path;
+            var scope = DependencyScope.Build(assemblyPath, target.AdditionalAssemblies);
+            if (scope.Error != null)
+                return scope.Error;
 
-            var cacheKey = CacheKeyHelper.Build("type.attributes", CacheKeyHelper.AssemblyStamp(assemblyPath), typeName);
+            var cacheKey = CacheKeyHelper.Build("type.attributes", scope.Stamp, typeName);
             return middleware.Execute(cacheKey, () =>
             {
-                var lookup = typeAnalysis.GetTypeAttributes(assemblyPath, typeName);
-                if (lookup == null) return ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
+                var lookup = typeAnalysis.GetTypeAttributes(assemblyPath, typeName, scope.SearchDirectories);
+                if (lookup == null) return ToolErrors.TypeNotFound(contexts, assemblyPath, typeName, scope.SearchDirectories);
                 var (typeFullName, attributes) = lookup.Value;
                 var envelope = JsonHelpers.Envelope("type.attributes", new { typeName = typeFullName, attributeCount = attributes.Length, attributes });
                 return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_type_attributes") ?? envelope;
@@ -377,12 +388,15 @@ public static class TypeAnalysisTools
             if (target.Error != null)
                 return target.Error;
             assemblyPath = target.Path;
+            var scope = DependencyScope.Build(assemblyPath, target.AdditionalAssemblies);
+            if (scope.Error != null)
+                return scope.Error;
 
-            var cacheKey = CacheKeyHelper.Build("type.nested", CacheKeyHelper.AssemblyStamp(assemblyPath), typeName);
+            var cacheKey = CacheKeyHelper.Build("type.nested", scope.Stamp, typeName);
             return middleware.Execute(cacheKey, () =>
             {
-                var lookup = typeAnalysis.GetNestedTypes(assemblyPath, typeName);
-                if (lookup == null) return ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
+                var lookup = typeAnalysis.GetNestedTypes(assemblyPath, typeName, scope.SearchDirectories);
+                if (lookup == null) return ToolErrors.TypeNotFound(contexts, assemblyPath, typeName, scope.SearchDirectories);
                 var (typeFullName, nested) = lookup.Value;
                 var envelope = JsonHelpers.Envelope("type.nested", new { typeName = typeFullName, nestedTypeCount = nested.Length, nested });
                 return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_nested_types") ?? envelope;

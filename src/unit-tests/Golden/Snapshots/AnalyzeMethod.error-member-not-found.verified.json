@@ -4,7 +4,7 @@
   "resourceLinks": [],
   "payload": {
     "kind": "error",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "code": "MemberNotFound",
     "message": "Method 'Ad' not found in type 'Golden.Shapes.OrderProcessor'",
     "suggestion": "Did you mean 'Add'?",

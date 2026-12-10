@@ -32,18 +32,17 @@ public sealed class ResponseCachingTests : IDisposable
     {
         ["get_types_from_assembly"] = (m, path, noCache) => Task.FromResult(TypeAnalysisTools.GetTypesFromAssembly(new TypeAnalysisService(), m, Options, TestHandles.Registry, assemblyPath: path, maxItems: 5, noCache: noCache).Text()),
         ["get_type_info"] = (m, path, noCache) => Task.FromResult(TypeAnalysisTools.GetTypeInfo(new TypeAnalysisService(), Contexts, m, TestHandles.Registry, typeName: SampleType, assemblyPath: path, noCache: noCache).Text()),
-        ["get_type_hierarchy"] = (m, path, noCache) => Task.FromResult(TypeAnalysisTools.GetTypeHierarchy(new TypeAnalysisService(), Contexts, new ReverseLookupService(), m, TestHandles.Registry, typeName: SampleType, assemblyPath: path, noCache: noCache)),
+        ["get_type_hierarchy"] = (m, path, noCache) => Task.FromResult(TypeAnalysisTools.GetTypeHierarchy(new TypeAnalysisService(), Contexts, new ReverseLookupService(), m, TestHandles.Registry, typeName: SampleType, assemblyPath: path, noCache: noCache).Text()),
         ["get_generic_type_info"] = (m, path, noCache) => Task.FromResult(TypeAnalysisTools.GetGenericTypeInfo(new TypeAnalysisService(), Contexts, m, TestHandles.Registry, typeName: typeof(GenericHolder<,>).FullName!, assemblyPath: path, noCache: noCache)),
         ["get_type_attributes"] = (m, path, noCache) => Task.FromResult(TypeAnalysisTools.GetTypeAttributes(new TypeAnalysisService(), Contexts, m, TestHandles.Registry, typeName: SampleType, assemblyPath: path, noCache: noCache)),
         ["get_nested_types"] = (m, path, noCache) => Task.FromResult(TypeAnalysisTools.GetNestedTypes(new TypeAnalysisService(), Contexts, m, TestHandles.Registry, typeName: SampleType, assemblyPath: path, noCache: noCache)),
         ["analyze_assembly"] = (m, path, noCache) => Task.FromResult(ReflectionTools.AnalyzeAssembly(Contexts, m, Options, TestHandles.Registry, assemblyPath: path, maxItems: 5, noCache: noCache)),
         ["get_assembly_info"] = (m, path, noCache) => Task.FromResult(ReflectionTools.GetAssemblyInfo(Contexts, m, TestHandles.Registry, assemblyPath: path, noCache: noCache).Text()),
-        ["analyze_type"] = (m, path, noCache) => Task.FromResult(ReflectionTools.AnalyzeType(Contexts, m, Options, TestHandles.Registry, typeName: SampleType, assemblyPath: path, maxItems: 5, noCache: noCache)),
-        ["analyze_method"] = (m, path, noCache) => Task.FromResult(ReflectionTools.AnalyzeMethod(Contexts, m, TestHandles.Registry, typeName: SampleType, methodName: nameof(TestSampleClass.MethodWithParameters), assemblyPath: path, noCache: noCache)),
+        ["analyze_method"] = (m, path, noCache) => Task.FromResult(ReflectionTools.AnalyzeMethod(Contexts, m, TestHandles.Registry, typeName: SampleType, methodName: nameof(TestSampleClass.MethodWithParameters), assemblyPath: path, noCache: noCache).Text()),
         ["get_member_attributes"] = (m, path, noCache) => Task.FromResult(MemberAnalysisTools.GetMemberAttributes(Contexts, m, TestHandles.Registry, typeName: SampleType, memberKind: "method", memberName: nameof(TestSampleClass.MethodWithParameters), assemblyPath: path, noCache: noCache)),
         ["get_parameter_attributes"] = (m, path, noCache) => Task.FromResult(MemberAnalysisTools.GetParameterAttributes(Contexts, m, TestHandles.Registry, typeName: SampleType, methodName: nameof(TestSampleClass.MethodWithParameters), parameterIndex: 0, assemblyPath: path, noCache: noCache)),
-        ["get_xml_docs_for_type"] = (m, path, noCache) => Task.FromResult(XmlDocTools.GetXmlDocsForType(new XmlDocService(), Contexts, m, TestHandles.Registry, typeName: SampleType, assemblyPath: path, noCache: noCache)),
-        ["get_xml_docs_for_member"] = (m, path, noCache) => Task.FromResult(XmlDocTools.GetXmlDocsForMember(new XmlDocService(), Contexts, m, TestHandles.Registry, typeName: SampleType, memberName: nameof(TestSampleClass.MethodWithParameters), assemblyPath: path, noCache: noCache)),
+        ["get_xml_docs_for_type"] = (m, path, noCache) => Task.FromResult(XmlDocTools.GetXmlDocsForType(new XmlDocService(), Contexts, m, TestHandles.Registry, typeName: SampleType, assemblyPath: path, noCache: noCache).Text()),
+        ["get_xml_docs_for_member"] = (m, path, noCache) => Task.FromResult(XmlDocTools.GetXmlDocsForMember(new XmlDocService(), Contexts, m, TestHandles.Registry, typeName: SampleType, memberName: nameof(TestSampleClass.MethodWithParameters), assemblyPath: path, noCache: noCache).Text()),
     };
 
     public static TheoryData<string> AssemblyToolNames() => new(AssemblyTools.Keys);
@@ -347,7 +346,7 @@ public sealed class ResponseCachingTests : IDisposable
         Func<bool, Task<string>>[] calls =
         [
             noCache => ProjectAnalysisTools.AnalyzeSolution(analysis, middleware, solution, noCache),
-            noCache => ProjectAnalysisTools.GetProjectOutputPaths(analysis, middleware, project, noCache: noCache),
+            async noCache => (await ProjectAnalysisTools.GetProjectOutputPaths(analysis, middleware, project, noCache: noCache)).Text(),
             noCache => ProjectAnalysisTools.FindDepsJsonDependencies(analysis, middleware, project, noCache: noCache),
         ];
 
@@ -399,9 +398,9 @@ public sealed class ResponseCachingTests : IDisposable
     private static string Ambiguous(string tool, ToolMiddleware middleware) => tool switch
     {
         "get_type_info" => TypeAnalysisTools.GetTypeInfo(new TypeAnalysisService(), Contexts, middleware, TestHandles.Registry, typeName: "DuplicateWidget", assemblyPath: TestAssemblyPath).Text(),
-        "analyze_method" => ReflectionTools.AnalyzeMethod(Contexts, middleware, TestHandles.Registry, typeName: "DuplicateWidget", methodName: "Spin", assemblyPath: TestAssemblyPath),
-        "get_xml_docs_for_type" => XmlDocTools.GetXmlDocsForType(new XmlDocService(), Contexts, middleware, TestHandles.Registry, typeName: "DuplicateWidget", assemblyPath: TestAssemblyPath),
-        "get_type_hierarchy" => TypeAnalysisTools.GetTypeHierarchy(new TypeAnalysisService(), Contexts, new ReverseLookupService(), middleware, TestHandles.Registry, typeName: "DuplicateWidget", assemblyPath: TestAssemblyPath),
+        "analyze_method" => ReflectionTools.AnalyzeMethod(Contexts, middleware, TestHandles.Registry, typeName: "DuplicateWidget", methodName: "Spin", assemblyPath: TestAssemblyPath).Text(),
+        "get_xml_docs_for_type" => XmlDocTools.GetXmlDocsForType(new XmlDocService(), Contexts, middleware, TestHandles.Registry, typeName: "DuplicateWidget", assemblyPath: TestAssemblyPath).Text(),
+        "get_type_hierarchy" => TypeAnalysisTools.GetTypeHierarchy(new TypeAnalysisService(), Contexts, new ReverseLookupService(), middleware, TestHandles.Registry, typeName: "DuplicateWidget", assemblyPath: TestAssemblyPath).Text(),
         _ => throw new ArgumentOutOfRangeException(nameof(tool))
     };
 

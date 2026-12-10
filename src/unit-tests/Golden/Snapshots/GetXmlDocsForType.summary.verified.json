@@ -1,17 +1,17 @@
 ﻿{
   "isError": false,
-  "hasStructuredContent": false,
+  "hasStructuredContent": true,
   "resourceLinks": [],
   "payload": {
     "kind": "xml.type",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
       "type": "Golden.Shapes.OrderProcessor",
       "docs": {
-        "Summary": "Processes orders in batches.",
-        "Remarks": "Used by the golden-file tests.",
-        "Returns": null,
-        "Params": []
+        "summary": "Processes orders in batches.",
+        "remarks": "Used by the golden-file tests.",
+        "returns": null,
+        "params": []
       }
     }
   }

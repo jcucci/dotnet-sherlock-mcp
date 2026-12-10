@@ -21,7 +21,7 @@ public class ToolProfileTests
 
         Assert.Same(ToolProfile.Full, profile);
         Assert.False(profile.IsRestricted);
-        Assert.True(profile.Includes("get_type_methods"));
+        Assert.True(profile.Includes("find_endpoints"));
     }
 
     [Theory]

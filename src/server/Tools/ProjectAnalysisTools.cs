@@ -1,7 +1,9 @@
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Sherlock.MCP.Runtime;
 using Sherlock.MCP.Runtime.Contracts.ProjectAnalysis;
 using Sherlock.MCP.Server.Middleware;
+using Sherlock.MCP.Server.Schemas;
 using Sherlock.MCP.Server.Shared;
 using System.ComponentModel;
 using System.Text.Json;
@@ -59,9 +61,9 @@ public static class ProjectAnalysisTools
         }
     }
 
-    [McpServerTool(Title = "Get Project Output Paths", ReadOnly = true, Destructive = false, OpenWorld = false)]
+    [McpServerTool(Title = "Get Project Output Paths", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<ProjectOutputPathsData>))]
     [Description("Gets compiled assembly output directories for a project by configuration and target framework, evaluated with MSBuild (custom OutputPath, artifacts layout, Directory.Build.props) or parsed from XML when no SDK is available. Use to find DLL paths for assembly analysis tools. Lightweight response.")]
-    public static async Task<string> GetProjectOutputPaths(
+    public static async Task<CallToolResult> GetProjectOutputPaths(
         IProjectAnalysisService projectAnalysis,
         ToolMiddleware middleware,
         [Description("Path to the project file")] string projectFilePath,
@@ -71,11 +73,11 @@ public static class ProjectAnalysisTools
     {
         try
         {
-            return await OutputPathsEnvelopeAsync(projectAnalysis, middleware, projectFilePath, configuration, noCache, cancellationToken);
+            return ToolResponse.Result(await OutputPathsEnvelopeAsync(projectAnalysis, middleware, projectFilePath, configuration, noCache, cancellationToken));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return ToolErrors.FromException(ex, "get output paths", fileNotFoundCode: "ProjectNotFound");
+            return ToolResponse.Result(ToolErrors.FromException(ex, "get output paths", fileNotFoundCode: "ProjectNotFound"));
         }
     }
 
@@ -161,7 +163,7 @@ public static class ProjectAnalysisTools
             : null;
         var evaluationMode = data.TryGetProperty("evaluation", out var evaluationEl) &&
             evaluationEl.ValueKind == JsonValueKind.Object &&
-            evaluationEl.TryGetProperty("Mode", out var modeEl) &&
+            evaluationEl.TryGetProperty("mode", out var modeEl) &&
             modeEl.ValueKind == JsonValueKind.String
                 ? modeEl.GetString()
                 : null;

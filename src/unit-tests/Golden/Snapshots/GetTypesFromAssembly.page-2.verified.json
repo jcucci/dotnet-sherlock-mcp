@@ -21,7 +21,7 @@
   ],
   "payload": {
     "kind": "type.list",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
       "assemblyPath": "{Fixture}/Sherlock.Golden.dll",
       "projection": "summary",
@@ -30,24 +30,24 @@
       "nextToken": "{Token}",
       "types": [
         {
-          "FullName": "Golden.Shapes.PriorityProcessor",
-          "Namespace": "Golden.Shapes",
-          "Kind": 0
+          "fullName": "Golden.Shapes.PriorityProcessor",
+          "namespace": "Golden.Shapes",
+          "kind": "class"
         },
         {
-          "FullName": "Golden.Shapes.OrderExtensions",
-          "Namespace": "Golden.Shapes",
-          "Kind": 0
+          "fullName": "Golden.Shapes.OrderExtensions",
+          "namespace": "Golden.Shapes",
+          "kind": "class"
         },
         {
-          "FullName": "Golden.Shapes.Repository<T>",
-          "Namespace": "Golden.Shapes",
-          "Kind": 0
+          "fullName": "Golden.Shapes.Repository<T>",
+          "namespace": "Golden.Shapes",
+          "kind": "class"
         },
         {
-          "FullName": "Golden.Shapes.Legacy.Order",
-          "Namespace": "Golden.Shapes.Legacy",
-          "Kind": 0
+          "fullName": "Golden.Shapes.Legacy.Order",
+          "namespace": "Golden.Shapes.Legacy",
+          "kind": "class"
         }
       ]
     }

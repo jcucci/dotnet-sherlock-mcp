@@ -18,7 +18,7 @@ public class SearchService : ISearchService
 
     public PagedResult<MemberSearchHit> SearchMembers(
         string assemblyPath, string nameContains, SearchOptions options, int offset, int pageSize,
-        CancellationToken cancellationToken = default)
+        IReadOnlyList<string>? additionalSearchDirectories = null, CancellationToken cancellationToken = default)
     {
         var comparison = options.CaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
         var flags = BuildMemberFlags(options);
@@ -35,7 +35,7 @@ public class SearchService : ISearchService
 
         try
         {
-            using var lease = _contexts.Acquire(assemblyPath);
+            using var lease = _contexts.Acquire(assemblyPath, additionalSearchDirectories);
             var ctx = lease.Context;
 
             foreach (var type in GetScannableTypes(ctx, options))

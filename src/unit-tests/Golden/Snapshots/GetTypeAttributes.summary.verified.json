@@ -4,39 +4,39 @@
   "resourceLinks": [],
   "payload": {
     "kind": "type.attributes",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
       "typeName": "Golden.Shapes.OrderProcessor",
       "attributeCount": 3,
       "attributes": [
         {
-          "AttributeType": "System.Runtime.CompilerServices.NullableContextAttribute",
-          "ConstructorArguments": [
+          "attributeType": "System.Runtime.CompilerServices.NullableContextAttribute",
+          "constructorArguments": [
             1
           ],
-          "NamedArguments": {},
-          "AllowMultiple": false,
-          "ValidOn": 5196
+          "namedArguments": {},
+          "allowMultiple": false,
+          "validOn": "class, struct, method, interface, delegate"
         },
         {
-          "AttributeType": "System.Runtime.CompilerServices.NullableAttribute",
-          "ConstructorArguments": [
+          "attributeType": "System.Runtime.CompilerServices.NullableAttribute",
+          "constructorArguments": [
             0
           ],
-          "NamedArguments": {},
-          "AllowMultiple": false,
-          "ValidOn": 27524
+          "namedArguments": {},
+          "allowMultiple": false,
+          "validOn": "class, property, field, event, parameter, returnValue, genericParameter"
         },
         {
-          "AttributeType": "Golden.Shapes.TagAttribute",
-          "ConstructorArguments": [
+          "attributeType": "Golden.Shapes.TagAttribute",
+          "constructorArguments": [
             "processor"
           ],
-          "NamedArguments": {
+          "namedArguments": {
             "Weight": 2
           },
-          "AllowMultiple": false,
-          "ValidOn": 32767
+          "allowMultiple": false,
+          "validOn": "all"
         }
       ]
     }

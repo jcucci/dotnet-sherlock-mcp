@@ -1,6 +1,6 @@
 {
   "name": "sherlock",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "description": "Sherlock MCP server plus a skill for inspecting .NET assemblies, types, members and call graphs",
   "author": {
     "name": "Joe Cucci"

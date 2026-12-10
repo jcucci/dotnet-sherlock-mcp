@@ -9,7 +9,7 @@
   ],
   "payload": {
     "kind": "search.members",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
       "assemblyPath": "{Fixture}/extensions/Acme.Text.dll",
       "nameContains": "Blank",

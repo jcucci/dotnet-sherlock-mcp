@@ -18,9 +18,7 @@ public static class ToolGroups
         new("decompile", "decompile a whole type to C#",
             ["decompile_type"]),
         new("config", "read and change server runtime options (cache, page sizes, source fetching)",
-            ["get_runtime_options", "update_runtime_options"]),
-        new("legacy", "deprecated per-kind member listings kept for older clients",
-            ["analyze_type", "get_all_type_members", "get_type_methods", "get_type_properties", "get_type_fields", "get_type_events", "get_type_constructors"])
+            ["get_runtime_options", "update_runtime_options"])
     ];
 
     public static ToolGroup? TryGet(string? name) =>

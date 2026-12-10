@@ -25,7 +25,7 @@ public static class HandleTools
             if (scope.Error != null)
                 return ToolResponse.Result(scope.Error);
 
-            using var lease = contexts.Acquire(scope.Paths[0]);
+            using var lease = contexts.Acquire(scope.Paths[0], DependencyScope.SearchDirectoriesFor(scope.Paths));
             var name = lease.Assembly.GetName();
             var handle = handles.Open(scope.Paths[0], scope.Paths[1..]);
 

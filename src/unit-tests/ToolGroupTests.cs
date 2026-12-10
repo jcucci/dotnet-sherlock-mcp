@@ -93,7 +93,7 @@ public class ToolGroupTests
         var registry = new ToolGroupRegistry(ToolProfile.Core);
         registry.Detach(ToolCatalog.NewCollection());
 
-        var data = Data(ToolGroupTools.LoadTools(registry));
+        var data = Data(ToolGroupTools.LoadTools(registry).Text());
 
         Assert.Equal("core", data.GetProperty("profile").GetString());
         var frameworks = data.GetProperty("groups").EnumerateArray().Single(g => g.GetProperty("name").GetString() == "frameworks");

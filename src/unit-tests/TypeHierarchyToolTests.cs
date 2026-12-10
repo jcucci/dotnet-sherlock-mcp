@@ -23,12 +23,12 @@ public class TypeHierarchyToolTests
             TestMiddleware.Fresh,
             TestHandles.Registry,
             assemblyPath: _testAssemblyPath,
-            typeName: "BaseSample");
+            typeName: "BaseSample").Text();
 
         Assert.DoesNotContain("\"error\"", result);
         var data = JsonElement.Parse(result).GetProperty("data");
-        Assert.Equal(JsonValueKind.Null, data.GetProperty("DerivedTypes").ValueKind);
-        Assert.False(string.IsNullOrWhiteSpace(data.GetProperty("Note").GetString()));
+        Assert.Equal(JsonValueKind.Null, data.GetProperty("derivedTypes").ValueKind);
+        Assert.False(string.IsNullOrWhiteSpace(data.GetProperty("note").GetString()));
     }
 
     [Fact]
@@ -42,22 +42,22 @@ public class TypeHierarchyToolTests
             TestHandles.Registry,
             assemblyPath: _testAssemblyPath,
             typeName: "BaseSample",
-            additionalAssemblies: new[] { _testAssemblyPath });
+            additionalAssemblies: new[] { _testAssemblyPath }).Text();
 
         Assert.DoesNotContain("\"error\"", result);
         var data = JsonElement.Parse(result).GetProperty("data");
-        Assert.Equal(JsonValueKind.Null, data.GetProperty("Note").ValueKind);
+        Assert.Equal(JsonValueKind.Null, data.GetProperty("note").ValueKind);
 
-        var derived = data.GetProperty("DerivedTypes");
+        var derived = data.GetProperty("derivedTypes");
         Assert.Equal(JsonValueKind.Array, derived.ValueKind);
         Assert.True(derived.GetArrayLength() > 0);
 
         var hit = Enumerable.Range(0, derived.GetArrayLength())
             .Select(i => derived[i])
-            .FirstOrDefault(e => e.GetProperty("TypeFullName").GetString()!.Contains("DerivedSample"));
+            .FirstOrDefault(e => e.GetProperty("typeFullName").GetString()!.Contains("DerivedSample"));
         Assert.Equal(JsonValueKind.Object, hit.ValueKind);
-        Assert.Equal("baseType", hit.GetProperty("Kind").GetString());
-        Assert.True(hit.TryGetProperty("AssemblyPath", out _));
+        Assert.Equal("baseType", hit.GetProperty("kind").GetString());
+        Assert.True(hit.TryGetProperty("assemblyPath", out _));
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public class TypeHierarchyToolTests
             TestMiddleware.Fresh,
             TestHandles.Registry,
             assemblyPath: _testAssemblyPath,
-            typeName: "NoSuchTypeXyz");
+            typeName: "NoSuchTypeXyz").Text();
 
         Assert.Contains("TypeNotFound", result);
     }
@@ -86,7 +86,7 @@ public class TypeHierarchyToolTests
             TestHandles.Registry,
             assemblyPath: _testAssemblyPath,
             typeName: "BaseSample",
-            additionalAssemblies: new[] { "/tmp/does-not-exist.dll" });
+            additionalAssemblies: new[] { "/tmp/does-not-exist.dll" }).Text();
 
         Assert.Contains("AssemblyNotFound", result);
         Assert.Contains("does-not-exist", result);
@@ -104,7 +104,7 @@ public class TypeHierarchyToolTests
             assemblyPath: _testAssemblyPath,
             typeName: "BaseSample",
             additionalAssemblies: new[] { _testAssemblyPath },
-            format: "mermaid");
+            format: "mermaid").Text();
 
         var data = JsonElement.Parse(result).GetProperty("data");
         var diagram = data.GetProperty("diagram").GetString()!;
@@ -130,7 +130,7 @@ public class TypeHierarchyToolTests
             TestHandles.Registry,
             assemblyPath: _testAssemblyPath,
             typeName: "BaseSample",
-            format: "mermaid");
+            format: "mermaid").Text();
 
         var data = JsonElement.Parse(result).GetProperty("data");
         Assert.DoesNotContain("DerivedSample", data.GetProperty("diagram").GetString());
@@ -149,7 +149,7 @@ public class TypeHierarchyToolTests
             assemblyPath: _testAssemblyPath,
             typeName: "BaseSample",
             format: "mermaid",
-            maxNodes: 1);
+            maxNodes: 1).Text();
 
         var data = JsonElement.Parse(result).GetProperty("data");
         Assert.Equal(1, data.GetProperty("nodeCount").GetInt32());
@@ -169,7 +169,7 @@ public class TypeHierarchyToolTests
             TestHandles.Registry,
             assemblyPath: _testAssemblyPath,
             typeName: "BaseSample",
-            format: "svg");
+            format: "svg").Text();
 
         Assert.Contains("InvalidFormat", result);
     }

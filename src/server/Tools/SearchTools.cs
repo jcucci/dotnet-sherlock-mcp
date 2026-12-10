@@ -65,10 +65,13 @@ public static class SearchTools
                 }
             }
 
-            var assemblyStamp = CacheKeyHelper.AssemblyStamp(assemblyPath);
+            var scope = DependencyScope.Build(assemblyPath, target.AdditionalAssemblies);
+            if (scope.Error != null)
+                return ToolResponse.Result(scope.Error);
+
             var saltSeed = CacheKeyHelper.Build(
                 "search.members.salt",
-                assemblyStamp, nameContains, normalizedKinds, caseSensitive, includeNonPublic);
+                scope.Stamp, nameContains, normalizedKinds, caseSensitive, includeNonPublic);
             if (!PageRequest.TryCreate(
                 runtimeOptions, "search_members", saltSeed, maxItems, continuationToken,
                 out var paging, out var pagingError, skip: skip))
@@ -76,7 +79,7 @@ public static class SearchTools
 
             var cacheKey = CacheKeyHelper.Build(
                 "search.members",
-                assemblyStamp, nameContains, normalizedKinds, caseSensitive, includeNonPublic, paging.PageSize, paging.Offset);
+                scope.Stamp, nameContains, normalizedKinds, caseSensitive, includeNonPublic, paging.PageSize, paging.Offset);
 
             return middleware.Execute(cacheKey, () =>
             {
@@ -85,7 +88,7 @@ public static class SearchTools
                     IncludeNonPublic: includeNonPublic,
                     MemberKinds: kinds);
 
-                var pageResult = searchService.SearchMembers(assemblyPath, nameContains, options, paging.Offset, paging.PageSize, cancellationToken);
+                var pageResult = searchService.SearchMembers(assemblyPath, nameContains, options, paging.Offset, paging.PageSize, scope.SearchDirectories, cancellationToken);
                 var page = pageResult.Items;
                 var nextToken = paging.NextToken(page.Length, pageResult.Total);
 

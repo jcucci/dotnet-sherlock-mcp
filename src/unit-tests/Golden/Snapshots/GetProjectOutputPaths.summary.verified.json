@@ -1,10 +1,10 @@
 ﻿{
   "isError": false,
-  "hasStructuredContent": false,
+  "hasStructuredContent": true,
   "resourceLinks": [],
   "payload": {
     "kind": "project.outputs",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
       "projectFilePath": "{Fixture}/project/Sample/Sample.csproj",
       "configuration": null,
@@ -14,8 +14,8 @@
         "{Fixture}/project/Sample/bin/Release/net8.0"
       ],
       "evaluation": {
-        "Mode": "xml",
-        "Reason": "disabled"
+        "mode": "xml",
+        "reason": "disabled"
       }
     },
     "hints": [

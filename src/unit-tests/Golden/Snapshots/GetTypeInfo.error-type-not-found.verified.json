@@ -4,7 +4,7 @@
   "resourceLinks": [],
   "payload": {
     "kind": "error",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "code": "TypeNotFound",
     "message": "Type 'Golden.Shapes.OrderProcesor' not found in assembly",
     "suggestion": "Did you mean 'Golden.Shapes.OrderProcessor'? Retry with one of recommendedParams.candidates as typeName.",

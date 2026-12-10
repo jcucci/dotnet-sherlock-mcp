@@ -4,7 +4,7 @@
   "resourceLinks": [],
   "payload": {
     "kind": "reflection.assemblyInfo",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
       "projection": "full",
       "name": "Sherlock.Golden",
@@ -24,47 +24,47 @@
       ],
       "attributes": [
         {
-          "AttributeType": "System.Runtime.CompilerServices.ExtensionAttribute",
-          "ConstructorArguments": [],
-          "NamedArguments": {},
-          "AllowMultiple": false,
-          "ValidOn": 69
+          "attributeType": "System.Runtime.CompilerServices.ExtensionAttribute",
+          "constructorArguments": [],
+          "namedArguments": {},
+          "allowMultiple": false,
+          "validOn": "assembly, class, method"
         },
         {
-          "AttributeType": "System.Runtime.CompilerServices.CompilationRelaxationsAttribute",
-          "ConstructorArguments": [
+          "attributeType": "System.Runtime.CompilerServices.CompilationRelaxationsAttribute",
+          "constructorArguments": [
             8
           ],
-          "NamedArguments": {},
-          "AllowMultiple": false,
-          "ValidOn": 71
+          "namedArguments": {},
+          "allowMultiple": false,
+          "validOn": "assembly, module, class, method"
         },
         {
-          "AttributeType": "System.Runtime.CompilerServices.RuntimeCompatibilityAttribute",
-          "ConstructorArguments": [],
-          "NamedArguments": {
+          "attributeType": "System.Runtime.CompilerServices.RuntimeCompatibilityAttribute",
+          "constructorArguments": [],
+          "namedArguments": {
             "WrapNonExceptionThrows": true
           },
-          "AllowMultiple": false,
-          "ValidOn": 1
+          "allowMultiple": false,
+          "validOn": "assembly"
         },
         {
-          "AttributeType": "System.Diagnostics.DebuggableAttribute",
-          "ConstructorArguments": [
+          "attributeType": "System.Diagnostics.DebuggableAttribute",
+          "constructorArguments": [
             263
           ],
-          "NamedArguments": {},
-          "AllowMultiple": false,
-          "ValidOn": 3
+          "namedArguments": {},
+          "allowMultiple": false,
+          "validOn": "assembly, module"
         },
         {
-          "AttributeType": "System.Reflection.AssemblyInformationalVersionAttribute",
-          "ConstructorArguments": [
+          "attributeType": "System.Reflection.AssemblyInformationalVersionAttribute",
+          "constructorArguments": [
             "1.2.3-golden"
           ],
-          "NamedArguments": {},
-          "AllowMultiple": false,
-          "ValidOn": 1
+          "namedArguments": {},
+          "allowMultiple": false,
+          "validOn": "assembly"
         }
       ]
     }

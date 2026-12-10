@@ -32,14 +32,29 @@ public sealed record ImplementationItem
 {
     [JsonPropertyName("typeFullName")] public required string TypeFullName { get; init; }
     [JsonPropertyName("kind")] public required string Kind { get; init; }
+    [JsonPropertyName("assemblyPath")] public string? AssemblyPath { get; init; }
+    [JsonPropertyName("matchedInterfaces")] public IReadOnlyList<string>? MatchedInterfaces { get; init; }
+    [JsonPropertyName("baseTypeChain")] public IReadOnlyList<string>? BaseTypeChain { get; init; }
 }
 
-public sealed record MethodHitItem
+public sealed record MethodReturnItem
+{
+    [JsonPropertyName("declaringType")] public required string DeclaringType { get; init; }
+    [JsonPropertyName("methodName")] public required string MethodName { get; init; }
+    [JsonPropertyName("signature")] public required string Signature { get; init; }
+    [JsonPropertyName("assemblyPath")] public string? AssemblyPath { get; init; }
+    [JsonPropertyName("returnType")] public string? ReturnType { get; init; }
+    [JsonPropertyName("isStatic")] public bool? IsStatic { get; init; }
+}
+
+public sealed record ExtensionMethodHitItem
 {
     [JsonPropertyName("declaringType")] public required string DeclaringType { get; init; }
     [JsonPropertyName("methodName")] public required string MethodName { get; init; }
     [JsonPropertyName("signature")] public required string Signature { get; init; }
     [JsonPropertyName("memberKind")] public string? MemberKind { get; init; }
+    [JsonPropertyName("assemblyPath")] public string? AssemblyPath { get; init; }
+    [JsonPropertyName("extendedType")] public string? ExtendedType { get; init; }
 }
 
 public sealed record ReferenceItem
@@ -48,4 +63,7 @@ public sealed record ReferenceItem
     [JsonPropertyName("memberKind")] public required string MemberKind { get; init; }
     [JsonPropertyName("memberName")] public required string MemberName { get; init; }
     [JsonPropertyName("referenceKind")] public required string ReferenceKind { get; init; }
+    [JsonPropertyName("assemblyPath")] public string? AssemblyPath { get; init; }
+    [JsonPropertyName("signature")] public string? Signature { get; init; }
+    [JsonPropertyName("dedupeKey")] public string? DedupeKey { get; init; }
 }

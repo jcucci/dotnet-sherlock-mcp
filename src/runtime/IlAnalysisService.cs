@@ -33,11 +33,11 @@ public class IlAnalysisService : IIlAnalysisService
 
     public MethodCallsResult? GetMethodCalls(
         string assemblyPath, string typeName, string methodName, IlAnalysisOptions options,
-        CancellationToken cancellationToken = default)
+        IReadOnlyList<string>? additionalSearchDirectories = null, CancellationToken cancellationToken = default)
     {
         if (!File.Exists(assemblyPath)) return null;
 
-        var (targetType, targets) = ResolveTargets(assemblyPath, typeName, methodName, options, cancellationToken);
+        var (targetType, targets) = ResolveTargets(assemblyPath, typeName, methodName, options, additionalSearchDirectories, cancellationToken);
         if (targetType == null || targets.Count == 0) return null;
 
         var declaringFullName = TypeNameFormatter.FriendlyFullName(targetType);
@@ -96,11 +96,11 @@ public class IlAnalysisService : IIlAnalysisService
 
     public CallGraph? GetCallGraph(
         string assemblyPath, string typeName, string methodName, IlAnalysisOptions options, int depth, int maxNodes,
-        CancellationToken cancellationToken = default)
+        IReadOnlyList<string>? additionalSearchDirectories = null, CancellationToken cancellationToken = default)
     {
         if (!File.Exists(assemblyPath)) return null;
 
-        var (targetType, targets) = ResolveTargets(assemblyPath, typeName, methodName, options, cancellationToken);
+        var (targetType, targets) = ResolveTargets(assemblyPath, typeName, methodName, options, additionalSearchDirectories, cancellationToken);
         if (targetType == null || targets.Count == 0) return null;
 
         depth = Math.Max(1, depth);
@@ -410,14 +410,15 @@ public class IlAnalysisService : IIlAnalysisService
     }
 
     private (Type? TargetType, List<MethodBase> Targets) ResolveTargets(
-        string assemblyPath, string typeName, string methodName, IlAnalysisOptions options, CancellationToken cancellationToken)
+        string assemblyPath, string typeName, string methodName, IlAnalysisOptions options,
+        IReadOnlyList<string>? additionalSearchDirectories, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var flags = BuildMemberFlags(options.IncludeNonPublic);
         Type? targetType;
         var targets = new List<MethodBase>();
 
-        using (var lease = _contexts.Acquire(assemblyPath))
+        using (var lease = _contexts.Acquire(assemblyPath, additionalSearchDirectories))
         {
             var comparison = options.CaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
             targetType = TypeNameResolver.Resolve(

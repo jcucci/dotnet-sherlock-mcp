@@ -48,12 +48,12 @@ public class UnionAndClosedTypeTests
     {
         var result = TypeAnalysisTools.GetTypesFromAssembly(TypeAnalysis, TestMiddleware.Fresh, new RuntimeOptions(), TestHandles.Registry, assemblyPath: AssemblyPath, noCache: true);
         var types = JsonElement.Parse(result.Text()).GetProperty("data").GetProperty("types").EnumerateArray()
-            .ToDictionary(t => t.GetProperty("FullName").GetString()!);
+            .ToDictionary(t => t.GetProperty("fullName").GetString()!);
 
-        Assert.True(types["Acme.Shapes.Shape"].GetProperty("IsUnion").GetBoolean());
-        Assert.True(types["Acme.Shapes.Animal"].GetProperty("IsClosed").GetBoolean());
-        Assert.False(types["Acme.Shapes.Dog"].TryGetProperty("IsUnion", out _));
-        Assert.False(types["Acme.Shapes.Dog"].TryGetProperty("IsClosed", out _));
+        Assert.True(types["Acme.Shapes.Shape"].GetProperty("isUnion").GetBoolean());
+        Assert.True(types["Acme.Shapes.Animal"].GetProperty("isClosed").GetBoolean());
+        Assert.False(types["Acme.Shapes.Dog"].TryGetProperty("isUnion", out _));
+        Assert.False(types["Acme.Shapes.Dog"].TryGetProperty("isClosed", out _));
     }
 
     [Fact]
@@ -65,13 +65,13 @@ public class UnionAndClosedTypeTests
     {
         var result = TypeAnalysisTools.GetTypeHierarchy(
             TypeAnalysis, Contexts, new ReverseLookupService(Contexts), TestMiddleware.Fresh, TestHandles.Registry,
-            typeName: "Acme.Shapes.Animal", assemblyPath: AssemblyPath, noCache: true);
+            typeName: "Acme.Shapes.Animal", assemblyPath: AssemblyPath, noCache: true).Text();
         var data = JsonElement.Parse(result).GetProperty("data");
-        var derived = data.GetProperty("DerivedTypes").EnumerateArray().ToArray();
+        var derived = data.GetProperty("derivedTypes").EnumerateArray().ToArray();
 
-        Assert.Equal(["Acme.Shapes.Dog", "Acme.Shapes.Cat"], derived.Select(d => d.GetProperty("TypeFullName").GetString()));
-        Assert.All(derived, d => Assert.Equal(AssemblyPath, d.GetProperty("AssemblyPath").GetString()));
-        Assert.Contains("not sealed", data.GetProperty("Note").GetString());
+        Assert.Equal(["Acme.Shapes.Dog", "Acme.Shapes.Cat"], derived.Select(d => d.GetProperty("typeFullName").GetString()));
+        Assert.All(derived, d => Assert.Equal(AssemblyPath, d.GetProperty("assemblyPath").GetString()));
+        Assert.Contains("not sealed", data.GetProperty("note").GetString());
     }
 
     [Fact]
@@ -79,11 +79,11 @@ public class UnionAndClosedTypeTests
     {
         var result = TypeAnalysisTools.GetTypeHierarchy(
             TypeAnalysis, Contexts, new ReverseLookupService(Contexts), TestMiddleware.Fresh, TestHandles.Registry,
-            typeName: "Acme.Shapes.Animal", assemblyPath: AssemblyPath, additionalAssemblies: [AssemblyPath], noCache: true);
+            typeName: "Acme.Shapes.Animal", assemblyPath: AssemblyPath, additionalAssemblies: [AssemblyPath], noCache: true).Text();
         var data = JsonElement.Parse(result).GetProperty("data");
 
-        Assert.Contains(data.GetProperty("DerivedTypes").EnumerateArray(), d => d.GetProperty("TypeFullName").GetString() == "Acme.Shapes.Lion");
-        Assert.Equal(JsonValueKind.Null, data.GetProperty("Note").ValueKind);
+        Assert.Contains(data.GetProperty("derivedTypes").EnumerateArray(), d => d.GetProperty("typeFullName").GetString() == "Acme.Shapes.Lion");
+        Assert.Equal(JsonValueKind.Null, data.GetProperty("note").ValueKind);
     }
 
     [Fact]

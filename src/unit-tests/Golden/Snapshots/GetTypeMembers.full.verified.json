@@ -4,7 +4,7 @@
   "resourceLinks": [],
   "payload": {
     "kind": "member.members",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
       "typeName": "Golden.Shapes.OrderProcessor",
       "assemblyPath": "{Fixture}/Sherlock.Golden.dll",
@@ -145,13 +145,13 @@
           "removeMethodAccessModifier": "public",
           "attributes": [
             {
-              "AttributeType": "System.Runtime.CompilerServices.NullableAttribute",
-              "ConstructorArguments": [
+              "attributeType": "System.Runtime.CompilerServices.NullableAttribute",
+              "constructorArguments": [
                 2
               ],
-              "NamedArguments": {},
-              "AllowMultiple": false,
-              "ValidOn": 27524
+              "namedArguments": {},
+              "allowMultiple": false,
+              "validOn": "class, property, field, event, parameter, returnValue, genericParameter"
             }
           ]
         },
@@ -172,13 +172,13 @@
           "genericTypeParameters": [],
           "attributes": [
             {
-              "AttributeType": "Golden.Shapes.TagAttribute",
-              "ConstructorArguments": [
+              "attributeType": "Golden.Shapes.TagAttribute",
+              "constructorArguments": [
                 "add"
               ],
-              "NamedArguments": {},
-              "AllowMultiple": false,
-              "ValidOn": 32767
+              "namedArguments": {},
+              "allowMultiple": false,
+              "validOn": "all"
             }
           ],
           "parameters": [
@@ -234,13 +234,13 @@
               "isParams": false,
               "attributes": [
                 {
-                  "AttributeType": "Golden.Shapes.TagAttribute",
-                  "ConstructorArguments": [
+                  "attributeType": "Golden.Shapes.TagAttribute",
+                  "constructorArguments": [
                     "total"
                   ],
-                  "NamedArguments": {},
-                  "AllowMultiple": false,
-                  "ValidOn": 32767
+                  "namedArguments": {},
+                  "allowMultiple": false,
+                  "validOn": "all"
                 }
               ]
             }
@@ -274,13 +274,13 @@
               "isParams": false,
               "attributes": [
                 {
-                  "AttributeType": "Golden.Shapes.TagAttribute",
-                  "ConstructorArguments": [
+                  "attributeType": "Golden.Shapes.TagAttribute",
+                  "constructorArguments": [
                     "percent"
                   ],
-                  "NamedArguments": {},
-                  "AllowMultiple": false,
-                  "ValidOn": 32767
+                  "namedArguments": {},
+                  "allowMultiple": false,
+                  "validOn": "all"
                 }
               ]
             }
@@ -303,23 +303,23 @@
           "genericTypeParameters": [],
           "attributes": [
             {
-              "AttributeType": "System.Runtime.CompilerServices.AsyncStateMachineAttribute",
-              "ConstructorArguments": [
+              "attributeType": "System.Runtime.CompilerServices.AsyncStateMachineAttribute",
+              "constructorArguments": [
                 {
-                  "FullName": "Golden.Shapes.OrderProcessor+<FlushAsync>d__18",
-                  "AssemblyName": "Sherlock.Golden"
+                  "fullName": "Golden.Shapes.OrderProcessor+<FlushAsync>d__18",
+                  "assemblyName": "Sherlock.Golden"
                 }
               ],
-              "NamedArguments": {},
-              "AllowMultiple": false,
-              "ValidOn": 64
+              "namedArguments": {},
+              "allowMultiple": false,
+              "validOn": "method"
             },
             {
-              "AttributeType": "System.Diagnostics.DebuggerStepThroughAttribute",
-              "ConstructorArguments": [],
-              "NamedArguments": {},
-              "AllowMultiple": false,
-              "ValidOn": 108
+              "attributeType": "System.Diagnostics.DebuggerStepThroughAttribute",
+              "constructorArguments": [],
+              "namedArguments": {},
+              "allowMultiple": false,
+              "validOn": "class, struct, constructor, method"
             }
           ],
           "parameters": []

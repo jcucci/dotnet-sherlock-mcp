@@ -19,72 +19,72 @@ public class MemberAnalysisService : IMemberAnalysisService
 
     public MemberAnalysisService(IInspectionContextProvider contexts) => _contexts = contexts;
 
-    public MemberInfo[] GetAllMembers(string assemblyPath, string typeName, MemberFilterOptions? options = null)
+    public MemberInfo[] GetAllMembers(string assemblyPath, string typeName, MemberFilterOptions? options = null, IReadOnlyList<string>? additionalSearchDirectories = null)
     {
-        using var lease = _contexts.Acquire(assemblyPath);
+        using var lease = _contexts.Acquire(assemblyPath, additionalSearchDirectories);
         var type = LoadTypeFromAssembly(lease.Assembly, typeName, options);
         var bindingFlags = GetBindingFlags(options);
 
         return type.GetMembers(bindingFlags);
     }
 
-    public MethodDetails[] GetMethods(string assemblyPath, string typeName, MemberFilterOptions? options = null)
-        => GetMethodsPage(assemblyPath, typeName, options, options?.Skip ?? 0, options?.Take ?? int.MaxValue).Items;
+    public MethodDetails[] GetMethods(string assemblyPath, string typeName, MemberFilterOptions? options = null, IReadOnlyList<string>? additionalSearchDirectories = null)
+        => GetMethodsPage(assemblyPath, typeName, options, options?.Skip ?? 0, options?.Take ?? int.MaxValue, additionalSearchDirectories).Items;
 
-    public PropertyDetails[] GetProperties(string assemblyPath, string typeName, MemberFilterOptions? options = null)
-        => GetPropertiesPage(assemblyPath, typeName, options, options?.Skip ?? 0, options?.Take ?? int.MaxValue).Items;
+    public PropertyDetails[] GetProperties(string assemblyPath, string typeName, MemberFilterOptions? options = null, IReadOnlyList<string>? additionalSearchDirectories = null)
+        => GetPropertiesPage(assemblyPath, typeName, options, options?.Skip ?? 0, options?.Take ?? int.MaxValue, additionalSearchDirectories).Items;
 
-    public FieldDetails[] GetFields(string assemblyPath, string typeName, MemberFilterOptions? options = null)
-        => GetFieldsPage(assemblyPath, typeName, options, options?.Skip ?? 0, options?.Take ?? int.MaxValue).Items;
+    public FieldDetails[] GetFields(string assemblyPath, string typeName, MemberFilterOptions? options = null, IReadOnlyList<string>? additionalSearchDirectories = null)
+        => GetFieldsPage(assemblyPath, typeName, options, options?.Skip ?? 0, options?.Take ?? int.MaxValue, additionalSearchDirectories).Items;
 
-    public EventDetails[] GetEvents(string assemblyPath, string typeName, MemberFilterOptions? options = null)
-        => GetEventsPage(assemblyPath, typeName, options, options?.Skip ?? 0, options?.Take ?? int.MaxValue).Items;
+    public EventDetails[] GetEvents(string assemblyPath, string typeName, MemberFilterOptions? options = null, IReadOnlyList<string>? additionalSearchDirectories = null)
+        => GetEventsPage(assemblyPath, typeName, options, options?.Skip ?? 0, options?.Take ?? int.MaxValue, additionalSearchDirectories).Items;
 
-    public ConstructorDetails[] GetConstructors(string assemblyPath, string typeName, MemberFilterOptions? options = null)
-        => GetConstructorsPage(assemblyPath, typeName, options, options?.Skip ?? 0, options?.Take ?? int.MaxValue).Items;
+    public ConstructorDetails[] GetConstructors(string assemblyPath, string typeName, MemberFilterOptions? options = null, IReadOnlyList<string>? additionalSearchDirectories = null)
+        => GetConstructorsPage(assemblyPath, typeName, options, options?.Skip ?? 0, options?.Take ?? int.MaxValue, additionalSearchDirectories).Items;
 
-    public PagedResult<MethodDetails> GetMethodsPage(string assemblyPath, string typeName, MemberFilterOptions? options, int offset, int pageSize)
+    public PagedResult<MethodDetails> GetMethodsPage(string assemblyPath, string typeName, MemberFilterOptions? options, int offset, int pageSize, IReadOnlyList<string>? additionalSearchDirectories = null)
     {
-        using var lease = _contexts.Acquire(assemblyPath);
+        using var lease = _contexts.Acquire(assemblyPath, additionalSearchDirectories);
         var type = LoadTypeFromAssembly(lease.Assembly, typeName, options);
         var extensions = ExtensionMemberReader.Read(type);
         return BuildPage(FilteredMethods(type, options, extensions), offset, pageSize, m => DescribeMethod(m, extensions));
     }
 
-    public PagedResult<PropertyDetails> GetPropertiesPage(string assemblyPath, string typeName, MemberFilterOptions? options, int offset, int pageSize)
+    public PagedResult<PropertyDetails> GetPropertiesPage(string assemblyPath, string typeName, MemberFilterOptions? options, int offset, int pageSize, IReadOnlyList<string>? additionalSearchDirectories = null)
     {
-        using var lease = _contexts.Acquire(assemblyPath);
+        using var lease = _contexts.Acquire(assemblyPath, additionalSearchDirectories);
         var type = LoadTypeFromAssembly(lease.Assembly, typeName, options);
         var extensions = ExtensionMemberReader.Read(type);
         return BuildPage(FilteredProperties(type, options, extensions), offset, pageSize, p => DescribeProperty(p, extensions));
     }
 
-    public PagedResult<FieldDetails> GetFieldsPage(string assemblyPath, string typeName, MemberFilterOptions? options, int offset, int pageSize)
+    public PagedResult<FieldDetails> GetFieldsPage(string assemblyPath, string typeName, MemberFilterOptions? options, int offset, int pageSize, IReadOnlyList<string>? additionalSearchDirectories = null)
     {
-        using var lease = _contexts.Acquire(assemblyPath);
+        using var lease = _contexts.Acquire(assemblyPath, additionalSearchDirectories);
         var type = LoadTypeFromAssembly(lease.Assembly, typeName, options);
         return BuildPage(FilteredFields(type, options), offset, pageSize, BuildFieldDetails);
     }
 
-    public PagedResult<EventDetails> GetEventsPage(string assemblyPath, string typeName, MemberFilterOptions? options, int offset, int pageSize)
+    public PagedResult<EventDetails> GetEventsPage(string assemblyPath, string typeName, MemberFilterOptions? options, int offset, int pageSize, IReadOnlyList<string>? additionalSearchDirectories = null)
     {
-        using var lease = _contexts.Acquire(assemblyPath);
+        using var lease = _contexts.Acquire(assemblyPath, additionalSearchDirectories);
         var type = LoadTypeFromAssembly(lease.Assembly, typeName, options);
         return BuildPage(FilteredEvents(type, options), offset, pageSize, BuildEventDetails);
     }
 
-    public PagedResult<ConstructorDetails> GetConstructorsPage(string assemblyPath, string typeName, MemberFilterOptions? options, int offset, int pageSize)
+    public PagedResult<ConstructorDetails> GetConstructorsPage(string assemblyPath, string typeName, MemberFilterOptions? options, int offset, int pageSize, IReadOnlyList<string>? additionalSearchDirectories = null)
     {
-        using var lease = _contexts.Acquire(assemblyPath);
+        using var lease = _contexts.Acquire(assemblyPath, additionalSearchDirectories);
         var type = LoadTypeFromAssembly(lease.Assembly, typeName, options);
         var filtered = FilteredConstructors(type, options);
         var items = filtered.Skip(Math.Max(0, offset)).Take(Math.Max(0, pageSize)).ToArray();
         return new PagedResult<ConstructorDetails>(filtered.Length, items);
     }
 
-    public TypeMembersPage GetMembersPage(string assemblyPath, string typeName, IReadOnlySet<MemberKind>? kinds, MemberFilterOptions? options, int offset, int pageSize)
+    public TypeMembersPage GetMembersPage(string assemblyPath, string typeName, IReadOnlySet<MemberKind>? kinds, MemberFilterOptions? options, int offset, int pageSize, IReadOnlyList<string>? additionalSearchDirectories = null)
     {
-        using var lease = _contexts.Acquire(assemblyPath);
+        using var lease = _contexts.Acquire(assemblyPath, additionalSearchDirectories);
         var type = LoadTypeFromAssembly(lease.Assembly, typeName, options);
         var extensions = ExtensionMemberReader.Read(type);
         var segments = Enum.GetValues<MemberKind>()
@@ -149,10 +149,10 @@ public class MemberAnalysisService : IMemberAnalysisService
     private static IEnumerable<T> GroupByReceiver<T>(IEnumerable<T> skeletons, ExtensionMemberSet extensions) where T : MemberInfo =>
         skeletons.OrderBy(m => extensions.ForSkeleton(m)!.Receiver.Declaration, StringComparer.Ordinal);
 
-    private static MethodDetails DescribeMethod(MethodInfo method, ExtensionMemberSet extensions)
+    public static MethodDetails DescribeMethod(MethodInfo method, ExtensionMemberSet? extensions = null)
     {
         var details = BuildMethodDetails(method);
-        if (extensions.ForSkeleton(method) is not { } extension) return details;
+        if (extensions?.ForSkeleton(method) is not { } extension) return details;
         return details with
         {
             ReturnTypeName = extension.Normalize(details.ReturnTypeName),
@@ -163,6 +163,8 @@ public class MemberAnalysisService : IMemberAnalysisService
             BodyKind = extension.Implementations is [var implementation, ..] ? MethodBodyKinds.WireName(MethodBodyKinds.Of(implementation)) : null
         };
     }
+
+    public static bool IsPropertyOrEventAccessor(MethodInfo method) => IsAccessorMethod(method);
 
     private static PropertyDetails DescribeProperty(PropertyInfo property, ExtensionMemberSet extensions)
     {

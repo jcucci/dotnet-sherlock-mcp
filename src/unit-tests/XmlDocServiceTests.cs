@@ -550,10 +550,10 @@ public sealed class XmlDocServiceTests : IDisposable
 
         string Call(string member, string? parameterTypes) => XmlDocTools.GetXmlDocsForMember(
             xmlDocs, _contexts, middleware, TestHandles.Registry,
-            "Acme.Overloads.Formatter", member, parameterTypes: parameterTypes, assemblyPath: assemblyPath);
+            "Acme.Overloads.Formatter", member, parameterTypes: parameterTypes, assemblyPath: assemblyPath).Text();
 
         static string SummaryOf(string json) =>
-            JsonElement.Parse(json).GetProperty("data").GetProperty("docs").GetProperty("Summary").GetString()!;
+            JsonElement.Parse(json).GetProperty("data").GetProperty("docs").GetProperty("summary").GetString()!;
 
         Assert.Equal("Parameterless format.", SummaryOf(Call("Format", "")));
         Assert.Equal("String format.", SummaryOf(Call("Format", "string")));
@@ -599,13 +599,13 @@ public sealed class XmlDocServiceTests : IDisposable
 
         string Call(string? parameterTypes) => XmlDocTools.GetXmlDocsForMember(
             xmlDocs, _contexts, middleware, TestHandles.Registry,
-            "Acme.InheritedOverloads.DerivedOps", "Compute", parameterTypes: parameterTypes, assemblyPath: assemblyPath);
+            "Acme.InheritedOverloads.DerivedOps", "Compute", parameterTypes: parameterTypes, assemblyPath: assemblyPath).Text();
 
         var inherited = JsonElement.Parse(Call("int"));
-        Assert.Equal("Base int overload.", inherited.GetProperty("data").GetProperty("docs").GetProperty("Summary").GetString());
+        Assert.Equal("Base int overload.", inherited.GetProperty("data").GetProperty("docs").GetProperty("summary").GetString());
 
         var declared = JsonElement.Parse(Call("string"));
-        Assert.Equal("Derived string overload.", declared.GetProperty("data").GetProperty("docs").GetProperty("Summary").GetString());
+        Assert.Equal("Derived string overload.", declared.GetProperty("data").GetProperty("docs").GetProperty("summary").GetString());
 
         var undocumented = JsonElement.Parse(Call("bool"));
         Assert.Equal("error", undocumented.GetProperty("kind").GetString());
@@ -640,13 +640,13 @@ public sealed class XmlDocServiceTests : IDisposable
 
         var extShout = JsonElement.Parse(XmlDocTools.GetXmlDocsForMember(
             xmlDocs, _contexts, middleware, TestHandles.Registry,
-            "Acme.ExtDocs.StringExtensions", "Shout", parameterTypes: "", assemblyPath: assemblyPath));
-        Assert.Equal("Shouts the string.", extShout.GetProperty("data").GetProperty("docs").GetProperty("Summary").GetString());
+            "Acme.ExtDocs.StringExtensions", "Shout", parameterTypes: "", assemblyPath: assemblyPath).Text());
+        Assert.Equal("Shouts the string.", extShout.GetProperty("data").GetProperty("docs").GetProperty("summary").GetString());
 
         var extIndexer = JsonElement.Parse(XmlDocTools.GetXmlDocsForMember(
             xmlDocs, _contexts, middleware, TestHandles.Registry,
-            "Acme.ExtDocs.StringExtensions", "Item", parameterTypes: "int,bool", assemblyPath: assemblyPath));
-        Assert.Equal("Picks a character by index.", extIndexer.GetProperty("data").GetProperty("docs").GetProperty("Summary").GetString());
+            "Acme.ExtDocs.StringExtensions", "Item", parameterTypes: "int,bool", assemblyPath: assemblyPath).Text());
+        Assert.Equal("Picks a character by index.", extIndexer.GetProperty("data").GetProperty("docs").GetProperty("summary").GetString());
     }
 
     [Fact]

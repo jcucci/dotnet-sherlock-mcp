@@ -76,13 +76,13 @@ public class PaginationTests
     }
 
     [Fact]
-    public void GetTypeProperties_WithPagination_ReturnsCorrectPageSize()
+    public void GetTypeMembers_PropertiesWithPagination_ReturnsCorrectPageSize()
     {
         // Arrange
         var typeName = typeof(TestSampleClass).FullName!;
 
         // Act
-        var result = MemberAnalysisTools.GetTypeProperties(
+        var result = MemberAnalysisTools.GetTypeMembers(
             _memberAnalysisService,
             _contexts,
             _middleware,
@@ -90,7 +90,8 @@ public class PaginationTests
             TestHandles.Registry,
             assemblyPath: _testAssemblyPath,
             typeName: typeName,
-            maxItems: 2);
+            kinds: "property",
+            maxItems: 2).Text();
 
         // Assert
         Assert.NotNull(result);
@@ -102,14 +103,14 @@ public class PaginationTests
 
         var total = data.GetProperty("total").GetInt32();
         var count = data.GetProperty("count").GetInt32();
-        var properties = data.GetProperty("properties");
+        var members = data.GetProperty("members");
 
         Assert.True(count <= 2, "Should return at most 2 properties");
-        Assert.Equal(count, properties.GetArrayLength());
+        Assert.Equal(count, members.GetArrayLength());
 
         if (total > 2)
         {
-            Assert.True(data.TryGetProperty("nextToken", out var nextTokenProp), "Should have nextToken when more data available");
+            Assert.True(data.TryGetProperty("nextToken", out _), "Should have nextToken when more data available");
         }
     }
 
@@ -139,14 +140,14 @@ public class PaginationTests
         Assert.True(types.GetArrayLength() > 0, "Expected at least one type in the page");
         var first = types[0];
 
-        Assert.True(first.TryGetProperty("FullName", out _), "Summary type should have FullName");
-        Assert.True(first.TryGetProperty("Namespace", out _), "Summary type should have Namespace");
-        Assert.True(first.TryGetProperty("Kind", out _), "Summary type should have Kind");
+        Assert.True(first.TryGetProperty("fullName", out _), "Summary type should have fullName");
+        Assert.True(first.TryGetProperty("namespace", out _), "Summary type should have namespace");
+        Assert.True(first.TryGetProperty("kind", out _), "Summary type should have kind");
 
-        Assert.False(first.TryGetProperty("Attributes", out _), "Summary type should NOT include Attributes");
-        Assert.False(first.TryGetProperty("Interfaces", out _), "Summary type should NOT include Interfaces");
-        Assert.False(first.TryGetProperty("GenericParameters", out _), "Summary type should NOT include GenericParameters");
-        Assert.False(first.TryGetProperty("NestedTypes", out _), "Summary type should NOT include NestedTypes");
+        Assert.False(first.TryGetProperty("attributes", out _), "Summary type should NOT include attributes");
+        Assert.False(first.TryGetProperty("interfaces", out _), "Summary type should NOT include interfaces");
+        Assert.False(first.TryGetProperty("genericParameters", out _), "Summary type should NOT include genericParameters");
+        Assert.False(first.TryGetProperty("nestedTypes", out _), "Summary type should NOT include nestedTypes");
     }
 
     [Fact]
@@ -164,9 +165,9 @@ public class PaginationTests
         Assert.True(types.GetArrayLength() > 0, "Expected at least one type in the page");
         var first = types[0];
 
-        Assert.True(first.TryGetProperty("Attributes", out _), "Full type should include Attributes");
-        Assert.True(first.TryGetProperty("Interfaces", out _), "Full type should include Interfaces");
-        Assert.True(first.TryGetProperty("GenericParameters", out _), "Full type should include GenericParameters");
+        Assert.True(first.TryGetProperty("attributes", out _), "Full type should include attributes");
+        Assert.True(first.TryGetProperty("interfaces", out _), "Full type should include interfaces");
+        Assert.True(first.TryGetProperty("genericParameters", out _), "Full type should include genericParameters");
     }
 
     [Fact]
@@ -178,11 +179,11 @@ public class PaginationTests
     }
 
     [Fact]
-    public void GetTypeMethods_DefaultProjection_IsSummary()
+    public void GetTypeMembers_DefaultProjection_IsSummary()
     {
         var typeName = typeof(TestSampleClass).FullName!;
 
-        var result = MemberAnalysisTools.GetTypeMethods(
+        var result = MemberAnalysisTools.GetTypeMembers(
             _memberAnalysisService,
             _contexts,
             _middleware,
@@ -190,6 +191,7 @@ public class PaginationTests
             TestHandles.Registry,
             assemblyPath: _testAssemblyPath,
             typeName: typeName,
+            kinds: "method",
             maxItems: 3).Text();
 
         Assert.DoesNotContain("\"error\"", result);
@@ -198,9 +200,9 @@ public class PaginationTests
 
         Assert.Equal("summary", data.GetProperty("projection").GetString());
 
-        var methods = data.GetProperty("methods");
-        Assert.True(methods.GetArrayLength() > 0, "Expected at least one method in the page");
-        var first = methods[0];
+        var members = data.GetProperty("members");
+        Assert.True(members.GetArrayLength() > 0, "Expected at least one method in the page");
+        var first = members[0];
 
         Assert.True(first.TryGetProperty("name", out _), "Summary method should have name");
         Assert.True(first.TryGetProperty("signature", out _), "Summary method should have signature");
@@ -211,11 +213,11 @@ public class PaginationTests
     }
 
     [Fact]
-    public void GetTypeMethods_FullProjection_IncludesParameters()
+    public void GetTypeMembers_FullProjection_IncludesParameters()
     {
         var typeName = typeof(TestSampleClass).FullName!;
 
-        var result = MemberAnalysisTools.GetTypeMethods(
+        var result = MemberAnalysisTools.GetTypeMembers(
             _memberAnalysisService,
             _contexts,
             _middleware,
@@ -223,6 +225,7 @@ public class PaginationTests
             TestHandles.Registry,
             assemblyPath: _testAssemblyPath,
             typeName: typeName,
+            kinds: "method",
             maxItems: 3,
             projection: "full").Text();
 
@@ -232,9 +235,9 @@ public class PaginationTests
 
         Assert.Equal("full", data.GetProperty("projection").GetString());
 
-        var methods = data.GetProperty("methods");
-        Assert.True(methods.GetArrayLength() > 0, "Expected at least one method in the page");
-        var first = methods[0];
+        var members = data.GetProperty("members");
+        Assert.True(members.GetArrayLength() > 0, "Expected at least one method in the page");
+        var first = members[0];
 
         Assert.True(first.TryGetProperty("parameters", out _), "Full method should include parameters");
         Assert.True(first.TryGetProperty("returnType", out _), "Full method should include returnType");
@@ -242,11 +245,11 @@ public class PaginationTests
     }
 
     [Fact]
-    public void GetTypeMethods_ContinuationToken_RoundTripsToNextPage()
+    public void GetTypeMembers_MethodsContinuationToken_RoundTripsToNextPage()
     {
         var typeName = typeof(TestSampleClass).FullName!;
 
-        var page1 = MemberAnalysisTools.GetTypeMethods(
+        var page1 = MemberAnalysisTools.GetTypeMembers(
             _memberAnalysisService,
             _contexts,
             _middleware,
@@ -254,6 +257,7 @@ public class PaginationTests
             TestHandles.Registry,
             assemblyPath: _testAssemblyPath,
             typeName: typeName,
+            kinds: "method",
             maxItems: 1,
             noCache: true).Text();
 
@@ -265,7 +269,7 @@ public class PaginationTests
         var nextToken = page1Data.GetProperty("nextToken").GetString();
         Assert.False(string.IsNullOrEmpty(nextToken), "Page 1 should mint a nextToken when more pages remain");
 
-        var page2 = MemberAnalysisTools.GetTypeMethods(
+        var page2 = MemberAnalysisTools.GetTypeMembers(
             _memberAnalysisService,
             _contexts,
             _middleware,
@@ -273,6 +277,7 @@ public class PaginationTests
             TestHandles.Registry,
             assemblyPath: _testAssemblyPath,
             typeName: typeName,
+            kinds: "method",
             maxItems: 1,
             continuationToken: nextToken,
             noCache: true).Text();
@@ -284,11 +289,11 @@ public class PaginationTests
     }
 
     [Fact]
-    public void GetTypeProperties_ContinuationToken_RoundTripsToNextPage()
+    public void GetTypeMembers_PropertiesContinuationToken_RoundTripsToNextPage()
     {
         var typeName = typeof(TestSampleClass).FullName!;
 
-        var page1 = MemberAnalysisTools.GetTypeProperties(
+        var page1 = MemberAnalysisTools.GetTypeMembers(
             _memberAnalysisService,
             _contexts,
             _middleware,
@@ -296,9 +301,10 @@ public class PaginationTests
             TestHandles.Registry,
             assemblyPath: _testAssemblyPath,
             typeName: typeName,
+            kinds: "property",
             includeNonPublic: true,
             maxItems: 1,
-            noCache: true);
+            noCache: true).Text();
 
         Assert.DoesNotContain("\"error\"", page1);
         var page1Data = JsonElement.Parse(page1).GetProperty("data");
@@ -307,7 +313,7 @@ public class PaginationTests
         var nextToken = page1Data.GetProperty("nextToken").GetString();
         Assert.False(string.IsNullOrEmpty(nextToken), "Page 1 should mint a nextToken when more pages remain");
 
-        var page2 = MemberAnalysisTools.GetTypeProperties(
+        var page2 = MemberAnalysisTools.GetTypeMembers(
             _memberAnalysisService,
             _contexts,
             _middleware,
@@ -315,10 +321,11 @@ public class PaginationTests
             TestHandles.Registry,
             assemblyPath: _testAssemblyPath,
             typeName: typeName,
+            kinds: "property",
             includeNonPublic: true,
             maxItems: 1,
             continuationToken: nextToken,
-            noCache: true);
+            noCache: true).Text();
 
         Assert.DoesNotContain("InvalidContinuationToken", page2);
         Assert.DoesNotContain("\"error\"", page2);
@@ -327,11 +334,11 @@ public class PaginationTests
     }
 
     [Fact]
-    public void GetTypeMethods_InvalidProjection_ReturnsError()
+    public void GetTypeMembers_InvalidProjection_ReturnsError()
     {
         var typeName = typeof(TestSampleClass).FullName!;
 
-        var result = MemberAnalysisTools.GetTypeMethods(
+        var result = MemberAnalysisTools.GetTypeMembers(
             _memberAnalysisService,
             _contexts,
             _middleware,

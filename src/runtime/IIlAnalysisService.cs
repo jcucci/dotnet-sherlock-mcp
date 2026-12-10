@@ -7,11 +7,11 @@ public interface IIlAnalysisService
 {
     MethodCallsResult? GetMethodCalls(
         string assemblyPath, string typeName, string methodName, IlAnalysisOptions options,
-        CancellationToken cancellationToken = default);
+        IReadOnlyList<string>? additionalSearchDirectories = null, CancellationToken cancellationToken = default);
 
     CallGraph? GetCallGraph(
         string assemblyPath, string typeName, string methodName, IlAnalysisOptions options, int depth, int maxNodes,
-        CancellationToken cancellationToken = default);
+        IReadOnlyList<string>? additionalSearchDirectories = null, CancellationToken cancellationToken = default);
 
     InboundCallersResult FindInboundCallers(
         string[] assemblyPaths, string typeName, ReverseLookupOptions options,

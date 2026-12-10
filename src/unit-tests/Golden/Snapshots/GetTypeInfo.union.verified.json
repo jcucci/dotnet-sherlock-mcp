@@ -4,53 +4,53 @@
   "resourceLinks": [],
   "payload": {
     "kind": "type.info",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
-      "FullName": "Acme.Shapes.Shape",
-      "Name": "Shape",
-      "Namespace": "Acme.Shapes",
-      "Kind": 3,
-      "Accessibility": 0,
-      "IsAbstract": false,
-      "IsSealed": true,
-      "IsStatic": false,
-      "IsGeneric": false,
-      "IsNested": false,
-      "AssemblyName": "Acme.Shapes",
-      "BaseType": "System.ValueType",
-      "Interfaces": [
+      "fullName": "Acme.Shapes.Shape",
+      "name": "Shape",
+      "namespace": "Acme.Shapes",
+      "kind": "struct",
+      "accessibility": "public",
+      "isAbstract": false,
+      "isSealed": true,
+      "isStatic": false,
+      "isGeneric": false,
+      "isNested": false,
+      "assemblyName": "Acme.Shapes",
+      "baseType": "System.ValueType",
+      "interfaces": [
         "System.Runtime.CompilerServices.IUnion"
       ],
-      "Attributes": [
+      "attributes": [
         {
-          "AttributeType": "System.Runtime.CompilerServices.NullableContextAttribute",
-          "ConstructorArguments": [
+          "attributeType": "System.Runtime.CompilerServices.NullableContextAttribute",
+          "constructorArguments": [
             2
           ],
-          "NamedArguments": {},
-          "AllowMultiple": false,
-          "ValidOn": 5196
+          "namedArguments": {},
+          "allowMultiple": false,
+          "validOn": "class, struct, method, interface, delegate"
         },
         {
-          "AttributeType": "System.Runtime.CompilerServices.NullableAttribute",
-          "ConstructorArguments": [
+          "attributeType": "System.Runtime.CompilerServices.NullableAttribute",
+          "constructorArguments": [
             0
           ],
-          "NamedArguments": {},
-          "AllowMultiple": false,
-          "ValidOn": 27524
+          "namedArguments": {},
+          "allowMultiple": false,
+          "validOn": "class, property, field, event, parameter, returnValue, genericParameter"
         },
         {
-          "AttributeType": "System.Runtime.CompilerServices.UnionAttribute",
-          "ConstructorArguments": [],
-          "NamedArguments": {},
-          "AllowMultiple": false,
-          "ValidOn": 12
+          "attributeType": "System.Runtime.CompilerServices.UnionAttribute",
+          "constructorArguments": [],
+          "namedArguments": {},
+          "allowMultiple": false,
+          "validOn": "class, struct"
         }
       ],
-      "GenericParameters": [],
-      "NestedTypes": [],
-      "UnionCases": [
+      "genericParameters": [],
+      "nestedTypes": [],
+      "unionCases": [
         "Acme.Shapes.Circle",
         "Acme.Shapes.Square"
       ]

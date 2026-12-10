@@ -4,21 +4,21 @@
   "resourceLinks": [],
   "payload": {
     "kind": "project.packages",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
       "projectFilePath": "{Fixture}/project/Sample/Sample.csproj",
       "packageName": null,
       "packages": [
         {
-          "Name": "Sherlock.Golden.NotInCache",
-          "Version": "1.2.3",
-          "AssemblyPaths": [],
-          "IsResolved": false
+          "name": "Sherlock.Golden.NotInCache",
+          "version": "1.2.3",
+          "assemblyPaths": [],
+          "isResolved": false
         }
       ],
       "evaluation": {
-        "Mode": "xml",
-        "Reason": "disabled"
+        "mode": "xml",
+        "reason": "disabled"
       }
     }
   }

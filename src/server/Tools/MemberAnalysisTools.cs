@@ -2,6 +2,7 @@ using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Sherlock.MCP.Runtime;
 using Sherlock.MCP.Runtime.Contracts.MemberAnalysis;
+using Sherlock.MCP.Runtime.ExtensionMembers;
 using Sherlock.MCP.Runtime.Handles;
 using Sherlock.MCP.Runtime.Inspection;
 using Sherlock.MCP.Server.Middleware;
@@ -10,164 +11,12 @@ using Sherlock.MCP.Server.Shared;
 using System.ComponentModel;
 using System.Reflection;
 using System.Text.Json;
-using Sherlock.MCP.Runtime.ExtensionMembers;
 
 namespace Sherlock.MCP.Server.Tools;
 
 [McpServerToolType]
 public static class MemberAnalysisTools
 {
-    [McpServerTool(Title = "Get Type Methods", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<TypeMethodsData>))]
-    [Description("Deprecated: use get_type_members with kinds=method. Gets methods from a type with filtering and pagination. Returns a lean summary ({ name, signature }) by default - the signature already encodes return type, parameters, and modifiers in C# form. Pass projection='full' when you need structured fields (parameters[], attributes, returnType, isStatic/Virtual/Abstract/..., genericTypeParameters); prefer analyze_method for one method. Large types may have 100+ methods - use nameContains filter or maxItems=25 for efficiency.")]
-    public static CallToolResult GetTypeMethods(
-        IMemberAnalysisService memberAnalysisService,
-        IInspectionContextProvider contexts,
-        ToolMiddleware middleware,
-        RuntimeOptions runtimeOptions,
-        IAssemblyHandleRegistry handles,
-        [Description("Type name to analyze. Prefer full name (e.g., 'System.String'); simple names are also accepted")] string typeName,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Include public members (default: true)")] bool includePublic = true,
-        [Description("Include non-public members (default: false)")] bool includeNonPublic = false,
-        [Description("Include static members (default: true)")] bool includeStatic = true,
-        [Description("Include instance members (default: true)")] bool includeInstance = true,
-        [Description("Case sensitive type/member matching (default: false)")] bool caseSensitive = false,
-        [Description("Filter by name contains (optional)")] string? nameContains = null,
-        [Description("Filter by attribute type contains (optional)")] string? hasAttributeContains = null,
-        [Description("Items to skip (paging)")] int? skip = null,
-        [Description("Items to take (paging)")] int? take = null,
-        [Description("Sort by: name|access (default: name)")] string sortBy = "name",
-        [Description("Sort order: asc|desc (default: asc)")] string sortOrder = "asc",
-        [Description("Maximum items to return (overrides take)")] int? maxItems = null,
-        [Description("Continuation token for paging")] string? continuationToken = null,
-        [Description("Bypass cache for this request")] bool noCache = false,
-        [Description("Response shape. 'summary' (default, token-lean): { name, signature } only - the C# signature already carries return type, parameters, and modifiers. 'full': adds parameters[], attributes, returnType, and all modifier booleans - use only when you need structured access to those fields.")] string projection = "summary",
-        RequestContext<CallToolRequestParams>? context = null)
-    {
-        var elicitation = ElicitationContext.From(context);
-        typeName = Elicitation.ApplyTypeChoice(elicitation, typeName);
-        try
-        {
-            var target = AssemblyScope.ResolveTarget(handles, assemblyPath, assemblyHandle);
-            if (target.Error != null)
-                return ToolResponse.Result(target.Error);
-            assemblyPath = target.Path;
-
-            var normalizedProjection = (projection ?? "summary").Trim().ToLowerInvariant();
-            if (normalizedProjection != "summary" && normalizedProjection != "full")
-                return ToolResponse.Result(JsonHelpers.Error("InvalidProjection", "projection must be 'summary' or 'full'"));
-
-            // Salt seed: identifies the result set (filters + ordering). MUST exclude pagination
-            // params (continuationToken, skip, take, maxItems) and rendering params (projection)
-            // so a token minted on page 1 still validates on page 2.
-            var assemblyStamp = CacheKeyHelper.AssemblyStamp(assemblyPath);
-            var saltSeed = CacheKeyHelper.Build(
-                "member.methods.salt",
-                assemblyStamp, typeName, includePublic, includeNonPublic, includeStatic, includeInstance,
-                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder);
-            if (!PageRequest.TryCreate(
-                runtimeOptions, "get_type_methods", saltSeed, maxItems, continuationToken,
-                out var paging, out var pagingError, skip: skip, take: take))
-                return ToolResponse.Result(pagingError!);
-
-            var cacheKey = CacheKeyHelper.Build(
-                "member.methods",
-                assemblyStamp, typeName, includePublic, includeNonPublic, includeStatic, includeInstance,
-                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder, paging.PageSize, paging.Offset, normalizedProjection);
-
-            return middleware.Execute(cacheKey, () =>
-            {
-                var options = new MemberFilterOptions
-                {
-                    IncludePublic = includePublic,
-                    IncludeNonPublic = includeNonPublic,
-                    IncludeStatic = includeStatic,
-                    IncludeInstance = includeInstance,
-                    CaseSensitive = caseSensitive,
-                    NameContains = nameContains,
-                    HasAttributeContains = hasAttributeContains,
-                    // paging controlled below
-                    SortBy = sortBy,
-                    SortOrder = sortOrder
-                };
-
-                Sherlock.MCP.Runtime.Contracts.Common.PagedResult<MethodDetails> page;
-                try
-                {
-                    page = memberAnalysisService.GetMethodsPage(assemblyPath, typeName, options, paging.Offset, paging.PageSize);
-                }
-                catch (ArgumentException)
-                {
-                    return (ToolResponse)ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
-                }
-
-                var pageItems = page.Items;
-                var nextToken = paging.NextToken(pageItems.Length, page.Total);
-
-                object methods = normalizedProjection == "summary"
-                    ? pageItems.Select(m => new
-                    {
-                        name = m.Name,
-                        signature = m.Signature
-                    }).ToArray()
-                    : pageItems.Select(m => new
-                    {
-                        name = m.Name,
-                        signature = m.Signature,
-                        returnType = m.ReturnTypeName,
-                        accessModifier = m.AccessModifier,
-                        isStatic = m.IsStatic,
-                        isVirtual = m.IsVirtual,
-                        isAbstract = m.IsAbstract,
-                        isSealed = m.IsSealed,
-                        isOverride = m.IsOverride,
-                        isOperator = m.IsOperator,
-                        isExtensionMethod = m.IsExtensionMethod,
-                        bodyKind = m.BodyKind,
-                        genericTypeParameters = m.GenericTypeParameters,
-                        attributes = m.CustomAttributes,
-                        parameters = m.Parameters.Select(p => new
-                        {
-                            name = p.Name,
-                            typeName = p.TypeName,
-                            defaultValue = p.DefaultValue,
-                            isOptional = p.IsOptional,
-                            isOut = p.IsOut,
-                            isRef = p.IsRef,
-                            isIn = p.IsIn,
-                            isParams = p.IsParams,
-                            attributes = p.CustomAttributes
-                        }).ToArray()
-                    }).ToArray();
-
-                var serializedMethods = RawJson.Serialize(methods);
-                var result = new
-                {
-                    typeName,
-                    assemblyPath,
-                    projection = normalizedProjection,
-                    total = page.Total,
-                    count = pageItems.Length,
-                    nextToken,
-                    pagination = PaginationMetadata.Create(page.Total, pageItems.Length, nextToken, serializedMethods.CharCount),
-                    methods = serializedMethods
-                };
-
-                var envelope = JsonHelpers.Envelope("member.methods", result);
-                return (ToolResponse)(ResponseSizeHelper.ValidateSerializedSize(envelope, "get_type_methods") ?? envelope);
-            }, noCache);
-        }
-        catch (AmbiguousTypeNameException ex)
-        {
-            return ToolResponse.Result(Elicitation.AmbiguousType(elicitation, ex));
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return ToolResponse.Result(ToolErrors.FromException(ex, "analyze methods"));
-        }
-    }
-
     private static readonly Dictionary<string, MemberKind> KindsByName =
         new Dictionary<string, MemberKind>(StringComparer.OrdinalIgnoreCase)
         {
@@ -180,8 +29,13 @@ public static class MemberAnalysisTools
 
     private static readonly char[] KindSeparators = { ',', '|' };
 
+    private const int ReceiverPosition = 3;
+
+    private const BindingFlags AllMemberFlags =
+        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+
     [McpServerTool(Title = "Get Type Members", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<TypeMembersData>))]
-    [Description("Lists the members of a type - methods, properties, fields, events and constructors - with filtering and pagination. Narrow with kinds (csv: method|property|field|event|constructor), nameContains and hasAttributeContains. Returns a lean summary ({ kind, name, signature }) by default; the C# signature already carries types, parameters and modifiers. Pass projection='full' for structured parameters[], attributes and modifier flags per kind (replaces get_all_type_members / analyze_type). On a static class with C# 14 extension blocks, extension methods, properties and indexers are listed as declared (not as their static implementation methods), after the kind's other members and grouped by receiver; they carry receiver (e.g. 'string s') and a signature starting with extension(...). includeStatic/includeInstance apply to extension members as declared: an extension(string s) member is an instance member even though it compiles to a static method. Members are grouped by kind (constructors, properties, fields, events, methods) and sorted within each kind. Use get_type_info for type-level metadata and analyze_method for one method's overloads.")]
+    [Description("Lists the members of a type - methods, properties, fields, events and constructors - with filtering and pagination. Narrow with kinds (csv: method|property|field|event|constructor), nameContains and hasAttributeContains. Returns a lean summary ({ kind, name, signature }) by default; the C# signature already carries types, parameters and modifiers. Pass projection='full' for structured parameters[], attributes and modifier flags per kind. On a static class with C# 14 extension blocks, extension methods, properties and indexers are listed as declared (not as their static implementation methods), after the kind's other members and grouped by receiver; they carry receiver (e.g. 'string s') and a signature starting with extension(...). includeStatic/includeInstance apply to extension members as declared: an extension(string s) member is an instance member even though it compiles to a static method. Members are grouped by kind (constructors, properties, fields, events, methods) and sorted within each kind. Use get_type_info for type-level metadata and analyze_method for one method's overloads.")]
     public static CallToolResult GetTypeMembers(
         IMemberAnalysisService memberAnalysisService,
         IInspectionContextProvider contexts,
@@ -217,6 +71,9 @@ public static class MemberAnalysisTools
             if (target.Error != null)
                 return ToolResponse.Result(target.Error);
             assemblyPath = target.Path;
+            var scope = DependencyScope.Build(assemblyPath, target.AdditionalAssemblies);
+            if (scope.Error != null)
+                return ToolResponse.Result(scope.Error);
 
             var normalizedProjection = (projection ?? "summary").Trim().ToLowerInvariant();
             if (normalizedProjection != "summary" && normalizedProjection != "full")
@@ -233,10 +90,9 @@ public static class MemberAnalysisTools
             // Salt seed: identifies the result set (filters + ordering). MUST exclude pagination
             // params (continuationToken, skip, take, maxItems) and rendering params (projection)
             // so a token minted on page 1 still validates on page 2.
-            var assemblyStamp = CacheKeyHelper.AssemblyStamp(assemblyPath);
             var saltSeed = CacheKeyHelper.Build(
                 "member.members.salt",
-                assemblyStamp, typeName, normalizedKinds, includePublic, includeNonPublic, includeStatic, includeInstance,
+                scope.Stamp, typeName, normalizedKinds, includePublic, includeNonPublic, includeStatic, includeInstance,
                 caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder);
             if (!PageRequest.TryCreate(
                 runtimeOptions, "get_type_members", saltSeed, maxItems, continuationToken,
@@ -245,7 +101,7 @@ public static class MemberAnalysisTools
 
             var cacheKey = CacheKeyHelper.Build(
                 "member.members",
-                assemblyStamp, typeName, normalizedKinds, includePublic, includeNonPublic, includeStatic, includeInstance,
+                scope.Stamp, typeName, normalizedKinds, includePublic, includeNonPublic, includeStatic, includeInstance,
                 caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder, paging.PageSize, paging.Offset,
                 normalizedProjection);
 
@@ -267,11 +123,11 @@ public static class MemberAnalysisTools
                 TypeMembersPage page;
                 try
                 {
-                    page = memberAnalysisService.GetMembersPage(assemblyPath, typeName, selectedKinds, options, paging.Offset, paging.PageSize);
+                    page = memberAnalysisService.GetMembersPage(assemblyPath, typeName, selectedKinds, options, paging.Offset, paging.PageSize, scope.SearchDirectories);
                 }
                 catch (ArgumentException)
                 {
-                    return (ToolResponse)ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
+                    return (ToolResponse)ToolErrors.TypeNotFound(contexts, assemblyPath, typeName, scope.SearchDirectories);
                 }
 
                 var nextToken = paging.NextToken(page.Items.Length, page.Total);
@@ -309,6 +165,144 @@ public static class MemberAnalysisTools
         }
     }
 
+    [McpServerTool(Title = "Get Member Attributes", ReadOnly = true, Destructive = false, OpenWorld = false)]
+    [Description("Gets custom attributes for a specific member (method, property, field, event, constructor). Returns attribute types and values. Use after identifying the member via get_type_members or search_members.")]
+    public static string GetMemberAttributes(
+        IInspectionContextProvider contexts,
+        ToolMiddleware middleware,
+        IAssemblyHandleRegistry handles,
+        [Description("Type name. Prefer full name")]
+        string typeName,
+        [Description("Member kind: method|property|field|event|constructor")] string memberKind,
+        [Description("Member name (for methods, the simple name; first match used)")] string memberName,
+        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
+        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
+        [Description("Case sensitive matching (default: false)")] bool caseSensitive = false,
+        [Description("Bypass cache for this request")] bool noCache = false,
+        RequestContext<CallToolRequestParams>? context = null)
+    {
+        var elicitation = ElicitationContext.From(context);
+        typeName = Elicitation.ApplyTypeChoice(elicitation, typeName);
+        try
+        {
+            var target = AssemblyScope.ResolveTarget(handles, assemblyPath, assemblyHandle);
+            if (target.Error != null)
+                return target.Error;
+            assemblyPath = target.Path;
+            var scope = DependencyScope.Build(assemblyPath, target.AdditionalAssemblies);
+            if (scope.Error != null)
+                return scope.Error;
+
+            var normalizedKind = memberKind?.Trim().ToLowerInvariant();
+            if (string.IsNullOrEmpty(normalizedKind) || !KindsByName.ContainsKey(normalizedKind))
+                return JsonHelpers.Error(
+                    "InvalidArgument",
+                    $"Unknown memberKind '{memberKind}'. Valid: method, property, field, event, constructor.");
+
+            var cacheKey = CacheKeyHelper.Build("member.attributes", scope.Stamp, typeName, normalizedKind, memberName, caseSensitive);
+            return middleware.Execute(cacheKey, () =>
+            {
+                using var lease = contexts.Acquire(assemblyPath, scope.SearchDirectories);
+                var comparison = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+                var type = TypeNameResolver.Resolve(lease.Assembly, typeName, comparison).OrThrowIfAmbiguous(typeName);
+                if (type == null)
+                    return ToolErrors.TypeNotFound(lease.Context, typeName);
+
+                MemberInfo? member = normalizedKind switch
+                {
+                    "method" => type.GetMethods(AllMemberFlags).FirstOrDefault(m => string.Equals(m.Name, memberName, comparison)),
+                    "property" => type.GetProperties(AllMemberFlags).FirstOrDefault(p => string.Equals(p.Name, memberName, comparison))
+                        ?? ExtensionMemberReader.Read(type).Named(memberName, comparison).Select(e => e.Skeleton).OfType<PropertyInfo>().FirstOrDefault(),
+                    "field" => type.GetFields(AllMemberFlags).FirstOrDefault(f => string.Equals(f.Name, memberName, comparison)),
+                    "event" => type.GetEvents(AllMemberFlags).FirstOrDefault(e => string.Equals(e.Name, memberName, comparison)),
+                    "constructor" => FindConstructor(type, memberName, comparison),
+                    _ => null
+                };
+                if (member == null)
+                    return ToolErrors.MemberNotFound(type, memberName, normalizedKind, message: $"Member '{memberName}' of kind '{normalizedKind}' not found");
+                if (member is MethodInfo implementation && ExtensionMemberReader.Read(type).ForImplementation(implementation) is { Skeleton: MethodInfo skeleton })
+                    member = skeleton;
+                var attrs = AttributeUtils.FromMember(member)
+                    .Where(a => a.AttributeType != ExtensionMemberReader.MarkerAttribute)
+                    .ToArray();
+                return JsonHelpers.Envelope(
+                    "member.attributes",
+                    new { assemblyPath, typeName, memberKind = normalizedKind, memberName, attributeCount = attrs.Length, attributes = attrs }
+                );
+            }, noCache);
+        }
+        catch (AmbiguousTypeNameException ex)
+        {
+            return Elicitation.AmbiguousType(elicitation, ex);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return ToolErrors.FromException(ex, "get member attributes");
+        }
+    }
+
+    [McpServerTool(Title = "Get Parameter Attributes", ReadOnly = true, Destructive = false, OpenWorld = false)]
+    [Description("Gets custom attributes for a specific parameter of a method or constructor. Use when you need to inspect parameter-level attributes like [FromBody], [Required], etc.")]
+    public static string GetParameterAttributes(
+        IInspectionContextProvider contexts,
+        ToolMiddleware middleware,
+        IAssemblyHandleRegistry handles,
+        [Description("Type name. Prefer full name")] string typeName,
+        [Description("Method or constructor name")] string methodName,
+        [Description("Parameter index (0-based)")] int parameterIndex,
+        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
+        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
+        [Description("Case sensitive matching (default: false)")] bool caseSensitive = false,
+        [Description("Bypass cache for this request")] bool noCache = false,
+        RequestContext<CallToolRequestParams>? context = null)
+    {
+        var elicitation = ElicitationContext.From(context);
+        typeName = Elicitation.ApplyTypeChoice(elicitation, typeName);
+        try
+        {
+            var target = AssemblyScope.ResolveTarget(handles, assemblyPath, assemblyHandle);
+            if (target.Error != null)
+                return target.Error;
+            assemblyPath = target.Path;
+            var scope = DependencyScope.Build(assemblyPath, target.AdditionalAssemblies);
+            if (scope.Error != null)
+                return scope.Error;
+
+            var cacheKey = CacheKeyHelper.Build("parameter.attributes", scope.Stamp, typeName, methodName, parameterIndex, caseSensitive);
+            return middleware.Execute(cacheKey, () =>
+            {
+                using var lease = contexts.Acquire(assemblyPath, scope.SearchDirectories);
+                var comparison = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+                var type = TypeNameResolver.Resolve(lease.Assembly, typeName, comparison).OrThrowIfAmbiguous(typeName);
+                if (type == null)
+                    return ToolErrors.TypeNotFound(lease.Context, typeName);
+
+                MethodBase? method = type.GetMethods(AllMemberFlags)
+                    .FirstOrDefault(m => string.Equals(m.Name, methodName, comparison))
+                    ?? (MethodBase?)FindConstructor(type, methodName, comparison);
+                if (method == null)
+                    return ToolErrors.MemberNotFound(type, methodName, "method", message: $"Method/Constructor '{methodName}' not found");
+                var parameters = method.GetParameters();
+                if (parameterIndex < 0 || parameterIndex >= parameters.Length)
+                    return JsonHelpers.Error("InvalidArgument", "Parameter index out of range");
+                var param = parameters[parameterIndex];
+                var attrs = AttributeUtils.FromParameter(param);
+                return JsonHelpers.Envelope(
+                    "parameter.attributes",
+                    new { assemblyPath, typeName, methodName, parameterIndex, attributeCount = attrs.Length, attributes = attrs }
+                );
+            }, noCache);
+        }
+        catch (AmbiguousTypeNameException ex)
+        {
+            return Elicitation.AmbiguousType(elicitation, ex);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return ToolErrors.FromException(ex, "get parameter attributes");
+        }
+    }
+
     private static bool TryParseKinds(string? kinds, out IReadOnlySet<MemberKind> selected, out string[] invalid)
     {
         var requested = (kinds ?? string.Empty)
@@ -321,8 +315,6 @@ public static class MemberAnalysisTools
     }
 
     private static string KindName(MemberKind kind) => kind.ToString().ToLowerInvariant();
-
-    private const int ReceiverPosition = 3;
 
     private static object WithReceiver(object member, string? receiver)
     {
@@ -430,139 +422,6 @@ public static class MemberAnalysisTools
         attributes = p.CustomAttributes
     };
 
-    private const BindingFlags AllMemberFlags =
-        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
-
-    [McpServerTool(Title = "Get Member Attributes", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Gets custom attributes for a specific member (method, property, field, event, constructor). Returns attribute types and values. Use after identifying the member via get_type_members or search_members.")]
-    public static string GetMemberAttributes(
-        IInspectionContextProvider contexts,
-        ToolMiddleware middleware,
-        IAssemblyHandleRegistry handles,
-        [Description("Type name. Prefer full name")]
-        string typeName,
-        [Description("Member kind: method|property|field|event|constructor")] string memberKind,
-        [Description("Member name (for methods, the simple name; first match used)")] string memberName,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Case sensitive matching (default: false)")] bool caseSensitive = false,
-        [Description("Bypass cache for this request")] bool noCache = false,
-        RequestContext<CallToolRequestParams>? context = null)
-    {
-        var elicitation = ElicitationContext.From(context);
-        typeName = Elicitation.ApplyTypeChoice(elicitation, typeName);
-        try
-        {
-            var target = AssemblyScope.ResolveTarget(handles, assemblyPath, assemblyHandle);
-            if (target.Error != null)
-                return target.Error;
-            assemblyPath = target.Path;
-
-            var normalizedKind = memberKind?.Trim().ToLowerInvariant();
-            if (string.IsNullOrEmpty(normalizedKind) || !KindsByName.ContainsKey(normalizedKind))
-                return JsonHelpers.Error(
-                    "InvalidArgument",
-                    $"Unknown memberKind '{memberKind}'. Valid: method, property, field, event, constructor.");
-
-            var cacheKey = CacheKeyHelper.Build("member.attributes", CacheKeyHelper.AssemblyStamp(assemblyPath), typeName, normalizedKind, memberName, caseSensitive);
-            return middleware.Execute(cacheKey, () =>
-            {
-                using var lease = contexts.Acquire(assemblyPath);
-                var comparison = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-                var type = TypeNameResolver.Resolve(lease.Assembly, typeName, comparison).OrThrowIfAmbiguous(typeName);
-                if (type == null)
-                    return ToolErrors.TypeNotFound(lease.Context, typeName);
-                MemberInfo? member = normalizedKind switch
-                {
-                    "method" => type.GetMethods(AllMemberFlags).FirstOrDefault(m => string.Equals(m.Name, memberName, comparison)),
-                    "property" => type.GetProperties(AllMemberFlags).FirstOrDefault(p => string.Equals(p.Name, memberName, comparison))
-                        ?? ExtensionMemberReader.Read(type).Named(memberName, comparison).Select(e => e.Skeleton).OfType<PropertyInfo>().FirstOrDefault(),
-                    "field" => type.GetFields(AllMemberFlags).FirstOrDefault(f => string.Equals(f.Name, memberName, comparison)),
-                    "event" => type.GetEvents(AllMemberFlags).FirstOrDefault(e => string.Equals(e.Name, memberName, comparison)),
-                    "constructor" => FindConstructor(type, memberName, comparison),
-                    _ => null
-                };
-                if (member == null)
-                    return ToolErrors.MemberNotFound(type, memberName, normalizedKind, message: $"Member '{memberName}' of kind '{normalizedKind}' not found");
-                if (member is MethodInfo implementation && ExtensionMemberReader.Read(type).ForImplementation(implementation) is { Skeleton: MethodInfo skeleton })
-                    member = skeleton;
-                var attrs = Sherlock.MCP.Runtime.AttributeUtils.FromMember(member)
-                    .Where(a => a.AttributeType != ExtensionMemberReader.MarkerAttribute)
-                    .ToArray();
-                return JsonHelpers.Envelope(
-                    "member.attributes",
-                    new { assemblyPath, typeName, memberKind = normalizedKind, memberName, attributeCount = attrs.Length, attributes = attrs }
-                );
-            }, noCache);
-        }
-        catch (AmbiguousTypeNameException ex)
-        {
-            return Elicitation.AmbiguousType(elicitation, ex);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return ToolErrors.FromException(ex, "get member attributes");
-        }
-    }
-
-    [McpServerTool(Title = "Get Parameter Attributes", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Gets custom attributes for a specific parameter of a method or constructor. Use when you need to inspect parameter-level attributes like [FromBody], [Required], etc.")]
-    public static string GetParameterAttributes(
-        IInspectionContextProvider contexts,
-        ToolMiddleware middleware,
-        IAssemblyHandleRegistry handles,
-        [Description("Type name. Prefer full name")] string typeName,
-        [Description("Method or constructor name")] string methodName,
-        [Description("Parameter index (0-based)")] int parameterIndex,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Case sensitive matching (default: false)")] bool caseSensitive = false,
-        [Description("Bypass cache for this request")] bool noCache = false,
-        RequestContext<CallToolRequestParams>? context = null)
-    {
-        var elicitation = ElicitationContext.From(context);
-        typeName = Elicitation.ApplyTypeChoice(elicitation, typeName);
-        try
-        {
-            var target = AssemblyScope.ResolveTarget(handles, assemblyPath, assemblyHandle);
-            if (target.Error != null)
-                return target.Error;
-            assemblyPath = target.Path;
-
-            var cacheKey = CacheKeyHelper.Build("parameter.attributes", CacheKeyHelper.AssemblyStamp(assemblyPath), typeName, methodName, parameterIndex, caseSensitive);
-            return middleware.Execute(cacheKey, () =>
-            {
-                using var lease = contexts.Acquire(assemblyPath);
-                var comparison = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-                var type = TypeNameResolver.Resolve(lease.Assembly, typeName, comparison).OrThrowIfAmbiguous(typeName);
-                if (type == null)
-                    return ToolErrors.TypeNotFound(lease.Context, typeName);
-                MethodBase? method = type.GetMethods(AllMemberFlags)
-                    .FirstOrDefault(m => string.Equals(m.Name, methodName, comparison))
-                    ?? (MethodBase?)FindConstructor(type, methodName, comparison);
-                if (method == null)
-                    return ToolErrors.MemberNotFound(type, methodName, "method", message: $"Method/Constructor '{methodName}' not found");
-                var parameters = method.GetParameters();
-                if (parameterIndex < 0 || parameterIndex >= parameters.Length)
-                    return JsonHelpers.Error("InvalidArgument", "Parameter index out of range");
-                var param = parameters[parameterIndex];
-                var attrs = Sherlock.MCP.Runtime.AttributeUtils.FromParameter(param);
-                return JsonHelpers.Envelope(
-                    "parameter.attributes",
-                    new { assemblyPath, typeName, methodName, parameterIndex, attributeCount = attrs.Length, attributes = attrs }
-                );
-            }, noCache);
-        }
-        catch (AmbiguousTypeNameException ex)
-        {
-            return Elicitation.AmbiguousType(elicitation, ex);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return ToolErrors.FromException(ex, "get parameter attributes");
-        }
-    }
-
     private static ConstructorInfo? FindConstructor(Type type, string? name, StringComparison comparison)
     {
         if (string.IsNullOrWhiteSpace(name)) return null;
@@ -586,624 +445,5 @@ public static class MemberAnalysisTools
     {
         var tick = name.IndexOf('`');
         return tick > 0 ? name[..tick] : name;
-    }
-
-    [McpServerTool(Title = "Get Type Properties", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Deprecated: use get_type_members with kinds=property. Gets properties from a type with filtering and pagination. Returns getter/setter info, indexers, and access modifiers.")]
-    public static string GetTypeProperties(
-        IMemberAnalysisService memberAnalysisService,
-        IInspectionContextProvider contexts,
-        ToolMiddleware middleware,
-        RuntimeOptions runtimeOptions,
-        IAssemblyHandleRegistry handles,
-        [Description("Type name to analyze. Prefer full name (e.g., 'System.String'); simple names are also accepted")] string typeName,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Include public members (default: true)")] bool includePublic = true,
-        [Description("Include non-public members (default: false)")] bool includeNonPublic = false,
-        [Description("Include static members (default: true)")] bool includeStatic = true,
-        [Description("Include instance members (default: true)")] bool includeInstance = true,
-        [Description("Case sensitive type/member matching (default: false)")] bool caseSensitive = false,
-        [Description("Filter by name contains (optional)")] string? nameContains = null,
-        [Description("Filter by attribute type contains (optional)")] string? hasAttributeContains = null,
-        [Description("Items to skip (paging)")] int? skip = null,
-        [Description("Items to take (paging)")] int? take = null,
-        [Description("Sort by: name|access (default: name)")] string sortBy = "name",
-        [Description("Sort order: asc|desc (default: asc)")] string sortOrder = "asc",
-        [Description("Maximum items to return (overrides take)")] int? maxItems = null,
-        [Description("Continuation token for paging")] string? continuationToken = null,
-        [Description("Bypass cache for this request")] bool noCache = false,
-        RequestContext<CallToolRequestParams>? context = null)
-    {
-        var elicitation = ElicitationContext.From(context);
-        typeName = Elicitation.ApplyTypeChoice(elicitation, typeName);
-        try
-        {
-            var target = AssemblyScope.ResolveTarget(handles, assemblyPath, assemblyHandle);
-            if (target.Error != null)
-                return target.Error;
-            assemblyPath = target.Path;
-
-            var assemblyStamp = CacheKeyHelper.AssemblyStamp(assemblyPath);
-            var saltSeed = CacheKeyHelper.Build(
-                "member.properties.salt",
-                assemblyStamp, typeName, includePublic, includeNonPublic, includeStatic, includeInstance,
-                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder);
-            if (!PageRequest.TryCreate(
-                runtimeOptions, "get_type_properties", saltSeed, maxItems, continuationToken,
-                out var paging, out var pagingError, skip: skip, take: take))
-                return pagingError!;
-
-            var cacheKey = CacheKeyHelper.Build(
-                "member.properties",
-                assemblyStamp, typeName, includePublic, includeNonPublic, includeStatic, includeInstance,
-                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder, paging.PageSize, paging.Offset);
-
-            return middleware.Execute(cacheKey, () =>
-            {
-                var options = new MemberFilterOptions
-                {
-                    IncludePublic = includePublic,
-                    IncludeNonPublic = includeNonPublic,
-                    IncludeStatic = includeStatic,
-                    IncludeInstance = includeInstance,
-                    CaseSensitive = caseSensitive,
-                    NameContains = nameContains,
-                    HasAttributeContains = hasAttributeContains,
-                    // paging controlled below
-                    SortBy = sortBy,
-                    SortOrder = sortOrder
-                };
-
-                Sherlock.MCP.Runtime.Contracts.Common.PagedResult<PropertyDetails> page;
-                try
-                {
-                    page = memberAnalysisService.GetPropertiesPage(assemblyPath, typeName, options, paging.Offset, paging.PageSize);
-                }
-                catch (ArgumentException)
-                {
-                    return ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
-                }
-
-                var pageItems = page.Items;
-                var nextToken = paging.NextToken(pageItems.Length, page.Total);
-
-                var result = new
-                {
-                    typeName,
-                    assemblyPath,
-                    total = page.Total,
-                    count = pageItems.Length,
-                    nextToken,
-                    properties = pageItems.Select(p => new
-                    {
-                        name = p.Name,
-                        signature = p.Signature,
-                        typeName = p.TypeName,
-                        accessModifier = p.AccessModifier,
-                        isStatic = p.IsStatic,
-                        isVirtual = p.IsVirtual,
-                        isAbstract = p.IsAbstract,
-                        isSealed = p.IsSealed,
-                        isOverride = p.IsOverride,
-                        canRead = p.CanRead,
-                        canWrite = p.CanWrite,
-                        isIndexer = p.IsIndexer,
-                        getterAccessModifier = p.GetterAccessModifier,
-                        setterAccessModifier = p.SetterAccessModifier,
-                        attributes = p.CustomAttributes,
-                        indexerParameters = p.IndexerParameters.Select(param => new
-                        {
-                            name = param.Name,
-                            typeName = param.TypeName,
-                            isOptional = param.IsOptional,
-                            defaultValue = param.DefaultValue,
-                            attributes = param.CustomAttributes
-                        }).ToArray()
-                    }).ToArray()
-                };
-
-                var envelope = JsonHelpers.Envelope("member.properties", result);
-                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_type_properties") ?? envelope;
-            }, noCache);
-        }
-        catch (AmbiguousTypeNameException ex)
-        {
-            return Elicitation.AmbiguousType(elicitation, ex);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return ToolErrors.FromException(ex, "analyze properties");
-        }
-    }
-
-    [McpServerTool(Title = "Get Type Fields", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Deprecated: use get_type_members with kinds=field. Gets fields from a type with filtering and pagination. Returns const/readonly/volatile info and constant values. Fields are compact - can use larger maxItems (75+).")]
-    public static string GetTypeFields(
-        IMemberAnalysisService memberAnalysisService,
-        IInspectionContextProvider contexts,
-        ToolMiddleware middleware,
-        RuntimeOptions runtimeOptions,
-        IAssemblyHandleRegistry handles,
-        [Description("Type name to analyze. Prefer full name (e.g., 'System.String'); simple names are also accepted")] string typeName,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Include public members (default: true)")] bool includePublic = true,
-        [Description("Include non-public members (default: false)")] bool includeNonPublic = false,
-        [Description("Include static members (default: true)")] bool includeStatic = true,
-        [Description("Include instance members (default: true)")] bool includeInstance = true,
-        [Description("Case sensitive type/member matching (default: false)")] bool caseSensitive = false,
-        [Description("Filter by name contains (optional)")] string? nameContains = null,
-        [Description("Filter by attribute type contains (optional)")] string? hasAttributeContains = null,
-        [Description("Items to skip (paging)")] int? skip = null,
-        [Description("Items to take (paging)")] int? take = null,
-        [Description("Sort by: name|access (default: name)")] string sortBy = "name",
-        [Description("Sort order: asc|desc (default: asc)")] string sortOrder = "asc",
-        [Description("Maximum items to return (overrides take)")] int? maxItems = null,
-        [Description("Continuation token for paging")] string? continuationToken = null,
-        [Description("Bypass cache for this request")] bool noCache = false,
-        RequestContext<CallToolRequestParams>? context = null)
-    {
-        var elicitation = ElicitationContext.From(context);
-        typeName = Elicitation.ApplyTypeChoice(elicitation, typeName);
-        try
-        {
-            var target = AssemblyScope.ResolveTarget(handles, assemblyPath, assemblyHandle);
-            if (target.Error != null)
-                return target.Error;
-            assemblyPath = target.Path;
-
-            var assemblyStamp = CacheKeyHelper.AssemblyStamp(assemblyPath);
-            var saltSeed = CacheKeyHelper.Build(
-                "member.fields.salt",
-                assemblyStamp, typeName, includePublic, includeNonPublic, includeStatic, includeInstance,
-                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder);
-            if (!PageRequest.TryCreate(
-                runtimeOptions, "get_type_fields", saltSeed, maxItems, continuationToken,
-                out var paging, out var pagingError, skip: skip, take: take))
-                return pagingError!;
-
-            var cacheKey = CacheKeyHelper.Build(
-                "member.fields",
-                assemblyStamp, typeName, includePublic, includeNonPublic, includeStatic, includeInstance,
-                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder, paging.PageSize, paging.Offset);
-
-            return middleware.Execute(cacheKey, () =>
-            {
-                var options = new MemberFilterOptions
-                {
-                    IncludePublic = includePublic,
-                    IncludeNonPublic = includeNonPublic,
-                    IncludeStatic = includeStatic,
-                    IncludeInstance = includeInstance,
-                    CaseSensitive = caseSensitive,
-                    NameContains = nameContains,
-                    HasAttributeContains = hasAttributeContains,
-                    // paging controlled below
-                    SortBy = sortBy,
-                    SortOrder = sortOrder
-                };
-
-                Sherlock.MCP.Runtime.Contracts.Common.PagedResult<FieldDetails> page;
-                try
-                {
-                    page = memberAnalysisService.GetFieldsPage(assemblyPath, typeName, options, paging.Offset, paging.PageSize);
-                }
-                catch (ArgumentException)
-                {
-                    return ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
-                }
-
-                var pageItems = page.Items;
-                var nextToken = paging.NextToken(pageItems.Length, page.Total);
-
-                var result = new
-                {
-                    typeName,
-                    assemblyPath,
-                    total = page.Total,
-                    count = pageItems.Length,
-                    nextToken,
-                    fields = pageItems.Select(f => new
-                    {
-                        name = f.Name,
-                        signature = f.Signature,
-                        typeName = f.TypeName,
-                        accessModifier = f.AccessModifier,
-                        isStatic = f.IsStatic,
-                        isReadOnly = f.IsReadOnly,
-                        isConst = f.IsConst,
-                        isVolatile = f.IsVolatile,
-                        isInitOnly = f.IsInitOnly,
-                        constantValue = f.ConstantValue,
-                        attributes = f.CustomAttributes
-                    }).ToArray()
-                };
-
-                var envelope = JsonHelpers.Envelope("member.fields", result);
-                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_type_fields") ?? envelope;
-            }, noCache);
-        }
-        catch (AmbiguousTypeNameException ex)
-        {
-            return Elicitation.AmbiguousType(elicitation, ex);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return ToolErrors.FromException(ex, "analyze fields");
-        }
-    }
-
-    [McpServerTool(Title = "Get Type Events", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Deprecated: use get_type_members with kinds=event. Gets events from a type with filtering and pagination. Returns event handler types and add/remove accessor info. Most types have few events.")]
-    public static string GetTypeEvents(
-        IMemberAnalysisService memberAnalysisService,
-        IInspectionContextProvider contexts,
-        ToolMiddleware middleware,
-        RuntimeOptions runtimeOptions,
-        IAssemblyHandleRegistry handles,
-        [Description("Type name to analyze. Prefer full name (e.g., 'System.String'); simple names are also accepted")] string typeName,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Include public members (default: true)")] bool includePublic = true,
-        [Description("Include non-public members (default: false)")] bool includeNonPublic = false,
-        [Description("Include static members (default: true)")] bool includeStatic = true,
-        [Description("Include instance members (default: true)")] bool includeInstance = true,
-        [Description("Case sensitive type/member matching (default: false)")] bool caseSensitive = false,
-        [Description("Filter by name contains (optional)")] string? nameContains = null,
-        [Description("Filter by attribute type contains (optional)")] string? hasAttributeContains = null,
-        [Description("Items to skip (paging)")] int? skip = null,
-        [Description("Items to take (paging)")] int? take = null,
-        [Description("Sort by: name|access (default: name)")] string sortBy = "name",
-        [Description("Sort order: asc|desc (default: asc)")] string sortOrder = "asc",
-        [Description("Maximum items to return (overrides take)")] int? maxItems = null,
-        [Description("Continuation token for paging")] string? continuationToken = null,
-        [Description("Bypass cache for this request")] bool noCache = false,
-        RequestContext<CallToolRequestParams>? context = null)
-    {
-        var elicitation = ElicitationContext.From(context);
-        typeName = Elicitation.ApplyTypeChoice(elicitation, typeName);
-        try
-        {
-            var target = AssemblyScope.ResolveTarget(handles, assemblyPath, assemblyHandle);
-            if (target.Error != null)
-                return target.Error;
-            assemblyPath = target.Path;
-            var assemblyStamp = CacheKeyHelper.AssemblyStamp(assemblyPath);
-            var saltSeed = CacheKeyHelper.Build(
-                "member.events.salt",
-                assemblyStamp, typeName, includePublic, includeNonPublic, includeStatic, includeInstance,
-                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder);
-            if (!PageRequest.TryCreate(
-                runtimeOptions, "get_type_events", saltSeed, maxItems, continuationToken,
-                out var paging, out var pagingError, skip: skip, take: take))
-                return pagingError!;
-
-            var cacheKey = CacheKeyHelper.Build(
-                "member.events",
-                assemblyStamp, typeName, includePublic, includeNonPublic, includeStatic, includeInstance,
-                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder, paging.PageSize, paging.Offset);
-
-            return middleware.Execute(cacheKey, () =>
-            {
-                var options = new MemberFilterOptions
-                {
-                    IncludePublic = includePublic,
-                    IncludeNonPublic = includeNonPublic,
-                    IncludeStatic = includeStatic,
-                    IncludeInstance = includeInstance,
-                    CaseSensitive = caseSensitive,
-                    NameContains = nameContains,
-                    HasAttributeContains = hasAttributeContains,
-                    SortBy = sortBy,
-                    SortOrder = sortOrder
-                };
-
-                Sherlock.MCP.Runtime.Contracts.Common.PagedResult<EventDetails> page;
-                try
-                {
-                    page = memberAnalysisService.GetEventsPage(assemblyPath, typeName, options, paging.Offset, paging.PageSize);
-                }
-                catch (ArgumentException)
-                {
-                    return ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
-                }
-
-                var pageItems = page.Items;
-                var nextToken = paging.NextToken(pageItems.Length, page.Total);
-
-                var result = new
-                {
-                    typeName,
-                    assemblyPath,
-                    total = page.Total,
-                    count = pageItems.Length,
-                    nextToken,
-                    events = pageItems.Select(e => new
-                    {
-                        name = e.Name,
-                        signature = e.Signature,
-                        eventHandlerTypeName = e.EventHandlerTypeName,
-                        accessModifier = e.AccessModifier,
-                        isStatic = e.IsStatic,
-                        isVirtual = e.IsVirtual,
-                        isAbstract = e.IsAbstract,
-                        isSealed = e.IsSealed,
-                        isOverride = e.IsOverride,
-                        addMethodAccessModifier = e.AddMethodAccessModifier,
-                        removeMethodAccessModifier = e.RemoveMethodAccessModifier,
-                        attributes = e.CustomAttributes
-                    }).ToArray()
-                };
-
-                var envelope = JsonHelpers.Envelope("member.events", result);
-                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_type_events") ?? envelope;
-            }, noCache);
-        }
-        catch (AmbiguousTypeNameException ex)
-        {
-            return Elicitation.AmbiguousType(elicitation, ex);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return ToolErrors.FromException(ex, "analyze events");
-        }
-    }
-
-    [McpServerTool(Title = "Get Type Constructors", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Deprecated: use get_type_members with kinds=constructor. Gets constructors from a type with filtering and pagination. Returns parameter info and access modifiers. Most types have few constructors - use maxItems=30.")]
-    public static string GetTypeConstructors(
-        IMemberAnalysisService memberAnalysisService,
-        IInspectionContextProvider contexts,
-        ToolMiddleware middleware,
-        RuntimeOptions runtimeOptions,
-        IAssemblyHandleRegistry handles,
-        [Description("Type name to analyze. Prefer full name (e.g., 'System.String'); simple names are also accepted")] string typeName,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Include public members (default: true)")] bool includePublic = true,
-        [Description("Include non-public members (default: false)")] bool includeNonPublic = false,
-        [Description("Include static members (default: true)")] bool includeStatic = true,
-        [Description("Include instance members (default: true)")] bool includeInstance = true,
-        [Description("Case sensitive type/member matching (default: false)")] bool caseSensitive = false,
-        [Description("Filter by name contains (optional)")] string? nameContains = null,
-        [Description("Filter by attribute type contains (optional)")] string? hasAttributeContains = null,
-        [Description("Items to skip (paging)")] int? skip = null,
-        [Description("Items to take (paging)")] int? take = null,
-        [Description("Sort by: name|access (default: name)")] string sortBy = "name",
-        [Description("Sort order: asc|desc (default: asc)")] string sortOrder = "asc",
-        [Description("Maximum items to return (overrides take)")] int? maxItems = null,
-        [Description("Continuation token for paging")] string? continuationToken = null,
-        [Description("Bypass cache for this request")] bool noCache = false,
-        RequestContext<CallToolRequestParams>? context = null)
-    {
-        var elicitation = ElicitationContext.From(context);
-        typeName = Elicitation.ApplyTypeChoice(elicitation, typeName);
-        try
-        {
-            var target = AssemblyScope.ResolveTarget(handles, assemblyPath, assemblyHandle);
-            if (target.Error != null)
-                return target.Error;
-            assemblyPath = target.Path;
-
-            var assemblyStamp = CacheKeyHelper.AssemblyStamp(assemblyPath);
-            var saltSeed = CacheKeyHelper.Build(
-                "member.constructors.salt",
-                assemblyStamp, typeName, includePublic, includeNonPublic, includeStatic, includeInstance,
-                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder);
-            if (!PageRequest.TryCreate(
-                runtimeOptions, "get_type_constructors", saltSeed, maxItems, continuationToken,
-                out var paging, out var pagingError, skip: skip, take: take))
-                return pagingError!;
-
-            var cacheKey = CacheKeyHelper.Build(
-                "member.constructors",
-                assemblyStamp, typeName, includePublic, includeNonPublic, includeStatic, includeInstance,
-                caseSensitive, nameContains, hasAttributeContains, sortBy, sortOrder, paging.PageSize, paging.Offset);
-
-            return middleware.Execute(cacheKey, () =>
-            {
-                var options = new MemberFilterOptions
-                {
-                    IncludePublic = includePublic,
-                    IncludeNonPublic = includeNonPublic,
-                    IncludeStatic = includeStatic,
-                    IncludeInstance = includeInstance,
-                    CaseSensitive = caseSensitive,
-                    NameContains = nameContains,
-                    HasAttributeContains = hasAttributeContains,
-                    SortBy = sortBy,
-                    SortOrder = sortOrder
-                };
-
-                Sherlock.MCP.Runtime.Contracts.Common.PagedResult<ConstructorDetails> page;
-                try
-                {
-                    page = memberAnalysisService.GetConstructorsPage(assemblyPath, typeName, options, paging.Offset, paging.PageSize);
-                }
-                catch (ArgumentException)
-                {
-                    return ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
-                }
-
-                var pageItems = page.Items;
-                var nextToken = paging.NextToken(pageItems.Length, page.Total);
-
-                var result = new
-                {
-                    typeName,
-                    assemblyPath,
-                    total = page.Total,
-                    count = pageItems.Length,
-                    nextToken,
-                    constructors = pageItems.Select(c => new
-                    {
-                        signature = c.Signature,
-                        accessModifier = c.AccessModifier,
-                        isStatic = c.IsStatic,
-                        parameters = c.Parameters.Select(p => new
-                        {
-                            name = p.Name,
-                            typeName = p.TypeName,
-                            defaultValue = p.DefaultValue,
-                            isOptional = p.IsOptional,
-                            isOut = p.IsOut,
-                            isRef = p.IsRef,
-                            isIn = p.IsIn,
-                            isParams = p.IsParams
-                        }).ToArray()
-                    }).ToArray()
-                };
-
-                var envelope = JsonHelpers.Envelope("member.constructors", result);
-                return ResponseSizeHelper.ValidateEnvelopeSize(envelope, "get_type_constructors") ?? envelope;
-            }, noCache);
-        }
-        catch (AmbiguousTypeNameException ex)
-        {
-            return Elicitation.AmbiguousType(elicitation, ex);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return ToolErrors.FromException(ex, "analyze constructors");
-        }
-    }
-
-    [McpServerTool(Title = "Get All Type Members", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Deprecated: use get_type_members with projection='full' (filter with kinds / nameContains). Gets ALL members (methods, properties, fields, events, constructors) in one call. WARNING: Can produce very large responses for complex types.")]
-    public static string GetAllTypeMembers(
-        IMemberAnalysisService memberAnalysisService,
-        IInspectionContextProvider contexts,
-        ToolMiddleware middleware,
-        IAssemblyHandleRegistry handles,
-        [Description("Type name to analyze. Prefer full name (e.g., 'System.String'); simple names are also accepted")] string typeName,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Include public members (default: true)")] bool includePublic = true,
-        [Description("Include non-public members (default: false)")] bool includeNonPublic = false,
-        [Description("Include static members (default: true)")] bool includeStatic = true,
-        [Description("Include instance members (default: true)")] bool includeInstance = true,
-        [Description("Bypass cache for this request")] bool noCache = false,
-        RequestContext<CallToolRequestParams>? context = null)
-    {
-        var elicitation = ElicitationContext.From(context);
-        typeName = Elicitation.ApplyTypeChoice(elicitation, typeName);
-        try
-        {
-            var target = AssemblyScope.ResolveTarget(handles, assemblyPath, assemblyHandle);
-            if (target.Error != null)
-                return target.Error;
-            assemblyPath = target.Path;
-
-            var cacheKey = CacheKeyHelper.Build(
-                "member.all",
-                CacheKeyHelper.AssemblyStamp(assemblyPath), typeName, includePublic, includeNonPublic, includeStatic, includeInstance);
-
-            return middleware.Execute(cacheKey, () =>
-            {
-                var options = new MemberFilterOptions
-                {
-                    IncludePublic = includePublic,
-                    IncludeNonPublic = includeNonPublic,
-                    IncludeStatic = includeStatic,
-                    IncludeInstance = includeInstance
-                };
-
-                MethodDetails[] methods;
-                PropertyDetails[] properties;
-                FieldDetails[] fields;
-                EventDetails[] events;
-                ConstructorDetails[] constructors;
-                try
-                {
-                    methods = memberAnalysisService.GetMethods(assemblyPath, typeName, options);
-                    properties = memberAnalysisService.GetProperties(assemblyPath, typeName, options);
-                    fields = memberAnalysisService.GetFields(assemblyPath, typeName, options);
-                    events = memberAnalysisService.GetEvents(assemblyPath, typeName, options);
-                    constructors = memberAnalysisService.GetConstructors(assemblyPath, typeName, options);
-                }
-                catch (ArgumentException)
-                {
-                    return ToolErrors.TypeNotFound(contexts, assemblyPath, typeName);
-                }
-
-                var result = new
-                {
-                    typeName,
-                    assemblyPath,
-                    memberCounts = new
-                    {
-                        methods = methods.Length,
-                        properties = properties.Length,
-                        fields = fields.Length,
-                        events = events.Length,
-                        constructors = constructors.Length,
-                        total = methods.Length + properties.Length + fields.Length + events.Length + constructors.Length
-                    },
-                    methods = methods.Select(m => new
-                    {
-                        name = m.Name,
-                        signature = m.Signature,
-                        accessModifier = m.AccessModifier,
-                        isStatic = m.IsStatic,
-                        returnType = m.ReturnTypeName,
-                        parameterCount = m.Parameters.Length,
-                        attributes = m.CustomAttributes
-                    }).ToArray(),
-                    properties = properties.Select(p => new
-                    {
-                        name = p.Name,
-                        signature = p.Signature,
-                        accessModifier = p.AccessModifier,
-                        isStatic = p.IsStatic,
-                        typeName = p.TypeName,
-                        canRead = p.CanRead,
-                        canWrite = p.CanWrite,
-                        isIndexer = p.IsIndexer,
-                        attributes = p.CustomAttributes
-                    }).ToArray(),
-                    fields = fields.Select(f => new
-                    {
-                        name = f.Name,
-                        signature = f.Signature,
-                        accessModifier = f.AccessModifier,
-                        isStatic = f.IsStatic,
-                        typeName = f.TypeName,
-                        isConst = f.IsConst,
-                        isReadOnly = f.IsReadOnly,
-                        constantValue = f.ConstantValue,
-                        attributes = f.CustomAttributes
-                    }).ToArray(),
-                    events = events.Select(e => new
-                    {
-                        name = e.Name,
-                        signature = e.Signature,
-                        accessModifier = e.AccessModifier,
-                        isStatic = e.IsStatic,
-                        eventHandlerTypeName = e.EventHandlerTypeName,
-                        attributes = e.CustomAttributes
-                    }).ToArray(),
-                    constructors = constructors.Select(c => new
-                    {
-                        signature = c.Signature,
-                        accessModifier = c.AccessModifier,
-                        isStatic = c.IsStatic,
-                        parameterCount = c.Parameters.Length,
-                        attributes = c.CustomAttributes,
-                        parameters = c.Parameters.Select(p => new { p.Name, p.TypeName, p.IsOptional, p.DefaultValue, attributes = p.CustomAttributes }).ToArray()
-                    }).ToArray()
-                };
-                var envelope = JsonHelpers.Envelope("member.all", result);
-                return ResponseSizeHelper.ValidateSerializedSize(envelope, "get_all_type_members") ?? envelope;
-            }, noCache);
-        }
-        catch (AmbiguousTypeNameException ex)
-        {
-            return Elicitation.AmbiguousType(elicitation, ex);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return ToolErrors.FromException(ex, "analyze all members");
-        }
     }
 }

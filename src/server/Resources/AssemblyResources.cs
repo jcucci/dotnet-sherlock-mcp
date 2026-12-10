@@ -2,6 +2,7 @@ using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Sherlock.MCP.Runtime;
+using Sherlock.MCP.Server.Middleware;
 using Sherlock.MCP.Server.Shared;
 using System.ComponentModel;
 
@@ -12,22 +13,34 @@ public static class AssemblyResources
 {
     [McpServerResource(UriTemplate = ResourceUris.TypeTemplate, Name = "type_info", Title = "Type Info", MimeType = ResourceUris.JsonMimeType)]
     [Description("Metadata for a single type (accessibility, inheritance, interfaces, member counts) - the same payload as get_type_info. path is the percent-encoded absolute assembly path; fullName is the percent-encoded type name.")]
-    public static string ReadType(ITypeAnalysisService typeAnalysis, string path, string fullName)
+    public static string ReadType(ITypeAnalysisService typeAnalysis, ToolMiddleware middleware, string path, string fullName)
     {
         EnsureAssemblyExists(path);
-        var info = LoadTypeInfo(typeAnalysis, path, fullName)
-            ?? throw new McpProtocolException($"Type '{fullName}' not found in assembly '{path}'", McpErrorCode.InvalidParams);
-        return JsonHelpers.Envelope("type.info", info);
+        var cacheKey = CacheKeyHelper.Build("type.info", CacheKeyHelper.AssemblyStamp(path), fullName);
+        var result = middleware.Execute(cacheKey, () =>
+        {
+            var info = LoadTypeInfo(typeAnalysis, path, fullName)
+                ?? throw new McpProtocolException($"Type '{fullName}' not found in assembly '{path}'", McpErrorCode.InvalidParams);
+            var envelope = JsonHelpers.Envelope("type.info", info, ToolHints.ForType(info));
+            if (ResponseSizeHelper.ValidateSerializedSize(envelope, "get_type_info") is not null)
+                throw new McpProtocolException($"Type info for '{fullName}' in assembly '{path}' exceeds the maximum response size.", McpErrorCode.InternalError);
+            return (ToolResponse)envelope;
+        });
+        return result.Content.OfType<TextContentBlock>().Single().Text;
     }
 
     [McpServerResource(UriTemplate = ResourceUris.DocsTemplate, Name = "xml_docs", Title = "XML Docs", MimeType = ResourceUris.JsonMimeType)]
     [Description("XML documentation for a documentation id (e.g. 'T:Ns.Type', 'M:Ns.Type.Method(System.String)') read from the .xml file next to the assembly. path is the percent-encoded absolute assembly path; memberId is the percent-encoded documentation id.")]
-    public static string ReadDocs(IXmlDocService xmlDocs, string path, string memberId)
+    public static string ReadDocs(IXmlDocService xmlDocs, ToolMiddleware middleware, string path, string memberId)
     {
         EnsureAssemblyExists(path);
-        var docs = xmlDocs.GetXmlDocsById(path, memberId)
-            ?? throw new McpProtocolException($"No XML docs found for '{memberId}' in assembly '{path}'", McpErrorCode.InvalidParams);
-        return JsonHelpers.Envelope("xml.member", new { id = memberId, docs });
+        var cacheKey = CacheKeyHelper.Build("resource.xml.docs", CacheKeyHelper.XmlDocStamp(path), memberId);
+        return middleware.Execute(cacheKey, () =>
+        {
+            var docs = xmlDocs.GetXmlDocsById(path, memberId)
+                ?? throw new McpProtocolException($"No XML docs found for '{memberId}' in assembly '{path}'", McpErrorCode.InvalidParams);
+            return JsonHelpers.Envelope("xml.member", new { id = memberId, docs });
+        });
     }
 
     private static Runtime.Contracts.TypeAnalysis.TypeInfo? LoadTypeInfo(ITypeAnalysisService typeAnalysis, string path, string fullName)

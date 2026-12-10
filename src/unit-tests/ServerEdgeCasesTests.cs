@@ -129,25 +129,21 @@ public class ServerEdgeCasesTests
         var searchFirst = SearchTools.SearchMembers(search, middleware, options, TestHandles.Registry, "Method", assemblyPath: TestAssemblyPath).Text();
         var membersFirst = MemberAnalysisTools.GetTypeMembers(members, contexts, middleware, options, TestHandles.Registry, SampleType, assemblyPath: TestAssemblyPath).Text();
         var typesFirst = TypeAnalysisTools.GetTypesFromAssembly(types, middleware, options, TestHandles.Registry, assemblyPath: TestAssemblyPath).Text();
-        var analyzeTypeFirst = ReflectionTools.AnalyzeType(contexts, middleware, options, TestHandles.Registry, SampleType, assemblyPath: TestAssemblyPath);
 
         Assert.Equal(2, JsonElement.Parse(searchFirst).GetProperty("data").GetProperty("count").GetInt32());
         Assert.Equal(2, JsonElement.Parse(membersFirst).GetProperty("data").GetProperty("count").GetInt32());
         Assert.Equal(2, JsonElement.Parse(typesFirst).GetProperty("data").GetProperty("returnedTypeCount").GetInt32());
-        Assert.Equal(2, TotalAnalyzeTypeMembers(analyzeTypeFirst));
 
         options.DefaultMaxItems = 4;
         var searchSecond = SearchTools.SearchMembers(search, middleware, options, TestHandles.Registry, "Method", assemblyPath: TestAssemblyPath).Text();
         var membersSecond = MemberAnalysisTools.GetTypeMembers(members, contexts, middleware, options, TestHandles.Registry, SampleType, assemblyPath: TestAssemblyPath).Text();
         var typesSecond = TypeAnalysisTools.GetTypesFromAssembly(types, middleware, options, TestHandles.Registry, assemblyPath: TestAssemblyPath).Text();
-        var analyzeTypeSecond = ReflectionTools.AnalyzeType(contexts, middleware, options, TestHandles.Registry, SampleType, assemblyPath: TestAssemblyPath);
 
         Assert.Equal(4, JsonElement.Parse(searchSecond).GetProperty("data").GetProperty("count").GetInt32());
         Assert.Equal(4, JsonElement.Parse(membersSecond).GetProperty("data").GetProperty("count").GetInt32());
         Assert.Equal(4, JsonElement.Parse(typesSecond).GetProperty("data").GetProperty("returnedTypeCount").GetInt32());
-        Assert.Equal(4, TotalAnalyzeTypeMembers(analyzeTypeSecond));
         Assert.Equal(0, cache.Hits);
-        Assert.Equal(8, cache.Sets);
+        Assert.Equal(6, cache.Sets);
     }
 
     [Fact]
@@ -169,28 +165,28 @@ public class ServerEdgeCasesTests
         AssertInvalidToken(ReverseLookupTools.FindReferencesTo(throwingReverse, throwingIl, middleware, options, TestHandles.Registry, "String", assemblyPath: TestAssemblyPath, continuationToken: "bad").Text());
         AssertInvalidToken(TypeAnalysisTools.GetTypesFromAssembly(throwingTypes, middleware, options, TestHandles.Registry, assemblyPath: TestAssemblyPath, continuationToken: "bad").Text());
         AssertInvalidToken(ReflectionTools.AnalyzeAssembly(throwingContexts, middleware, options, TestHandles.Registry, assemblyPath: TestAssemblyPath, continuationToken: "bad"));
-        AssertInvalidToken(ReflectionTools.AnalyzeType(throwingContexts, middleware, options, TestHandles.Registry, SampleType, assemblyPath: TestAssemblyPath, continuationToken: "bad"));
 
         Assert.Equal(0, cache.Sets);
         Assert.Equal(0, cache.Hits);
     }
 
     [Fact]
-    public void AnalyzeType_ChangingMemberFlags_InvalidatesContinuationToken()
+    public void GetTypeMembers_ChangingKinds_InvalidatesContinuationToken()
     {
         var options = new RuntimeOptions();
         var contexts = new SharedInspectionContextProvider(options);
-        var page1 = ReflectionTools.AnalyzeType(
-            contexts, TestMiddleware.Fresh, options, TestHandles.Registry,
-            SampleType, assemblyPath: TestAssemblyPath, maxItems: 1, includeMethods: true);
+        var members = new MemberAnalysisService(contexts);
+        var page1 = MemberAnalysisTools.GetTypeMembers(
+            members, contexts, TestMiddleware.Fresh, options, TestHandles.Registry,
+            SampleType, assemblyPath: TestAssemblyPath, kinds: "method,property", maxItems: 1).Text();
         var token = JsonElement.Parse(page1).GetProperty("data").GetProperty("nextToken").GetString();
         Assert.False(string.IsNullOrEmpty(token));
 
-        var page2WithDifferentFlags = ReflectionTools.AnalyzeType(
-            contexts, TestMiddleware.Fresh, options, TestHandles.Registry,
-            SampleType, assemblyPath: TestAssemblyPath, maxItems: 1, continuationToken: token, includeMethods: false);
+        var page2WithDifferentKinds = MemberAnalysisTools.GetTypeMembers(
+            members, contexts, TestMiddleware.Fresh, options, TestHandles.Registry,
+            SampleType, assemblyPath: TestAssemblyPath, kinds: "property", maxItems: 1, continuationToken: token).Text();
 
-        AssertInvalidToken(page2WithDifferentFlags);
+        AssertInvalidToken(page2WithDifferentKinds);
     }
 
     [Fact]
@@ -259,23 +255,21 @@ public class ServerEdgeCasesTests
         var options = new RuntimeOptions();
 
         // Default (50): tuned per-tool values
-        Assert.Equal(25, options.GetMaxItemsForTool("get_type_methods"));
+        Assert.Equal(25, options.GetMaxItemsForTool("find_references_to"));
         Assert.Equal(50, options.GetMaxItemsForTool("get_type_members"));
-        Assert.Equal(75, options.GetMaxItemsForTool("get_type_fields"));
         Assert.Equal(100, options.GetMaxItemsForTool("compare_api_surface"));
         Assert.Equal(50, options.GetMaxItemsForTool("find_endpoints"));
 
         // Decreased (< 50): capped at DefaultMaxItems
         options.DefaultMaxItems = 20;
-        Assert.Equal(20, options.GetMaxItemsForTool("get_type_methods"));
+        Assert.Equal(20, options.GetMaxItemsForTool("find_references_to"));
         Assert.Equal(20, options.GetMaxItemsForTool("compare_api_surface"));
         Assert.Equal(20, options.GetMaxItemsForTool("find_endpoints"));
 
         // Increased moderately (60): raises smaller tool defaults without shrinking larger ones
         options.DefaultMaxItems = 60;
-        Assert.Equal(60, options.GetMaxItemsForTool("get_type_methods"));
+        Assert.Equal(60, options.GetMaxItemsForTool("find_references_to"));
         Assert.Equal(60, options.GetMaxItemsForTool("get_type_members"));
-        Assert.Equal(75, options.GetMaxItemsForTool("get_type_fields"));
         Assert.Equal(100, options.GetMaxItemsForTool("compare_api_surface"));
         Assert.Equal(60, options.GetMaxItemsForTool("find_endpoints"));
 
@@ -484,10 +478,10 @@ public class ServerEdgeCasesTests
 
     private sealed class ThrowingIlAnalysisService : IIlAnalysisService
     {
-        public MethodCallsResult? GetMethodCalls(string assemblyPath, string typeName, string methodName, IlAnalysisOptions options, CancellationToken cancellationToken = default) =>
+        public MethodCallsResult? GetMethodCalls(string assemblyPath, string typeName, string methodName, IlAnalysisOptions options, IReadOnlyList<string>? additionalSearchDirectories = null, CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("Scan must not run on invalid continuation token");
 
-        public CallGraph? GetCallGraph(string assemblyPath, string typeName, string methodName, IlAnalysisOptions options, int depth, int maxNodes, CancellationToken cancellationToken = default) =>
+        public CallGraph? GetCallGraph(string assemblyPath, string typeName, string methodName, IlAnalysisOptions options, int depth, int maxNodes, IReadOnlyList<string>? additionalSearchDirectories = null, CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("Scan must not run on invalid continuation token");
 
         public InboundCallersResult FindInboundCallers(string[] assemblyPaths, string typeName, ReverseLookupOptions options, IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default) =>
@@ -497,15 +491,15 @@ public class ServerEdgeCasesTests
     private sealed class ThrowingTypeAnalysisService : ITypeAnalysisService
     {
         public TypeAnalysisInfo GetTypeInfo(Type type) => throw new InvalidOperationException("Scan must not run");
-        public TypeAnalysisInfo? GetTypeInfo(string assemblyPath, string typeName) => throw new InvalidOperationException("Scan must not run");
+        public TypeAnalysisInfo? GetTypeInfo(string assemblyPath, string typeName, IReadOnlyList<string>? additionalSearchDirectories = null) => throw new InvalidOperationException("Scan must not run");
         public TypeAnalysisHierarchy GetTypeHierarchy(Type type) => throw new InvalidOperationException("Scan must not run");
-        public TypeAnalysisHierarchy? GetTypeHierarchy(string assemblyPath, string typeName) => throw new InvalidOperationException("Scan must not run");
+        public TypeAnalysisHierarchy? GetTypeHierarchy(string assemblyPath, string typeName, IReadOnlyList<string>? additionalSearchDirectories = null) => throw new InvalidOperationException("Scan must not run");
         public TypeAnalysisGenericTypeInfo GetGenericTypeInfo(Type type) => throw new InvalidOperationException("Scan must not run");
-        public TypeAnalysisGenericTypeInfo? GetGenericTypeInfo(string assemblyPath, string typeName) => throw new InvalidOperationException("Scan must not run");
+        public TypeAnalysisGenericTypeInfo? GetGenericTypeInfo(string assemblyPath, string typeName, IReadOnlyList<string>? additionalSearchDirectories = null) => throw new InvalidOperationException("Scan must not run");
         public TypeAnalysisAttributeInfo[] GetTypeAttributes(Type type) => throw new InvalidOperationException("Scan must not run");
-        public (string TypeFullName, TypeAnalysisAttributeInfo[] Attributes)? GetTypeAttributes(string assemblyPath, string typeName) => throw new InvalidOperationException("Scan must not run");
+        public (string TypeFullName, TypeAnalysisAttributeInfo[] Attributes)? GetTypeAttributes(string assemblyPath, string typeName, IReadOnlyList<string>? additionalSearchDirectories = null) => throw new InvalidOperationException("Scan must not run");
         public TypeAnalysisInfo[] GetNestedTypes(Type parentType) => throw new InvalidOperationException("Scan must not run");
-        public (string TypeFullName, TypeAnalysisInfo[] NestedTypes)? GetNestedTypes(string assemblyPath, string typeName) => throw new InvalidOperationException("Scan must not run");
+        public (string TypeFullName, TypeAnalysisInfo[] NestedTypes)? GetNestedTypes(string assemblyPath, string typeName, IReadOnlyList<string>? additionalSearchDirectories = null) => throw new InvalidOperationException("Scan must not run");
         public TypeAnalysisInfo[] GetTypesFromAssembly(string assemblyPath, IReadOnlyList<string>? additionalSearchDirectories = null) =>
             throw new InvalidOperationException("Scan must not run on invalid continuation token");
         public Sherlock.MCP.Runtime.Contracts.Common.PagedResult<TypeSummary> GetTypeSummariesPage(string assemblyPath, int offset, int pageSize, IReadOnlyList<string>? additionalSearchDirectories = null) =>
@@ -523,15 +517,15 @@ public class ServerEdgeCasesTests
     private sealed class StubTypeAnalysisService(TypeAnalysisInfo info) : ITypeAnalysisService
     {
         public TypeAnalysisInfo GetTypeInfo(Type type) => info;
-        public TypeAnalysisInfo? GetTypeInfo(string assemblyPath, string typeName) => info;
+        public TypeAnalysisInfo? GetTypeInfo(string assemblyPath, string typeName, IReadOnlyList<string>? additionalSearchDirectories = null) => info;
         public TypeAnalysisHierarchy GetTypeHierarchy(Type type) => throw new NotImplementedException();
-        public TypeAnalysisHierarchy? GetTypeHierarchy(string assemblyPath, string typeName) => null;
+        public TypeAnalysisHierarchy? GetTypeHierarchy(string assemblyPath, string typeName, IReadOnlyList<string>? additionalSearchDirectories = null) => null;
         public TypeAnalysisGenericTypeInfo GetGenericTypeInfo(Type type) => throw new NotImplementedException();
-        public TypeAnalysisGenericTypeInfo? GetGenericTypeInfo(string assemblyPath, string typeName) => null;
+        public TypeAnalysisGenericTypeInfo? GetGenericTypeInfo(string assemblyPath, string typeName, IReadOnlyList<string>? additionalSearchDirectories = null) => null;
         public TypeAnalysisAttributeInfo[] GetTypeAttributes(Type type) => [];
-        public (string TypeFullName, TypeAnalysisAttributeInfo[] Attributes)? GetTypeAttributes(string assemblyPath, string typeName) => null;
+        public (string TypeFullName, TypeAnalysisAttributeInfo[] Attributes)? GetTypeAttributes(string assemblyPath, string typeName, IReadOnlyList<string>? additionalSearchDirectories = null) => null;
         public TypeAnalysisInfo[] GetNestedTypes(Type parentType) => [];
-        public (string TypeFullName, TypeAnalysisInfo[] NestedTypes)? GetNestedTypes(string assemblyPath, string typeName) => null;
+        public (string TypeFullName, TypeAnalysisInfo[] NestedTypes)? GetNestedTypes(string assemblyPath, string typeName, IReadOnlyList<string>? additionalSearchDirectories = null) => null;
         public TypeAnalysisInfo[] GetTypesFromAssembly(string assemblyPath, IReadOnlyList<string>? additionalSearchDirectories = null) => [info];
         public Sherlock.MCP.Runtime.Contracts.Common.PagedResult<TypeSummary> GetTypeSummariesPage(string assemblyPath, int offset, int pageSize, IReadOnlyList<string>? additionalSearchDirectories = null) =>
             new(1, [new TypeSummary(info.FullName, info.Namespace, info.Kind, info.MetadataName, info.UnionCases != null ? true : null, info.ClosedDerivedTypes != null ? true : null)]);
@@ -549,8 +543,8 @@ public class ServerEdgeCasesTests
 
     private sealed class StubIlAnalysisService(CallGraph graph) : IIlAnalysisService
     {
-        public MethodCallsResult? GetMethodCalls(string assemblyPath, string typeName, string methodName, IlAnalysisOptions options, CancellationToken cancellationToken = default) => null;
-        public CallGraph? GetCallGraph(string assemblyPath, string typeName, string methodName, IlAnalysisOptions options, int depth, int maxNodes, CancellationToken cancellationToken = default) => graph;
+        public MethodCallsResult? GetMethodCalls(string assemblyPath, string typeName, string methodName, IlAnalysisOptions options, IReadOnlyList<string>? additionalSearchDirectories = null, CancellationToken cancellationToken = default) => null;
+        public CallGraph? GetCallGraph(string assemblyPath, string typeName, string methodName, IlAnalysisOptions options, int depth, int maxNodes, IReadOnlyList<string>? additionalSearchDirectories = null, CancellationToken cancellationToken = default) => graph;
         public InboundCallersResult FindInboundCallers(string[] assemblyPaths, string typeName, ReverseLookupOptions options, IProgress<ScanProgress>? progress = null, CancellationToken cancellationToken = default) => new([], false);
     }
 }

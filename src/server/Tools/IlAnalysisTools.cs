@@ -61,6 +61,10 @@ public static class IlAnalysisTools
                 return ToolResponse.Result(JsonHelpers.Error("InvalidArgument", "depth > 1 requires format='mermaid'"));
             maxNodes = Math.Clamp(maxNodes, 1, Mermaid.MaxNodesLimit);
 
+            var scope = DependencyScope.Build(assemblyPath, target.AdditionalAssemblies);
+            if (scope.Error != null)
+                return ToolResponse.Result(scope.Error);
+
             var options = new IlAnalysisOptions(CaseSensitive: caseSensitive, IncludeNonPublic: includeNonPublic);
             var notFound = () => JsonHelpers.ErrorWithGuidance(
                 "MethodNotFound",
@@ -72,21 +76,21 @@ public static class IlAnalysisTools
             {
                 var graphKey = CacheKeyHelper.Build(
                     "il.methodCalls.mermaid",
-                    CacheKeyHelper.AssemblyStamp(assemblyPath), typeName, methodName, caseSensitive, includeNonPublic, depth, maxNodes);
+                    scope.Stamp, typeName, methodName, caseSensitive, includeNonPublic, depth, maxNodes);
                 return middleware.Execute(graphKey, () =>
                 {
-                    var graph = ilAnalysis.GetCallGraph(assemblyPath, typeName, methodName, options, depth, maxNodes, cancellationToken);
+                    var graph = ilAnalysis.GetCallGraph(assemblyPath, typeName, methodName, options, depth, maxNodes, scope.SearchDirectories, cancellationToken);
                     return (ToolResponse)(graph == null ? notFound() : CallGraphDiagram(graph, maxNodes));
                 }, noCache);
             }
 
             var cacheKey = CacheKeyHelper.Build(
                 "il.methodCalls",
-                CacheKeyHelper.AssemblyStamp(assemblyPath), typeName, methodName, caseSensitive, includeNonPublic, normalizedProjection);
+                scope.Stamp, typeName, methodName, caseSensitive, includeNonPublic, normalizedProjection);
 
             return middleware.Execute(cacheKey, () =>
             {
-                var analysis = ilAnalysis.GetMethodCalls(assemblyPath, typeName, methodName, options, cancellationToken);
+                var analysis = ilAnalysis.GetMethodCalls(assemblyPath, typeName, methodName, options, scope.SearchDirectories, cancellationToken);
                 if (analysis == null) return (ToolResponse)notFound();
 
                 object result = normalizedProjection == "summary"

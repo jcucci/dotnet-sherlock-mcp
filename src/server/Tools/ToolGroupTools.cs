@@ -1,6 +1,7 @@
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Sherlock.MCP.Runtime;
+using Sherlock.MCP.Server.Schemas;
 using Sherlock.MCP.Server.Shared;
 using System.ComponentModel;
 using System.Text.Json;
@@ -13,17 +14,17 @@ public static class ToolGroupTools
     private const string LoadNote =
         "The loaded tools now appear in tools/list. If your client does not show them (it may not refresh its tool list), call them through invoke_tool with the name and arguments listed here.";
 
-    [McpServerTool(Title = "Load Tools", ReadOnly = false, Destructive = false, OpenWorld = false, Idempotent = true)]
-    [Description("Loads optional tool groups that the core profile leaves out. Call with no arguments to list every group, its tools and whether it is loaded; pass groups to add them to tools/list. Groups: 'frameworks' (ASP.NET Core endpoints, dependency-injection registrations, EF Core entities, MediatR handlers), 'project' (solution/project structure, package references, the restored NuGet package graph, deps.json), 'metadata' (assembly-wide type listing, generic parameters and constraints, nested types, type/member/parameter attributes), 'decompile' (decompile a whole type), 'config' (server runtime options), 'legacy' (deprecated per-kind member listings). Loaded tools can always be called through invoke_tool, even if the client does not refresh its tool list.")]
-    public static string LoadTools(
+    [McpServerTool(Title = "Load Tools", ReadOnly = false, Destructive = false, OpenWorld = false, Idempotent = true, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<LoadToolsData>))]
+    [Description("Loads optional tool groups that the core profile leaves out. Call with no arguments to list every group, its tools and whether it is loaded; pass groups to add them to tools/list. Groups: 'frameworks' (ASP.NET Core endpoints, dependency-injection registrations, EF Core entities, MediatR handlers), 'project' (solution/project structure, package references, the restored NuGet package graph, deps.json), 'metadata' (assembly-wide type listing, generic parameters and constraints, nested types, type/member/parameter attributes), 'decompile' (decompile a whole type), 'config' (server runtime options). Loaded tools can always be called through invoke_tool, even if the client does not refresh its tool list.")]
+    public static CallToolResult LoadTools(
         ToolGroupRegistry registry,
         [Description("Groups to load (e.g. ['frameworks']). Omit to list the available groups.")] string[]? groups = null,
         RequestContext<CallToolRequestParams>? context = null) =>
-        groups is not { Length: > 0 }
+        ToolResponse.Result(groups is not { Length: > 0 }
             ? ListGroups(registry)
-            : Load(registry, groups, context?.Server.ServerOptions.ToolCollection);
+            : Load(registry, groups, context?.Server.ServerOptions.ToolCollection));
 
-    [McpServerTool(Title = "Invoke Tool", Destructive = false, OpenWorld = true)]
+    [McpServerTool(Title = "Invoke Tool", Destructive = false, OpenWorld = true, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<JsonElement>))]
     [Description("Calls any loaded Sherlock tool by name, for clients that do not refresh their tool list after load_tools. Pass the tool's wire name (e.g. 'find_endpoints') and its arguments object exactly as you would call it directly; the result is the tool's own result. Tools in a group that is not loaded yet return ToolNotLoaded naming the group to load.")]
     public static async Task<CallToolResult> InvokeTool(
         [Description("Wire name of the tool to call (snake_case, e.g. 'get_package_graph')")] string name,
@@ -51,7 +52,7 @@ public static class ToolGroupTools
         };
 
         var result = await tool.InvokeAsync(request, cancellationToken);
-        return StructuredOutput.Apply(ToolErrorFlag.Apply(result), tool);
+        return StructuredOutput.Apply(ToolErrorFlag.Apply(result), context.MatchedPrimitive as McpServerTool ?? tool);
     }
 
     public static string? Resolve(McpServerPrimitiveCollection<McpServerTool>? tools, string toolName, out McpServerTool tool)
