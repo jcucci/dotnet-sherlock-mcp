@@ -1,6 +1,6 @@
 namespace Sherlock.MCP.Runtime;
 
-internal static class TypeNameFormatter
+public static class TypeNameFormatter
 {
     public static string FriendlyFullName(System.Type type)
     {

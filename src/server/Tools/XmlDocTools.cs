@@ -8,6 +8,7 @@ using Sherlock.MCP.Runtime.ExtensionMembers;
 using Sherlock.MCP.Runtime.Handles;
 using Sherlock.MCP.Runtime.Inspection;
 using Sherlock.MCP.Server.Middleware;
+using Sherlock.MCP.Server.Schemas;
 using Sherlock.MCP.Server.Shared;
 
 namespace Sherlock.MCP.Server.Tools;
@@ -17,9 +18,9 @@ public static class XmlDocTools
 {
     private static readonly string[] OverloadDiscoveryTools = ["analyze_method", "get_type_members"];
 
-    [McpServerTool(Title = "Get XML Docs for Type", ReadOnly = true, Destructive = false, OpenWorld = false)]
+    [McpServerTool(Title = "Get XML Docs for Type", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<XmlTypeDocsData>))]
     [Description("Gets XML documentation (summary, remarks, typeparams, examples) for a type from adjacent .xml file. Requires XML docs to be generated during build. Lightweight response.")]
-    public static string GetXmlDocsForType(
+    public static CallToolResult GetXmlDocsForType(
         IXmlDocService xmlDocs,
         IInspectionContextProvider contexts,
         ToolMiddleware middleware,
@@ -37,35 +38,38 @@ public static class XmlDocTools
         {
             var target = AssemblyScope.ResolveTarget(handles, assemblyPath, assemblyHandle);
             if (target.Error != null)
-                return target.Error;
+                return ToolResponse.Result(target.Error);
             assemblyPath = target.Path;
+            var scope = DependencyScope.Build(assemblyPath, target.AdditionalAssemblies);
+            if (scope.Error != null)
+                return ToolResponse.Result(scope.Error);
 
-            var cacheKey = CacheKeyHelper.Build("xml.type", CacheKeyHelper.XmlDocStamp(assemblyPath), typeName, caseSensitive);
+            var cacheKey = CacheKeyHelper.Build("xml.type", CacheKeyHelper.XmlDocStamp(scope.Stamp, assemblyPath), typeName, caseSensitive);
             return middleware.Execute(cacheKey, () =>
             {
-                using var lease = contexts.Acquire(assemblyPath);
+                using var lease = contexts.Acquire(assemblyPath, scope.SearchDirectories);
                 var comparison = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
                 var type = TypeNameResolver.Resolve(lease.Assembly, typeName, comparison).OrThrowIfAmbiguous(typeName);
-                if (type == null) return ToolErrors.TypeNotFound(lease.Context, typeName);
+                if (type == null) return (ToolResponse)ToolErrors.TypeNotFound(lease.Context, typeName);
                 var info = xmlDocs.GetXmlDocsForType(type);
-                return info == null
+                return (ToolResponse)(info == null
                     ? JsonHelpers.Error("XmlNotFound", "No XML docs found for type")
-                    : JsonHelpers.Envelope("xml.type", new { type = type.FullName, docs = info });
+                    : JsonHelpers.Envelope("xml.type", new { type = type.FullName, docs = info }));
             }, noCache);
         }
         catch (AmbiguousTypeNameException ex)
         {
-            return Elicitation.AmbiguousType(elicitation, ex);
+            return ToolResponse.Result(Elicitation.AmbiguousType(elicitation, ex));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return ToolErrors.FromException(ex, "get type XML docs");
+            return ToolResponse.Result(ToolErrors.FromException(ex, "get type XML docs"));
         }
     }
 
-    [McpServerTool(Title = "Get XML Docs for Member", ReadOnly = true, Destructive = false, OpenWorld = false)]
+    [McpServerTool(Title = "Get XML Docs for Member", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<XmlMemberDocsData>))]
     [Description("Gets XML documentation (summary, remarks, typeparams, params, returns, exceptions, examples) for a member from adjacent .xml file. Requires XML docs to be generated during build. Lightweight response.")]
-    public static string GetXmlDocsForMember(
+    public static CallToolResult GetXmlDocsForMember(
         IXmlDocService xmlDocs,
         IInspectionContextProvider contexts,
         ToolMiddleware middleware,
@@ -85,33 +89,36 @@ public static class XmlDocTools
         {
             var target = AssemblyScope.ResolveTarget(handles, assemblyPath, assemblyHandle);
             if (target.Error != null)
-                return target.Error;
+                return ToolResponse.Result(target.Error);
             assemblyPath = target.Path;
+            var scope = DependencyScope.Build(assemblyPath, target.AdditionalAssemblies);
+            if (scope.Error != null)
+                return ToolResponse.Result(scope.Error);
 
-            var cacheKey = CacheKeyHelper.Build("xml.member", CacheKeyHelper.XmlDocStamp(assemblyPath), typeName, memberName, parameterTypes, caseSensitive);
+            var cacheKey = CacheKeyHelper.Build("xml.member", CacheKeyHelper.XmlDocStamp(scope.Stamp, assemblyPath), typeName, memberName, parameterTypes, caseSensitive);
             return middleware.Execute(cacheKey, () =>
             {
-                using var lease = contexts.Acquire(assemblyPath);
+                using var lease = contexts.Acquire(assemblyPath, scope.SearchDirectories);
                 var comparison = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
                 var type = TypeNameResolver.Resolve(lease.Assembly, typeName, comparison).OrThrowIfAmbiguous(typeName);
-                if (type == null) return ToolErrors.TypeNotFound(lease.Context, typeName);
+                if (type == null) return (ToolResponse)ToolErrors.TypeNotFound(lease.Context, typeName);
 
                 var (documented, reportedName, error) = ResolveMember(type, memberName, parameterTypes, comparison);
-                if (error != null) return error;
+                if (error != null) return (ToolResponse)error;
 
                 var info = xmlDocs.GetXmlDocsForMember(documented!, exactOnly: parameterTypes != null);
-                return info == null
+                return (ToolResponse)(info == null
                     ? JsonHelpers.Error("XmlNotFound", "No XML docs found for member")
-                    : JsonHelpers.Envelope("xml.member", new { type = type.FullName, member = reportedName, docs = info });
+                    : JsonHelpers.Envelope("xml.member", new { type = type.FullName, member = reportedName, docs = info }));
             }, noCache);
         }
         catch (AmbiguousTypeNameException ex)
         {
-            return Elicitation.AmbiguousType(elicitation, ex);
+            return ToolResponse.Result(Elicitation.AmbiguousType(elicitation, ex));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return ToolErrors.FromException(ex, "get member XML docs");
+            return ToolResponse.Result(ToolErrors.FromException(ex, "get member XML docs"));
         }
     }
 

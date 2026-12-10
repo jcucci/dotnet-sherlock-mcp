@@ -1,21 +1,21 @@
 ﻿{
   "isError": false,
-  "hasStructuredContent": false,
+  "hasStructuredContent": true,
   "resourceLinks": [],
   "payload": {
     "kind": "xml.member",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
       "type": "Golden.Shapes.OrderProcessor",
       "member": "Add",
       "docs": {
-        "Summary": "Queues an order.",
-        "Remarks": null,
-        "Returns": null,
-        "Params": [
+        "summary": "Queues an order.",
+        "remarks": null,
+        "returns": null,
+        "params": [
           {
-            "Name": "order",
-            "Text": "The order to queue."
+            "name": "order",
+            "text": "The order to queue."
           }
         ]
       }

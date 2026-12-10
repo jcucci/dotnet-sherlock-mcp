@@ -7,5 +7,5 @@ public interface ISearchService
 {
     PagedResult<MemberSearchHit> SearchMembers(
         string assemblyPath, string nameContains, SearchOptions options, int offset, int pageSize,
-        CancellationToken cancellationToken = default);
+        IReadOnlyList<string>? additionalSearchDirectories = null, CancellationToken cancellationToken = default);
 }

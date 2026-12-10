@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-10
+
+Tool surface consolidation, camelCase + string-enum wire schemas, complete core `outputSchema` coverage, and handle `additionalAssemblies` forwarding (#148).
+
+### Breaking
+
+- **Wire payloads are now camelCase with camelCase string enums** (`JsonHelpers.DefaultOptions`, envelope schema version `2.0.0`). Serialized contract records (`TypeSummary`, `TypeInfo`, `TypeHierarchy`, `DerivedTypeRef`, `GenericTypeInfo`, `GenericParameterInfo`, `AttributeInfo`, `TypeRef`, `XmlDocInfo`, `ProjectEvaluationInfo`, `ProjectAnalysisResult`, `ProjectInfo`, `PackageReference`, `ProjectReference`, `RuntimeDependency`) now serialize in camelCase with string enum values (e.g. `"kind": "class"`, `"accessibility": "public"`, `"validOn": "all"`) instead of PascalCase keys and raw integer enums. (#148)
+- **Removed the 7 deprecated `legacy` tools** (`analyze_type`, `get_all_type_members`, `get_type_methods`, `get_type_properties`, `get_type_fields`, `get_type_events`, `get_type_constructors`) and the `legacy` tool group. Use `get_type_info` and `get_type_members` (with `kinds` and `projection='full'`). The `full` profile now exposes 40 tools (42 total including `load_tools` and `invoke_tool` in `core`). (#148)
+- **`analyze_method` overloads** now emit friendly C# signatures, structured `AttributeInfo` objects (replacing broken `EcmaCustomAttributeData` `toString` output), and additional overload/parameter metadata (`accessModifier`, `isSealed`, `isOverride`, `isExtensionMethod`, `genericTypeParameters`, `isOptional`, `isRef`, parameter `attributes`, and optional `receiver` on C# 14 extension blocks). (#148)
+- **Runtime service interfaces** (`ITypeAnalysisService`, `IMemberAnalysisService`, `ISearchService`, `IIlAnalysisService`) add an optional `additionalSearchDirectories = null` parameter to support forwarding handle-scoped dependencies; custom implementations of those interfaces must update their signatures. (#148)
+
+### Added
+
+- Complete MCP `outputSchema` and `structuredContent` coverage across all 24 `core` tools (`get_type_hierarchy`, `analyze_method`, `get_xml_docs_for_type`, `get_xml_docs_for_member`, `get_project_output_paths`, `find_assembly_by_class_name`, `find_assembly_by_file_name`, `find_assembly_by_nuget_package`, `load_tools`, and `invoke_tool`), plus optional `projection='full'` fields in `TypeSchemas`, `MemberSchemas`, `ApiDiffSchemas`, and `ReverseLookupSchemas`. (#148)
+- `analyze_method` now supports `includeNonPublic`, `caseSensitive`, friendly C# signatures, and C# 14 extension-block methods. (#148)
+- Documented `SHERLOCK_PROJECT_EVALUATION` and `SHERLOCK_STATE_DIR` in `server.json` and synced tool counts across `server.json` and `src/docs/roadmap.md`. (#148)
+
+### Fixed
+
+- Forwarded `assemblyHandle`-carried `additionalAssemblies` consistently across every handle-accepting tool (`open_assembly`, `analyze_assembly`, `get_assembly_info`, `analyze_method`, `get_type_info`, `get_type_hierarchy`, `get_generic_type_info`, `get_type_attributes`, `get_nested_types`, `get_type_members`, `get_member_attributes`, `get_parameter_attributes`, `get_method_calls`, `search_members`, `get_xml_docs_for_type`, `get_xml_docs_for_member`) via `DependencyScope.Build`. (#148)
+- Aligned `AssemblyResources.ReadType` (`sherlock://assembly/{path}/type/{fullName}`) with `get_type_info` by including `ToolHints.ForType(info)` and sharing `ToolMiddleware` caching (and added `ToolMiddleware` caching to `AssemblyResources.ReadDocs`). (#148)
+- Replaced the `src/example/Program.cs` stub with a runnable `Sherlock.MCP.Runtime` introspection example. (#148)
+
 ## [3.0.0] - 2026-11-28
 
 Support for .NET 11 and C# 14/15 assemblies (#124). This is a major release because the server now needs the .NET 10 runtime or later.
@@ -239,7 +262,8 @@ This is the baseline release for conventional commits adoption. Prior versions w
 
 Versions prior to 2.7.0 were not tracked with conventional commits. This changelog begins with 2.7.0 as the baseline.
 
-[Unreleased]: https://github.com/jcucci/dotnet-sherlock-mcp/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/jcucci/dotnet-sherlock-mcp/compare/v4.0.0...HEAD
+[4.0.0]: https://github.com/jcucci/dotnet-sherlock-mcp/releases/tag/v4.0.0
 [3.0.0]: https://github.com/jcucci/dotnet-sherlock-mcp/releases/tag/v3.0.0
 [2.15.0]: https://github.com/jcucci/dotnet-sherlock-mcp/releases/tag/v2.15.0
 [2.14.0]: https://github.com/jcucci/dotnet-sherlock-mcp/releases/tag/v2.14.0

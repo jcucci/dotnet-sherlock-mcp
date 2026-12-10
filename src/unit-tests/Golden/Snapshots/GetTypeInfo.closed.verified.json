@@ -4,44 +4,44 @@
   "resourceLinks": [],
   "payload": {
     "kind": "type.info",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
-      "FullName": "Acme.Shapes.Animal",
-      "Name": "Animal",
-      "Namespace": "Acme.Shapes",
-      "Kind": 0,
-      "Accessibility": 0,
-      "IsAbstract": true,
-      "IsSealed": false,
-      "IsStatic": false,
-      "IsGeneric": false,
-      "IsNested": false,
-      "AssemblyName": "Acme.Shapes",
-      "BaseType": "System.Object",
-      "Interfaces": [],
-      "Attributes": [
+      "fullName": "Acme.Shapes.Animal",
+      "name": "Animal",
+      "namespace": "Acme.Shapes",
+      "kind": "class",
+      "accessibility": "public",
+      "isAbstract": true,
+      "isSealed": false,
+      "isStatic": false,
+      "isGeneric": false,
+      "isNested": false,
+      "assemblyName": "Acme.Shapes",
+      "baseType": "System.Object",
+      "interfaces": [],
+      "attributes": [
         {
-          "AttributeType": "System.Runtime.CompilerServices.IsClosedTypeAttribute",
-          "ConstructorArguments": [],
-          "NamedArguments": {
+          "attributeType": "System.Runtime.CompilerServices.IsClosedTypeAttribute",
+          "constructorArguments": [],
+          "namedArguments": {
             "DerivedTypes": [
               {
-                "FullName": "Acme.Shapes.Dog",
-                "AssemblyName": "Acme.Shapes"
+                "fullName": "Acme.Shapes.Dog",
+                "assemblyName": "Acme.Shapes"
               },
               {
-                "FullName": "Acme.Shapes.Cat",
-                "AssemblyName": "Acme.Shapes"
+                "fullName": "Acme.Shapes.Cat",
+                "assemblyName": "Acme.Shapes"
               }
             ]
           },
-          "AllowMultiple": false,
-          "ValidOn": 4
+          "allowMultiple": false,
+          "validOn": "class"
         }
       ],
-      "GenericParameters": [],
-      "NestedTypes": [],
-      "ClosedDerivedTypes": [
+      "genericParameters": [],
+      "nestedTypes": [],
+      "closedDerivedTypes": [
         "Acme.Shapes.Dog",
         "Acme.Shapes.Cat"
       ]

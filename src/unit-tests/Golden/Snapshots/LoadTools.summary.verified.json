@@ -1,10 +1,10 @@
 ﻿{
   "isError": false,
-  "hasStructuredContent": false,
+  "hasStructuredContent": true,
   "resourceLinks": [],
   "payload": {
     "kind": "toolgroups.list",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
       "profile": "core",
       "groups": [
@@ -58,20 +58,6 @@
           "tools": [
             "get_runtime_options",
             "update_runtime_options"
-          ],
-          "loaded": false
-        },
-        {
-          "name": "legacy",
-          "summary": "deprecated per-kind member listings kept for older clients",
-          "tools": [
-            "analyze_type",
-            "get_all_type_members",
-            "get_type_methods",
-            "get_type_properties",
-            "get_type_fields",
-            "get_type_events",
-            "get_type_constructors"
           ],
           "loaded": false
         }

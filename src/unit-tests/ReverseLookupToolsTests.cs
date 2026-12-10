@@ -436,11 +436,11 @@ public class ReverseLookupToolsTests
     {
         public MethodCallsResult? GetMethodCalls(
             string assemblyPath, string typeName, string methodName, IlAnalysisOptions options,
-            CancellationToken cancellationToken = default) => null;
+            IReadOnlyList<string>? additionalSearchDirectories = null, CancellationToken cancellationToken = default) => null;
 
         public CallGraph? GetCallGraph(
             string assemblyPath, string typeName, string methodName, IlAnalysisOptions options,
-            int depth, int maxNodes, CancellationToken cancellationToken = default) => null;
+            int depth, int maxNodes, IReadOnlyList<string>? additionalSearchDirectories = null, CancellationToken cancellationToken = default) => null;
 
         public InboundCallersResult FindInboundCallers(
             string[] assemblyPaths, string typeName, ReverseLookupOptions options,

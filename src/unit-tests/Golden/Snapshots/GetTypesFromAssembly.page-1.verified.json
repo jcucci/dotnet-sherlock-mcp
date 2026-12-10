@@ -21,7 +21,7 @@
   ],
   "payload": {
     "kind": "type.list",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
       "assemblyPath": "{Fixture}/Sherlock.Golden.dll",
       "projection": "summary",
@@ -30,24 +30,24 @@
       "nextToken": "{Token}",
       "types": [
         {
-          "FullName": "Golden.Shapes.TagAttribute",
-          "Namespace": "Golden.Shapes",
-          "Kind": 0
+          "fullName": "Golden.Shapes.TagAttribute",
+          "namespace": "Golden.Shapes",
+          "kind": "class"
         },
         {
-          "FullName": "Golden.Shapes.IOrderSource",
-          "Namespace": "Golden.Shapes",
-          "Kind": 1
+          "fullName": "Golden.Shapes.IOrderSource",
+          "namespace": "Golden.Shapes",
+          "kind": "interface"
         },
         {
-          "FullName": "Golden.Shapes.Order",
-          "Namespace": "Golden.Shapes",
-          "Kind": 0
+          "fullName": "Golden.Shapes.Order",
+          "namespace": "Golden.Shapes",
+          "kind": "class"
         },
         {
-          "FullName": "Golden.Shapes.OrderProcessor",
-          "Namespace": "Golden.Shapes",
-          "Kind": 0
+          "fullName": "Golden.Shapes.OrderProcessor",
+          "namespace": "Golden.Shapes",
+          "kind": "class"
         }
       ]
     }

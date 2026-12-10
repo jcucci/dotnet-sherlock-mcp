@@ -4,30 +4,30 @@
   "resourceLinks": [],
   "payload": {
     "kind": "project.deps",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
       "projectFilePath": "{Fixture}/project/Sample/Sample.csproj",
       "configuration": "Debug",
       "dependencies": [
         {
-          "Name": "Sample",
-          "Version": "1.0.0",
-          "Type": "project",
-          "AssemblyPath": "Sample.dll",
-          "Dependencies": [
+          "name": "Sample",
+          "version": "1.0.0",
+          "type": "project",
+          "assemblyPath": "Sample.dll",
+          "dependencies": [
             "Fake.Lib/1.0.0"
           ],
-          "TargetFrameworks": [
+          "targetFrameworks": [
             "net8.0"
           ]
         },
         {
-          "Name": "Fake.Lib",
-          "Version": "1.0.0",
-          "Type": "package",
-          "AssemblyPath": "lib/net8.0/Fake.Lib.dll",
-          "Dependencies": [],
-          "TargetFrameworks": [
+          "name": "Fake.Lib",
+          "version": "1.0.0",
+          "type": "package",
+          "assemblyPath": "lib/net8.0/Fake.Lib.dll",
+          "dependencies": [],
+          "targetFrameworks": [
             "net8.0"
           ]
         }

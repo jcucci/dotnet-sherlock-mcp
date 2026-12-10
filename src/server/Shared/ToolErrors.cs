@@ -79,11 +79,15 @@ public static partial class ToolErrors
             alternativeTools: ["open_assembly"],
             recommendedParams: new { assemblyPath = handle.AssemblyPath, additionalAssemblies = handle.AdditionalAssemblies });
 
-    public static string TypeNotFound(IInspectionContextProvider contexts, string assemblyPath, string typeName)
+    public static string TypeNotFound(
+        IInspectionContextProvider contexts,
+        string assemblyPath,
+        string typeName,
+        IReadOnlyList<string>? additionalSearchDirectories = null)
     {
         try
         {
-            using var lease = contexts.Acquire(assemblyPath);
+            using var lease = contexts.Acquire(assemblyPath, additionalSearchDirectories);
             return TypeNotFound(lease.Context, typeName);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

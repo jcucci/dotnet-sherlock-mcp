@@ -190,7 +190,7 @@ public sealed class ProjectEvaluationServiceTests : IDisposable
         using var doc = JsonDocument.Parse(toolJson);
         var toolDeps = doc.RootElement.GetProperty("data").GetProperty("dependencies").EnumerateArray().ToArray();
         Assert.Equal(2, toolDeps.Length);
-        Assert.Contains(toolDeps, d => d.GetProperty("Name").GetString() == "Evaluated.Custom");
+        Assert.Contains(toolDeps, d => d.GetProperty("name").GetString() == "Evaluated.Custom");
     }
 
     [Theory]
@@ -217,11 +217,11 @@ public sealed class ProjectEvaluationServiceTests : IDisposable
     {
         var evaluator = new FakeProjectEvaluator(_ => throw new InvalidOperationException("should not evaluate"));
 
-        var json = await ProjectAnalysisTools.GetProjectOutputPaths(
+        var json = (await ProjectAnalysisTools.GetProjectOutputPaths(
             Service(evaluator),
             TestMiddleware.Fresh,
             _projectPath,
-            configuration: "Debug;CustomBeforeMicrosoftCommonProps=/tmp/evil.props");
+            configuration: "Debug;CustomBeforeMicrosoftCommonProps=/tmp/evil.props")).Text();
         using var doc = JsonDocument.Parse(json);
 
         Assert.Equal("InvalidArgument", doc.RootElement.GetProperty("code").GetString());

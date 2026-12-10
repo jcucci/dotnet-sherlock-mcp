@@ -4,38 +4,38 @@
   "resourceLinks": [],
   "payload": {
     "kind": "project.project",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
-      "ProjectName": "Sample",
-      "TargetFramework": "net8.0",
-      "TargetFrameworks": [
+      "projectName": "Sample",
+      "targetFramework": "net8.0",
+      "targetFrameworks": [
         "net8.0"
       ],
-      "OutputType": "Library",
-      "AssemblyName": "Sample",
-      "RootNamespace": "Golden.Sample",
-      "ProjectReferences": [
+      "outputType": "Library",
+      "assemblyName": "Sample",
+      "rootNamespace": "Golden.Sample",
+      "projectReferences": [
         {
-          "Name": "Ref",
-          "RelativePath": "../Ref/Ref.csproj",
-          "FullPath": "{Fixture}/project/Ref/Ref.csproj"
+          "name": "Ref",
+          "relativePath": "../Ref/Ref.csproj",
+          "fullPath": "{Fixture}/project/Ref/Ref.csproj"
         }
       ],
-      "PackageReferences": [
+      "packageReferences": [
         {
-          "Name": "Sherlock.Golden.NotInCache",
-          "Version": "1.2.3",
-          "AssemblyPaths": [],
-          "IsResolved": false
+          "name": "Sherlock.Golden.NotInCache",
+          "version": "1.2.3",
+          "assemblyPaths": [],
+          "isResolved": false
         }
       ],
-      "OutputPaths": [
+      "outputPaths": [
         "{Fixture}/project/Sample/bin/Debug/net8.0",
         "{Fixture}/project/Sample/bin/Release/net8.0"
       ],
-      "Evaluation": {
-        "Mode": "xml",
-        "Reason": "disabled"
+      "evaluation": {
+        "mode": "xml",
+        "reason": "disabled"
       }
     }
   }

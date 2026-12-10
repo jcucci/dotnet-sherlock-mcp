@@ -1,10 +1,10 @@
 ﻿{
   "isError": false,
-  "hasStructuredContent": false,
+  "hasStructuredContent": true,
   "resourceLinks": [],
   "payload": {
     "kind": "toolgroups.load",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
       "loaded": [
         {

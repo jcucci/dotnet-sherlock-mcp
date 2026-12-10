@@ -265,7 +265,7 @@ public sealed class ToolErrorsTests : IDisposable
     [Fact]
     public void AnalyzeMethod_MisspelledMethod_SuggestsClosestMember()
     {
-        var error = Parse(ReflectionTools.AnalyzeMethod(Contexts, TestMiddleware.Fresh, TestHandles.Registry, assemblyPath: TestAssemblyPath, typeName: typeof(TestSampleClass).FullName!, methodName: "VirtualMetod"));
+        var error = Parse(ReflectionTools.AnalyzeMethod(Contexts, TestMiddleware.Fresh, TestHandles.Registry, assemblyPath: TestAssemblyPath, typeName: typeof(TestSampleClass).FullName!, methodName: "VirtualMetod").Text());
 
         Assert.Equal("MemberNotFound", error.GetProperty("code").GetString());
         Assert.Contains("VirtualMethod", Candidates(error));
@@ -274,7 +274,7 @@ public sealed class ToolErrorsTests : IDisposable
     [Fact]
     public void AnalyzeMethod_MisspelledPrivateMethod_DoesNotSuggestUnreachableName()
     {
-        var error = Parse(ReflectionTools.AnalyzeMethod(Contexts, TestMiddleware.Fresh, TestHandles.Registry, assemblyPath: TestAssemblyPath, typeName: typeof(SuggestionFixture).FullName!, methodName: "ParseCor"));
+        var error = Parse(ReflectionTools.AnalyzeMethod(Contexts, TestMiddleware.Fresh, TestHandles.Registry, assemblyPath: TestAssemblyPath, typeName: typeof(SuggestionFixture).FullName!, methodName: "ParseCor").Text());
 
         Assert.Equal("MemberNotFound", error.GetProperty("code").GetString());
         Assert.DoesNotContain("ParseCore", Candidates(error));
@@ -282,14 +282,14 @@ public sealed class ToolErrorsTests : IDisposable
     }
 
     [Fact]
-    public void GetTypeMethods_MisspelledType_SuggestsClosestType()
+    public void GetTypeMembers_MisspelledType_SuggestsClosestType()
     {
         var middleware = new Sherlock.MCP.Server.Middleware.ToolMiddleware(
             new Sherlock.MCP.Runtime.Caching.InMemoryToolResponseCache(),
             new Sherlock.MCP.Runtime.Telemetry.NoopTelemetry(),
             new RuntimeOptions());
 
-        var error = Parse(MemberAnalysisTools.GetTypeMethods(
+        var error = Parse(MemberAnalysisTools.GetTypeMembers(
             new MemberAnalysisService(),
             Contexts,
             middleware,

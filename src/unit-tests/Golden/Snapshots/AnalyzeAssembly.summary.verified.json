@@ -4,7 +4,7 @@
   "resourceLinks": [],
   "payload": {
     "kind": "reflection.assembly",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
       "assemblyName": "Sherlock.Golden, Version=1.2.3.0, Culture=neutral, PublicKeyToken=null",
       "location": "{Fixture}/Sherlock.Golden.dll",

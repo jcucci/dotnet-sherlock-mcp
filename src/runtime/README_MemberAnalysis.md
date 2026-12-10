@@ -131,21 +131,20 @@ The service is integrated with MCP (Model Context Protocol) tools:
 
 ### Available Tools
 
-1. **GetTypeMembers**: Lists every member kind of a type in one paginated call (backed by `GetMembersPage`); narrow with `kinds` (`method|property|field|event|constructor`)
-2. **GetTypeMethods**, **GetTypeProperties**, **GetTypeFields**, **GetTypeEvents**, **GetTypeConstructors** _(deprecated)_: per-kind listings, superseded by `GetTypeMembers` with `kinds`
-3. **GetAllTypeMembers** _(deprecated)_: all members at once, superseded by `GetTypeMembers` with `projection='full'`
+1. **GetTypeMembers** (`get_type_members`): Lists every member kind of a type in one paginated call (backed by `GetMembersPage`); narrow with `kinds` (`method|property|field|event|constructor`).
 
-> These are the member-analysis tools backed by this service. They are part of a larger surface of **37 MCP tools** — see the project README's "Tools Overview" for the full catalog (type introspection, member search, reverse lookup, IL analysis, XML docs, and project analysis).
+> This is the primary member-analysis tool backed by `IMemberAnalysisService`, part of a **42-tool** MCP surface (`full` exposes 40; `core` exposes 24 plus on-demand groups) — see the project README's "Tools Overview" for the full catalog (type introspection, member search, reverse lookup, IL analysis, decompilation, API diff, XML docs, and project analysis).
 
 ### Tool Parameters
 
-All tools support filtering options:
+`get_type_members` supports filtering options:
+- `kinds`: Member kinds to include (`method|property|field|event|constructor`)
 - `includePublic`: Include public members (default: true)
 - `includeNonPublic`: Include non-public members (default: false)
 - `includeStatic`: Include static members (default: true)
 - `includeInstance`: Include instance members (default: true)
 
-`GetTypeMembers` and `GetTypeMethods` additionally support `projection`: they return a lean `summary` (`{ kind, name, signature }` / `{ name, signature }`) by default and accept `projection='full'` to add `parameters[]`, `attributes`, `returnType`, and modifier flags. Most member tools also support `nameContains` / `hasAttributeContains` filtering, `maxItems` / `continuationToken` pagination, and `noCache`.
+`get_type_members` returns a lean `summary` (`{ kind, name, signature }`) by default and accepts `projection='full'` to add `parameters[]`, `attributes`, `returnType`, and modifier flags, along with `nameContains` / `hasAttributeContains` filtering, `maxItems` / `continuationToken` pagination, and `noCache`.
 
 ## Usage Examples
 

@@ -12,7 +12,7 @@ This tool is essential for developers who want to harness LLM capabilities for:
 
 ## Key Features
 
-*   **Comprehensive MCP Server**: Provides 47 specialized tools for .NET assembly analysis, with an optional 24-tool `core` profile whose other tools load on demand in groups
+*   **Comprehensive MCP Server**: Provides 40 specialized tools for .NET assembly analysis (42 total including on-demand loaders), with an optional 24-tool `core` profile whose other tools load on demand in groups
 *   **Advanced Assembly Introspection**: Deep reflection-based analysis of types, members, and metadata
 *   **Rich Member Analysis**: Detailed inspection of methods, properties, fields, events, and constructors
 *   **Smart Filtering & Pagination**: Advanced filtering by name/attributes with efficient pagination for large datasets
@@ -24,6 +24,15 @@ This tool is essential for developers who want to harness LLM capabilities for:
 *   **Workflow Prompts**: `explore_package`, `explain_type` and `who_calls` prompts give one-click entry points into common analysis workflows
 *   **Current MCP SDK**: Built on `ModelContextProtocol` 2.1.0 (GA)
 *   **Current MCP Specification**: Speaks protocol revision `2026-07-28`, and negotiates down automatically for clients on earlier revisions
+
+## What's New in 4.0.0
+
+- **Consistent camelCase + string-enum wire payloads (envelope `2.0.0`)**: every serialized type, hierarchy, attribute, XML doc, and project-evaluation payload now uses camelCase keys and readable camelCase enum names (`"class"`, `"public"`, `"all"`, …) instead of mixed PascalCase and raw integers ([#148](https://github.com/jcucci/dotnet-sherlock-mcp/issues/148)).
+- **Removed deprecated `legacy` tools**: `analyze_type`, `get_all_type_members`, and `get_type_{methods,properties,fields,events,constructors}` have been removed in favor of `get_type_info` and `get_type_members` (with `kinds` and `projection='full'`).
+- **Complete core `outputSchema` coverage**: all 24 `core` tools now advertise an MCP `outputSchema` and return `structuredContent`, including optional `projection='full'` fields on projected tools.
+- **Consistent handle `additionalAssemblies` forwarding**: every handle-accepting tool now forwards the handle's `additionalAssemblies` to metadata resolution and cache keys.
+- **Upgraded `analyze_method`**: supports `includeNonPublic`, `caseSensitive`, friendly C# signatures, structured attribute metadata, and C# 14 extension blocks.
+- **Resource parity**: `sherlock://assembly/{path}/type/{fullName}` now shares `ToolMiddleware` caching with `get_type_info` and includes `hints[]`.
 
 ## What's New in 3.0.0
 
@@ -152,7 +161,7 @@ Large tool lists cost agents context and discoverability (Claude Code switches t
 
 | Profile | Tools | Contents |
 |---|---|---|
-| `full` (default) | 47 | Every tool, including the deprecated per-kind member tools |
+| `full` (default) | 40 | Every analysis tool (no `load_tools` / `invoke_tool`) |
 | `core` | 24 | `load_tools` and `invoke_tool` (see [Tool groups](#tool-groups)), discovery (`find_assembly_by_class_name`, `find_assembly_by_file_name`, `find_assembly_by_nuget_package`, `get_project_output_paths`, `open_assembly`), orientation (`get_assembly_info`, `get_types_from_assembly`, `get_type_info`, `get_type_hierarchy`), members and docs (`get_type_members`, `search_members`, `analyze_method`, `get_xml_docs_for_type`, `get_xml_docs_for_member`) and relationships (`find_implementations_of`, `find_methods_returning`, `find_extension_methods_for`, `find_references_to`, `get_method_calls`), source (`get_member_source`, `decompile_member`) and API diffs (`compare_api_surface`) |
 
 Select a profile with the `--profile` argument or the `SHERLOCK_TOOL_PROFILE` environment variable (the argument wins). An unknown profile name stops the server with an error.
@@ -180,7 +189,6 @@ Under the `core` profile every other tool belongs to a group that the agent can 
 | `metadata` | `analyze_assembly`, `get_generic_type_info`, `get_nested_types`, `get_type_attributes`, `get_member_attributes`, `get_parameter_attributes` |
 | `decompile` | `decompile_type` |
 | `config` | `get_runtime_options`, `update_runtime_options` |
-| `legacy` | the deprecated `analyze_type`, `get_all_type_members` and `get_type_{methods,properties,fields,events,constructors}` |
 
 - **`load_tools`**: with no arguments, lists every group, its tools and whether it is loaded. With `groups=['frameworks', …]`, it adds those tools to the server's tool list and returns each loaded tool's name, description and input schema. The server then sends `notifications/tools/list_changed`. Under protocol revision 2026-07-28 that only reaches clients that asked for it through `subscriptions/listen`.
 - **`invoke_tool`**: calls a loaded tool by `name` with its `arguments` object and returns that tool's own result. Clients that never refresh their tool list can still use loaded groups this way. Calling a tool whose group isn't loaded fails with `ToolNotLoaded` and names the group.
@@ -306,18 +314,16 @@ On /abs/path/MyLib.dll: FindImplementationsOf MyNamespace.IMyService. Then FindR
 - **`FindAssemblyByNugetPackage`**: Resolve a DLL from the local NuGet cache by package id (optional `version`/`tfm`)
 
 ### Type Introspection
-- **`GetTypesFromAssembly`**: List all public types with metadata (paginated); C# 15 unions and closed types are flagged `IsUnion` / `IsClosed`
-- **`AnalyzeType`** _(deprecated)_: Type metadata plus all members; use `GetTypeInfo` + `GetTypeMembers projection=full`
-- **`GetTypeInfo`**: Detailed type metadata (accessibility, generics, nested types), plus `UnionCases` for C# 15 unions and `ClosedDerivedTypes` for closed types
+- **`GetTypesFromAssembly`**: List all public types with metadata (paginated); C# 15 unions and closed types are flagged `isUnion` / `isClosed`
+- **`GetTypeInfo`**: Detailed type metadata (accessibility, generics, nested types), plus `unionCases` for C# 15 unions and `closedDerivedTypes` for closed types
 - **`GetTypeHierarchy`**: Inheritance chain and interface implementations; `format='mermaid'` returns a Mermaid `classDiagram`. A closed type lists the subclasses it permits in `derivedTypes` without `additionalAssemblies`
 - **`GetGenericTypeInfo`**: Generic parameters, arguments, and variance information
 - **`GetTypeAttributes`**: Custom attributes declared on types
 - **`GetNestedTypes`**: Nested type declarations
 
 ### Member Analysis (Filterable & Paginated)
-- **`GetTypeMembers`**: Methods, properties, fields, events and constructors of a type in one paginated list. Narrow with `kinds` (`method|property|field|event|constructor`), `nameContains` and `hasAttributeContains`; `summary` items are `{ kind, name, signature }`, `projection=full` adds each kind's structured fields On a static class with C# 14 extension blocks, extension methods, properties and indexers are listed as declared, after the kind's other members and grouped by `receiver`, instead of as their static implementation methods.
-- **`AnalyzeMethod`**: Deep method analysis with overloads and attributes, and `bodyKind` (`runtimeAsync`, `asyncStateMachine`, `iterator`, `asyncIterator`)
-- _Deprecated, kept for a release or two:_ `GetTypeMethods`, `GetTypeProperties`, `GetTypeFields`, `GetTypeEvents`, `GetTypeConstructors` (use `GetTypeMembers` with `kinds`) and `GetAllTypeMembers` (use `GetTypeMembers projection=full`)
+- **`GetTypeMembers`**: Methods, properties, fields, events and constructors of a type in one paginated list. Narrow with `kinds` (`method|property|field|event|constructor`), `nameContains` and `hasAttributeContains`; `summary` items are `{ kind, name, signature }`, `projection=full` adds each kind's structured fields. On a static class with C# 14 extension blocks, extension methods, properties and indexers are listed as declared, after the kind's other members and grouped by `receiver`, instead of as their static implementation methods.
+- **`AnalyzeMethod`**: Deep method analysis with overloads, friendly C# signatures, structured attributes, `bodyKind` (`runtimeAsync`, `asyncStateMachine`, `iterator`, `asyncIterator`), `includeNonPublic`, `caseSensitive`, and C# 14 extension blocks
 
 ### Member Search
 - **`SearchMembers`**: Search a whole assembly for members whose name contains a fragment — the entry point when you know a member name but not its declaring type. Filter by `memberKinds` (`method|property|field|event|type`). Extension-block members are reported once, as declared, with their `extension(...)` receiver in the signature.
@@ -415,7 +421,7 @@ All member analysis tools support comprehensive filtering and pagination:
 
 Most enumerating tools default to a lean **`summary`** projection and let you opt into the heavier **`full`** payload only when you need it. Reach for `full` deliberately — `summary` is usually enough to decide your next call.
 
-* `projection` (`summary` | `full`): supported by `GetTypesFromAssembly`, `GetTypeMembers`, `GetTypeMethods`, `GetAssemblyInfo`, `GetMethodCalls`, `FindImplementationsOf`, `FindMethodsReturning`, `FindExtensionMethodsFor`, `FindReferencesTo`, `FindEndpoints`, `FindServiceRegistrations`, `FindEfEntities`, and `FindHandlers`. `summary` returns just enough to browse (e.g. `{ kind, name, signature }` for members); `full` adds structured fields (parameters, attributes, return type, modifiers, etc.). _Note: the deprecated `GetTypeProperties/Fields/Events/Constructors` have a single fixed shape and take no `projection`._
+* `projection` (`summary` | `full`): supported by `GetTypesFromAssembly`, `GetTypeMembers`, `GetAssemblyInfo`, `GetMethodCalls`, `FindImplementationsOf`, `FindMethodsReturning`, `FindExtensionMethodsFor`, `FindReferencesTo`, `FindEndpoints`, `FindServiceRegistrations`, `FindEfEntities`, `FindHandlers`, `CompareApiSurface`, and `GetPackageGraph`. `summary` returns just enough to browse (e.g. `{ kind, name, signature }` for members); `full` adds structured fields (parameters, attributes, return type, modifiers, etc.).
 * `analysisDepth` (`signatures` | `il`): `FindReferencesTo` only. `signatures` (default) scans member declarations; `il` additionally scans method bodies for inbound callers (slower).
 * `format` (`json` | `mermaid`): supported by `GetTypeHierarchy` (`classDiagram`) and `GetMethodCalls` (`flowchart`, with `depth` for transitive calls). Mermaid results return `{ diagram, nodeCount, edgeCount, truncated, note }`, bounded by `maxNodes` (default 50, max 200).
 * `additionalAssemblies` (string[]): widen the search scope for `GetTypeHierarchy` and the reverse-lookup tools. `GetTypeHierarchy.derivedTypes` stays `null` until you pass this, except for a C# 15 closed type.
@@ -432,17 +438,17 @@ Most enumerating tools default to a lean **`summary`** projection and let you op
 All tools return a stable JSON envelope:
 
 ```jsonc
-{ "kind": "type.list|member.methods|...", "version": "1.0.0", "data": { /* result */ }, "hints": [ /* optional */ ] }
+{ "kind": "type.list|member.members|...", "version": "2.0.0", "data": { /* result */ }, "hints": [ /* optional */ ] }
 ```
 
-The envelope is serialized as compact (unindented) JSON in the tool's text content block. The core browsing tools also advertise an MCP `outputSchema` and return the same envelope as `structuredContent`, so clients can validate and consume results without parsing text: `open_assembly`, `search_members`, `get_types_from_assembly`, `get_type_info`, `get_type_members`, `get_type_methods`, `get_assembly_info`, `get_method_calls`, `decompile_member`, `get_member_source`, `compare_api_surface`, `find_implementations_of`, `find_methods_returning`, `find_extension_methods_for` and `find_references_to`. Their schemas describe the default `summary` projection; `projection='full'` items add fields on top of it. Error results never carry `structuredContent`.
+The envelope is serialized as compact (unindented) JSON in the tool's text content block. All 24 `core` tools also advertise an MCP `outputSchema` (covering both default `summary` and optional `projection='full'` fields) and return the same envelope as `structuredContent`, so clients can validate and consume results without parsing text. Error results never carry `structuredContent`.
 
 Error results are flagged with MCP's `isError: true`, so clients can tell a failure from a result without parsing the text. Errors use a consistent shape. Every error carries `kind`, `version`, `code`, and `message`; some add `details`, and guided errors add a `suggestion`, `alternativeTools`, or `recommendedParams` to point the agent at a next step:
 
 ```jsonc
 {
   "kind": "error",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "code": "MethodNotFound",
   "message": "No method named 'Parse' was found on type 'MyApp.Config' in MyApp.dll.",
   "suggestion": "Verify the type and method names. Use get_type_members with kinds=method to list available methods, or set includeNonPublic=true for private methods.",

@@ -154,6 +154,82 @@ public sealed class AssemblyHandleToolTests : IDisposable
         Assert.Equal([Path.GetFullPath(TestAssemblyPath), Path.GetFullPath(fromHandle), Path.GetFullPath(explicitPath)], scope);
     }
 
+    [Fact]
+    public void HandleAdditionalAssemblies_ForwardedAcrossHandleAcceptingTools()
+    {
+        var isolatedDir = Path.Combine(_workDirectory, "isolated");
+        Directory.CreateDirectory(isolatedDir);
+        var isolatedDll = Path.Combine(isolatedDir, Path.GetFileName(TestAssemblyPath));
+        File.Copy(TestAssemblyPath, isolatedDll, overwrite: true);
+        var sourceXml = Path.ChangeExtension(TestAssemblyPath, ".xml");
+        if (File.Exists(sourceXml))
+            File.Copy(sourceXml, Path.ChangeExtension(isolatedDll, ".xml"), overwrite: true);
+
+        var dependencyDll = typeof(TypeAnalysisService).Assembly.Location;
+        var typeName = typeof(RuntimeDerivedFixture).FullName!;
+        var methodName = nameof(TypeAnalysisService.GetTypeInfo);
+
+        var withoutDep = TypeAnalysisTools.GetTypeInfo(
+            new TypeAnalysisService(Contexts), Contexts, TestMiddleware.Fresh, _handles,
+            typeName: typeName, assemblyPath: isolatedDll, noCache: true).Text();
+        Assert.Equal("error", JsonElement.Parse(withoutDep).GetProperty("kind").GetString());
+
+        var handle = Open(isolatedDll, dependencyDll);
+        var typeService = new TypeAnalysisService(Contexts);
+        var memberService = new MemberAnalysisService(Contexts);
+        var searchService = new SearchService(Contexts);
+        var ilService = new IlAnalysisService(Contexts, (SharedInspectionContextProvider)Contexts);
+        var xmlService = new XmlDocService();
+
+        var typeInfo = TypeAnalysisTools.GetTypeInfo(typeService, Contexts, TestMiddleware.Fresh, _handles, typeName: typeName, assemblyHandle: handle, noCache: true).Text();
+        Assert.Equal("type.info", JsonElement.Parse(typeInfo).GetProperty("kind").GetString());
+        Assert.Equal(typeof(TypeAnalysisService).FullName, Data(typeInfo).GetProperty("baseType").GetString());
+
+        var hierarchy = TypeAnalysisTools.GetTypeHierarchy(typeService, Contexts, new ReverseLookupService(Contexts), TestMiddleware.Fresh, _handles, typeName: typeName, assemblyHandle: handle, noCache: true).Text();
+        Assert.Equal("type.hierarchy", JsonElement.Parse(hierarchy).GetProperty("kind").GetString());
+
+        var genericInfo = TypeAnalysisTools.GetGenericTypeInfo(typeService, Contexts, TestMiddleware.Fresh, _handles, typeName: typeName, assemblyHandle: handle, noCache: true);
+        Assert.Equal("type.generic", JsonElement.Parse(genericInfo).GetProperty("kind").GetString());
+
+        var typeAttrs = TypeAnalysisTools.GetTypeAttributes(typeService, Contexts, TestMiddleware.Fresh, _handles, typeName: typeName, assemblyHandle: handle, noCache: true);
+        Assert.Equal("type.attributes", JsonElement.Parse(typeAttrs).GetProperty("kind").GetString());
+
+        var nestedTypes = TypeAnalysisTools.GetNestedTypes(typeService, Contexts, TestMiddleware.Fresh, _handles, typeName: typeName, assemblyHandle: handle, noCache: true);
+        Assert.Equal("type.nested", JsonElement.Parse(nestedTypes).GetProperty("kind").GetString());
+
+        var members = MemberAnalysisTools.GetTypeMembers(memberService, Contexts, TestMiddleware.Fresh, Options, _handles, typeName: typeName, assemblyHandle: handle, noCache: true).Text();
+        Assert.Equal("member.members", JsonElement.Parse(members).GetProperty("kind").GetString());
+        Assert.True(Data(members).GetProperty("total").GetInt32() > 0);
+
+        var memberAttrs = MemberAnalysisTools.GetMemberAttributes(Contexts, TestMiddleware.Fresh, _handles, typeName: typeName, memberKind: "method", memberName: methodName, assemblyHandle: handle, noCache: true);
+        Assert.Equal("member.attributes", JsonElement.Parse(memberAttrs).GetProperty("kind").GetString());
+
+        var paramAttrs = MemberAnalysisTools.GetParameterAttributes(Contexts, TestMiddleware.Fresh, _handles, typeName: typeName, methodName: methodName, parameterIndex: 0, assemblyHandle: handle, noCache: true);
+        Assert.Equal("parameter.attributes", JsonElement.Parse(paramAttrs).GetProperty("kind").GetString());
+
+        var analyzedMethod = ReflectionTools.AnalyzeMethod(Contexts, TestMiddleware.Fresh, _handles, typeName: typeName, methodName: methodName, assemblyHandle: handle, noCache: true).Text();
+        Assert.Equal("reflection.method", JsonElement.Parse(analyzedMethod).GetProperty("kind").GetString());
+
+        var analyzedAssembly = ReflectionTools.AnalyzeAssembly(Contexts, TestMiddleware.Fresh, Options, _handles, assemblyHandle: handle, maxItems: 5, noCache: true);
+        Assert.Equal("reflection.assembly", JsonElement.Parse(analyzedAssembly).GetProperty("kind").GetString());
+
+        var assemblyInfo = ReflectionTools.GetAssemblyInfo(Contexts, TestMiddleware.Fresh, _handles, assemblyHandle: handle, noCache: true).Text();
+        Assert.Equal("reflection.assemblyInfo", JsonElement.Parse(assemblyInfo).GetProperty("kind").GetString());
+
+        var searched = SearchTools.SearchMembers(searchService, TestMiddleware.Fresh, Options, _handles, nameContains: nameof(RuntimeDerivedFixture), assemblyHandle: handle, memberKinds: "type", noCache: true).Text();
+        Assert.Equal("search.members", JsonElement.Parse(searched).GetProperty("kind").GetString());
+        Assert.True(Data(searched).GetProperty("total").GetInt32() > 0);
+
+        var calls = IlAnalysisTools.GetMethodCalls(ilService, TestMiddleware.Fresh, _handles, typeName: typeName, methodName: ".ctor", assemblyHandle: handle, noCache: true).Text();
+        Assert.Equal("il.methodCalls", JsonElement.Parse(calls).GetProperty("kind").GetString());
+
+        var xmlType = XmlDocTools.GetXmlDocsForType(xmlService, Contexts, TestMiddleware.Fresh, _handles, typeName: typeof(TestSampleClass).FullName!, assemblyHandle: handle, noCache: true).Text();
+        Assert.Equal("xml.type", JsonElement.Parse(xmlType).GetProperty("kind").GetString());
+
+        var xmlMember = XmlDocTools.GetXmlDocsForMember(xmlService, Contexts, TestMiddleware.Fresh, _handles, typeName: typeof(TestSampleClass).FullName!, memberName: nameof(TestSampleClass.MethodWithParameters), assemblyHandle: handle, noCache: true).Text();
+        Assert.Equal("xml.member", JsonElement.Parse(xmlMember).GetProperty("kind").GetString());
+    }
+
     private string Open(string assemblyPath, params string[] additionalAssemblies) =>
         Data(HandleTools.OpenAssembly(_handles, Contexts, assemblyPath, additionalAssemblies).Text()).GetProperty("handle").GetString()!;
 

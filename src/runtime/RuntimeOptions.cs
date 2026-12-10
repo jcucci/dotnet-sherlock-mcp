@@ -36,21 +36,14 @@ public class RuntimeOptions
 
         ToolSpecificMaxItems = new ConcurrentDictionary<string, int>(ToolNameComparer.Instance)
         {
-            ["get_type_members"] = 50,       // Mixed kinds; summary items are small
-            ["get_type_methods"] = 25,       // Methods have parameters, large payloads
-            ["get_type_properties"] = 40,    // Properties moderately sized
-            ["get_type_fields"] = 75,        // Fields are compact
-            ["get_type_events"] = 50,        // Events moderately sized
-            ["get_type_constructors"] = 30,  // Constructors have parameters
-            ["get_all_type_members"] = 20,   // Combined view, keep small
-            ["analyze_assembly"] = 50,       // Type summaries
-            ["analyze_type"] = 25,           // Combined members
+            ["get_type_members"] = 50,        // Mixed kinds; summary items are small
+            ["analyze_assembly"] = 50,        // Type summaries
             ["get_types_from_assembly"] = 50, // Type summaries
             ["find_implementations_of"] = 50,
             ["find_methods_returning"] = 50,
-            ["find_references_to"] = 25,     // Broader sweep, keep smaller
+            ["find_references_to"] = 25,      // Broader sweep, keep smaller
             ["search_members"] = 50,
-            ["compare_api_surface"] = 100    // Change rows are compact
+            ["compare_api_surface"] = 100     // Change rows are compact
         };
     }
 

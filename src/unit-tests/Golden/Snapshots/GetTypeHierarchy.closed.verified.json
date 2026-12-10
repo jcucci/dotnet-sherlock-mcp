@@ -1,86 +1,86 @@
 ﻿{
   "isError": false,
-  "hasStructuredContent": false,
+  "hasStructuredContent": true,
   "resourceLinks": [],
   "payload": {
     "kind": "type.hierarchy",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
-      "TypeName": "Acme.Shapes.Animal",
-      "InheritanceChain": [
+      "typeName": "Acme.Shapes.Animal",
+      "inheritanceChain": [
         "System.Object"
       ],
-      "AllInterfaces": [],
-      "BaseTypes": [
+      "allInterfaces": [],
+      "baseTypes": [
         {
-          "FullName": "System.Object",
-          "Name": "Object",
-          "Namespace": "System",
-          "Kind": 0,
-          "Accessibility": 0,
-          "IsAbstract": false,
-          "IsSealed": false,
-          "IsStatic": false,
-          "IsGeneric": false,
-          "IsNested": false,
-          "AssemblyName": "System.Private.CoreLib",
-          "BaseType": null,
-          "Interfaces": [],
-          "Attributes": [
+          "fullName": "System.Object",
+          "name": "Object",
+          "namespace": "System",
+          "kind": "class",
+          "accessibility": "public",
+          "isAbstract": false,
+          "isSealed": false,
+          "isStatic": false,
+          "isGeneric": false,
+          "isNested": false,
+          "assemblyName": "System.Private.CoreLib",
+          "baseType": null,
+          "interfaces": [],
+          "attributes": [
             {
-              "AttributeType": "System.Runtime.CompilerServices.NullableContextAttribute",
-              "ConstructorArguments": [
+              "attributeType": "System.Runtime.CompilerServices.NullableContextAttribute",
+              "constructorArguments": [
                 2
               ],
-              "NamedArguments": {},
-              "AllowMultiple": false,
-              "ValidOn": 5196
+              "namedArguments": {},
+              "allowMultiple": false,
+              "validOn": "class, struct, method, interface, delegate"
             },
             {
-              "AttributeType": "System.Runtime.InteropServices.ClassInterfaceAttribute",
-              "ConstructorArguments": [
+              "attributeType": "System.Runtime.InteropServices.ClassInterfaceAttribute",
+              "constructorArguments": [
                 1
               ],
-              "NamedArguments": {},
-              "AllowMultiple": false,
-              "ValidOn": 5
+              "namedArguments": {},
+              "allowMultiple": false,
+              "validOn": "assembly, class"
             },
             {
-              "AttributeType": "System.Runtime.InteropServices.ComVisibleAttribute",
-              "ConstructorArguments": [
+              "attributeType": "System.Runtime.InteropServices.ComVisibleAttribute",
+              "constructorArguments": [
                 true
               ],
-              "NamedArguments": {},
-              "AllowMultiple": false,
-              "ValidOn": 5597
+              "namedArguments": {},
+              "allowMultiple": false,
+              "validOn": "assembly, class, struct, enum, method, property, field, interface, delegate"
             },
             {
-              "AttributeType": "System.Runtime.CompilerServices.TypeForwardedFromAttribute",
-              "ConstructorArguments": [
+              "attributeType": "System.Runtime.CompilerServices.TypeForwardedFromAttribute",
+              "constructorArguments": [
                 "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
               ],
-              "NamedArguments": {},
-              "AllowMultiple": false,
-              "ValidOn": 5148
+              "namedArguments": {},
+              "allowMultiple": false,
+              "validOn": "class, struct, enum, interface, delegate"
             }
           ],
-          "GenericParameters": [],
-          "NestedTypes": []
+          "genericParameters": [],
+          "nestedTypes": []
         }
       ],
-      "DerivedTypes": [
+      "derivedTypes": [
         {
-          "TypeFullName": "Acme.Shapes.Dog",
-          "AssemblyPath": "{Fixture}/csharp15/Acme.Shapes.dll",
-          "Kind": "baseType"
+          "typeFullName": "Acme.Shapes.Dog",
+          "assemblyPath": "{Fixture}/csharp15/Acme.Shapes.dll",
+          "kind": "baseType"
         },
         {
-          "TypeFullName": "Acme.Shapes.Cat",
-          "AssemblyPath": "{Fixture}/csharp15/Acme.Shapes.dll",
-          "Kind": "baseType"
+          "typeFullName": "Acme.Shapes.Cat",
+          "assemblyPath": "{Fixture}/csharp15/Acme.Shapes.dll",
+          "kind": "baseType"
         }
       ],
-      "Note": "derivedTypes lists the direct subclasses this closed type permits; some are not sealed, so pass additionalAssemblies to find their descendants"
+      "note": "derivedTypes lists the direct subclasses this closed type permits; some are not sealed, so pass additionalAssemblies to find their descendants"
     }
   }
 }

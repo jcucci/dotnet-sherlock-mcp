@@ -50,4 +50,13 @@ public sealed record ApiDiffChangeItem
     [JsonPropertyName("breaking")] public required bool Breaking { get; init; }
     [JsonPropertyName("signature")] public required string Signature { get; init; }
     [JsonPropertyName("reason")] public required string? Reason { get; init; }
+    [JsonPropertyName("leftSignature")] public string? LeftSignature { get; init; }
+    [JsonPropertyName("rightSignature")] public string? RightSignature { get; init; }
+    [JsonPropertyName("reasons")] public IReadOnlyList<ApiDiffReasonItem>? Reasons { get; init; }
+}
+
+public sealed record ApiDiffReasonItem
+{
+    [JsonPropertyName("description")] public required string Description { get; init; }
+    [JsonPropertyName("breaking")] public required bool Breaking { get; init; }
 }

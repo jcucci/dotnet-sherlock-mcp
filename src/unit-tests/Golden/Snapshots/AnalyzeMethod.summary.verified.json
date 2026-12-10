@@ -1,69 +1,103 @@
 ﻿{
   "isError": false,
-  "hasStructuredContent": false,
+  "hasStructuredContent": true,
   "resourceLinks": [],
   "payload": {
     "kind": "reflection.method",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
       "typeName": "Golden.Shapes.OrderProcessor",
       "methodName": "Add",
       "overloads": [
         {
-          "signature": "System.Void Add(Golden.Shapes.Order)",
+          "signature": "public void Add(Order order)",
+          "accessModifier": "public",
           "isStatic": false,
           "isAbstract": false,
           "isVirtual": false,
+          "isSealed": false,
+          "isOverride": false,
           "isGeneric": false,
+          "isExtensionMethod": false,
+          "genericTypeParameters": [],
           "bodyKind": null,
-          "returnType": "System.Void",
+          "returnType": "void",
           "parameters": [
             {
               "name": "order",
-              "type": "Golden.Shapes.Order",
+              "type": "Order",
               "position": 0,
               "hasDefaultValue": false,
               "defaultValue": null,
+              "isOptional": false,
               "isIn": false,
               "isOut": false,
-              "isParams": false
+              "isRef": false,
+              "isParams": false,
+              "attributes": []
             }
           ],
           "attributes": [
             {
-              "type": "Golden.Shapes.TagAttribute",
-              "toString": "System.Reflection.TypeLoading.Ecma.EcmaCustomAttributeData"
+              "attributeType": "Golden.Shapes.TagAttribute",
+              "constructorArguments": [
+                "add"
+              ],
+              "namedArguments": {},
+              "allowMultiple": false,
+              "validOn": "all"
             }
           ]
         },
         {
-          "signature": "System.Void Add(System.Int32, System.Decimal)",
+          "signature": "public void Add(int id, decimal total)",
+          "accessModifier": "public",
           "isStatic": false,
           "isAbstract": false,
           "isVirtual": false,
+          "isSealed": false,
+          "isOverride": false,
           "isGeneric": false,
+          "isExtensionMethod": false,
+          "genericTypeParameters": [],
           "bodyKind": null,
-          "returnType": "System.Void",
+          "returnType": "void",
           "parameters": [
             {
               "name": "id",
-              "type": "System.Int32",
+              "type": "int",
               "position": 0,
               "hasDefaultValue": false,
               "defaultValue": null,
+              "isOptional": false,
               "isIn": false,
               "isOut": false,
-              "isParams": false
+              "isRef": false,
+              "isParams": false,
+              "attributes": []
             },
             {
               "name": "total",
-              "type": "System.Decimal",
+              "type": "decimal",
               "position": 1,
               "hasDefaultValue": false,
               "defaultValue": null,
+              "isOptional": false,
               "isIn": false,
               "isOut": false,
-              "isParams": false
+              "isRef": false,
+              "isParams": false,
+              "attributes": [
+                {
+                  "attributeType": "Golden.Shapes.TagAttribute",
+                  "constructorArguments": [
+                    "total"
+                  ],
+                  "namedArguments": {},
+                  "allowMultiple": false,
+                  "validOn": "all"
+                }
+              ]
             }
           ],
           "attributes": []

@@ -9,7 +9,7 @@
   ],
   "payload": {
     "kind": "frameworkpatterns.efentities",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
       "filters": {
         "contextType": null,

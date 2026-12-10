@@ -89,9 +89,9 @@ public class ToolNamingTests
             TestMiddleware.Fresh,
             TestHandles.Registry,
             assemblyPath: TestAssemblyPath,
-            typeName: "BaseSample");
+            typeName: "BaseSample").Text();
 
-        var note = JsonElement.Parse(result).GetProperty("data").GetProperty("Note").GetString();
+        var note = JsonElement.Parse(result).GetProperty("data").GetProperty("note").GetString();
         Assert.False(string.IsNullOrWhiteSpace(note));
         AssertNoPascalCaseToolNames([(nameof(TypeAnalysisTools.GetTypeHierarchy), note)]);
     }

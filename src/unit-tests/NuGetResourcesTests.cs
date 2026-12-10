@@ -21,7 +21,7 @@ public class NuGetResourcesTests
         using var _ = new EnvVar("NUGET_PACKAGES", cache.Path);
 
         var resource = await NuGetResources.ReadPackage(_projectAnalysis, "Sharp.Events", "41.0.1");
-        var tool = await ReflectionTools.FindAssemblyByNugetPackage(_projectAnalysis, "Sharp.Events", "41.0.1");
+        var tool = (await ReflectionTools.FindAssemblyByNugetPackage(_projectAnalysis, "Sharp.Events", "41.0.1")).Text();
 
         Assert.Equal(tool, resource);
         Assert.Equal("reflection.findByNugetPackage", JsonElement.Parse(resource).GetProperty("kind").GetString());

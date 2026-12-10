@@ -49,7 +49,10 @@ public static class CacheKeyHelper
     public static string AssemblyScopeStamp(IEnumerable<string> assemblyPaths) => string.Join(";", assemblyPaths.Select(AssemblyStamp));
 
     public static string XmlDocStamp(string assemblyPath) =>
-        $"{AssemblyStamp(assemblyPath)};{FileStamp(Path.ChangeExtension(assemblyPath, ".xml"))}";
+        XmlDocStamp(AssemblyStamp(assemblyPath), assemblyPath);
+
+    public static string XmlDocStamp(string assemblyStamp, string assemblyPath) =>
+        $"{assemblyStamp};{FileStamp(Path.ChangeExtension(assemblyPath, ".xml"))}";
 
     public static string PdbStamp(string assemblyStamp, string assemblyPath) =>
         $"{assemblyStamp};{FileStamp(Path.ChangeExtension(assemblyPath, ".pdb"))}";

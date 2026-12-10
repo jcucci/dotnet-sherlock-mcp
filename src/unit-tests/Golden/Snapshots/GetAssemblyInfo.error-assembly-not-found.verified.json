@@ -4,7 +4,7 @@
   "resourceLinks": [],
   "payload": {
     "kind": "error",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "code": "AssemblyNotFound",
     "message": "Assembly file not found: {Fixture}/Missing.dll",
     "suggestion": "Locate the assembly first: search by a class it contains, by file name, by NuGet package, or from a project's build output.",

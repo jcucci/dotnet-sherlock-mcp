@@ -26,7 +26,7 @@ This roadmap summarizes what has shipped and what is planned. The live, ordered 
 - **Assembly locator fixes**: pruned, ranked, and cheaper file-system searches ([#78](https://github.com/jcucci/dotnet-sherlock-mcp/issues/78)).
 - **Elicitation for ambiguous inputs**: ambiguous type names and multi-TFM packages are resolved by asking the client ([#67](https://github.com/jcucci/dotnet-sherlock-mcp/issues/67)).
 - **Structured tool output**: core tools publish an `outputSchema` and return `structuredContent` alongside the text block, and every response is compact JSON ([#58](https://github.com/jcucci/dotnet-sherlock-mcp/issues/58)).
-- **Consolidated member listing**: `get_type_members` with a `kinds` filter replaces the per-kind member tools, and a `core` tool profile (`--profile core` / `SHERLOCK_TOOL_PROFILE`) exposes 18 tools ([#60](https://github.com/jcucci/dotnet-sherlock-mcp/issues/60)).
+- **Consolidated member listing**: `get_type_members` with a `kinds` filter replaces the per-kind member tools (removed in v4.0.0), and a `core` tool profile (`--profile core` / `SHERLOCK_TOOL_PROFILE`) exposes 24 tools ([#60](https://github.com/jcucci/dotnet-sherlock-mcp/issues/60), [#148](https://github.com/jcucci/dotnet-sherlock-mcp/issues/148)).
 - **Assembly handles**: `open_assembly` returns a short `asm_…` handle that any tool accepts as `assemblyHandle` instead of `assemblyPath`, carries `additionalAssemblies`, and survives server restarts ([#68](https://github.com/jcucci/dotnet-sherlock-mcp/issues/68)).
 - **Decompilation to C#**: `decompile_member` (in the `core` profile) and `decompile_type`, paged by line and cached by file stamp ([#70](https://github.com/jcucci/dotnet-sherlock-mcp/issues/70)).
 - **Original source via Source Link and PDBs**: `get_member_source` (in the `core` profile) reads embedded source, the local build file or the Source Link URL (known hosts by default), verified against the PDB checksum, falling back to decompilation ([#71](https://github.com/jcucci/dotnet-sherlock-mcp/issues/71)).
@@ -43,6 +43,7 @@ This roadmap summarizes what has shipped and what is planned. The live, ordered 
 - **Mermaid output** for type hierarchies and call graphs ([#77](https://github.com/jcucci/dotnet-sherlock-mcp/issues/77)).
 - **On-demand tool groups** and discovery hints for the `core` profile ([#118](https://github.com/jcucci/dotnet-sherlock-mcp/issues/118)).
 - **.NET 11 and C# 14/15 assemblies**: async and iterator bodies (including runtime async), unions, closed hierarchies and extension blocks across the type, member, IL and API-diff tools, plus net11 framework resolution ([#124](https://github.com/jcucci/dotnet-sherlock-mcp/issues/124)).
+- **v4.0.0 tool surface & schema consolidation**: removed the 7 deprecated `legacy` tools, switched all JSON wire payloads to camelCase with string enums (envelope schema `2.0.0`), extended `outputSchema` coverage to every core tool and `projection='full'` fields, forwarded handle `additionalAssemblies` across all handle-accepting tools, aligned `AssemblyResources.ReadType` with `get_type_info`, and upgraded `analyze_method` ([#148](https://github.com/jcucci/dotnet-sherlock-mcp/issues/148)).
 - **Performance & quality**: memoized NuGet cache enumeration ([#79](https://github.com/jcucci/dotnet-sherlock-mcp/issues/79)), reused IL metadata readers ([#80](https://github.com/jcucci/dotnet-sherlock-mcp/issues/80)), BenchmarkDotNet benchmarks ([#81](https://github.com/jcucci/dotnet-sherlock-mcp/issues/81)), response caching for every assembly and project tool ([#82](https://github.com/jcucci/dotnet-sherlock-mcp/issues/82)), dead-code removal ([#83](https://github.com/jcucci/dotnet-sherlock-mcp/issues/83)), CI on Windows and macOS ([#84](https://github.com/jcucci/dotnet-sherlock-mcp/issues/84)) and golden-file tests for tool response shapes ([#85](https://github.com/jcucci/dotnet-sherlock-mcp/issues/85)).
 
 ## Planned
@@ -63,6 +64,7 @@ Nothing is scheduled right now; new work is tracked in [#87](https://github.com/
 - Dependency weight: decompiler, Roslyn, and MSBuild packages grow the tool's install size.
 
 ## Open Questions
+- Should the default tool profile move from `full` to `core`, or are there better ways to keep default context overhead low without hiding tools out of the box?
 - Should decompilation, source, and MSBuild-backed tools stay out of the `core` tool profile ([#60](https://github.com/jcucci/dotnet-sherlock-mcp/issues/60)), or sit behind a dedicated profile, given their dependency size?
 - How much call-graph precision is worth the cost beyond single-method IL analysis?
 - Should there be pluggable filters or predicates for organization-specific patterns?

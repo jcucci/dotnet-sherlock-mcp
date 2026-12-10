@@ -10,7 +10,7 @@ namespace Sherlock.MCP.IntegrationTests;
 
 public class McpStdioProtocolTests
 {
-    private const int ExpectedToolCount = 47;
+    private const int ExpectedToolCount = 40;
 
     private const string CurrentProtocolVersion = "2026-07-28";
 
@@ -57,7 +57,7 @@ public class McpStdioProtocolTests
             $"Tools: {string.Join(", ", names.OrderBy(n => n))}");
 
         Assert.Contains("get_type_members", names);
-        Assert.Contains("get_type_methods", names);
+        Assert.DoesNotContain("get_type_methods", names);
         Assert.Contains("find_implementations_of", names);
         Assert.Contains("update_runtime_options", names);
 
@@ -268,7 +268,7 @@ public class McpStdioProtocolTests
             Assert.NotEqual(true, tool.Annotations!.DestructiveHint);
         }
 
-        var readOnly = tools["get_type_methods"];
+        var readOnly = tools["get_type_members"];
         Assert.Equal(true, readOnly.Annotations!.ReadOnlyHint);
         Assert.Equal(false, readOnly.Annotations.OpenWorldHint);
 
@@ -291,32 +291,33 @@ public class McpStdioProtocolTests
     }
 
     [Fact]
-    public async Task Call_get_type_methods_returns_well_formed_envelope()
+    public async Task Call_get_type_members_returns_well_formed_envelope()
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         await using var client = await ConnectAsync(cts.Token);
 
         var result = await client.CallToolAsync(
-            "get_type_methods",
+            "get_type_members",
             new Dictionary<string, object?>
             {
                 ["assemblyPath"] = typeof(string).Assembly.Location,
-                ["typeName"] = "System.String"
+                ["typeName"] = "System.String",
+                ["kinds"] = "method"
             },
             cancellationToken: cts.Token);
 
         Assert.NotEqual(true, result.IsError);
 
         var envelope = Envelope(result);
-        Assert.Equal("member.methods", envelope.GetProperty("kind").GetString());
-        Assert.Equal("1.0.0", envelope.GetProperty("version").GetString());
+        Assert.Equal("member.members", envelope.GetProperty("kind").GetString());
+        Assert.Equal("2.0.0", envelope.GetProperty("version").GetString());
 
         var data = envelope.GetProperty("data");
         var total = data.GetProperty("total").GetInt32();
         var count = data.GetProperty("count").GetInt32();
         Assert.True(count <= total, $"count ({count}) should not exceed total ({total}).");
-        Assert.Equal(JsonValueKind.Array, data.GetProperty("methods").ValueKind);
-        Assert.Equal(count, data.GetProperty("methods").GetArrayLength());
+        Assert.Equal(JsonValueKind.Array, data.GetProperty("members").ValueKind);
+        Assert.Equal(count, data.GetProperty("members").GetArrayLength());
     }
 
     [Fact]
@@ -564,7 +565,7 @@ public class McpStdioProtocolTests
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         await using var client = await ConnectAsync(cts.Token);
 
-        var firstData = Envelope(await CallGetTypeMethods(client, maxItems: 10, continuationToken: null, cancellationToken: cts.Token))
+        var firstData = Envelope(await CallGetTypeMembers(client, maxItems: 10, continuationToken: null, cancellationToken: cts.Token))
             .GetProperty("data");
 
         var totalPage1 = firstData.GetProperty("total").GetInt32();
@@ -576,7 +577,7 @@ public class McpStdioProtocolTests
         var firstSignatures = Signatures(firstData);
         Assert.Equal(10, firstSignatures.Count);
 
-        var secondData = Envelope(await CallGetTypeMethods(client, maxItems: 10, continuationToken: nextToken, cancellationToken: cts.Token))
+        var secondData = Envelope(await CallGetTypeMembers(client, maxItems: 10, continuationToken: nextToken, cancellationToken: cts.Token))
             .GetProperty("data");
 
         Assert.Equal(totalPage1, secondData.GetProperty("total").GetInt32());
@@ -593,11 +594,12 @@ public class McpStdioProtocolTests
         await using var client = await ConnectAsync(cts.Token);
 
         var result = await client.CallToolAsync(
-            "get_type_methods",
+            "get_type_members",
             new Dictionary<string, object?>
             {
                 ["assemblyPath"] = typeof(string).Assembly.Location,
-                ["typeName"] = "No.Such.Type"
+                ["typeName"] = "No.Such.Type",
+                ["kinds"] = "method"
             },
             cancellationToken: cts.Token);
 
@@ -637,7 +639,7 @@ public class McpStdioProtocolTests
         Assert.Equal([typeof(Ambiguity.Alpha.DuplicateGadget).FullName!, typeof(Ambiguity.Beta.DuplicateGadget).FullName!], schema.Enum);
         var envelope = Envelope(result);
         Assert.Equal("type.info", envelope.GetProperty("kind").GetString());
-        Assert.Equal(typeof(Ambiguity.Beta.DuplicateGadget).FullName, envelope.GetProperty("data").GetProperty("FullName").GetString());
+        Assert.Equal(typeof(Ambiguity.Beta.DuplicateGadget).FullName, envelope.GetProperty("data").GetProperty("fullName").GetString());
     }
 
     [Fact]
@@ -794,19 +796,20 @@ public class McpStdioProtocolTests
             },
             cancellationToken: cancellationToken).AsTask();
 
-    private static async Task<CallToolResult> CallGetTypeMethods(
+    private static async Task<CallToolResult> CallGetTypeMembers(
         McpClient client, int maxItems, string? continuationToken, CancellationToken cancellationToken)
     {
         var arguments = new Dictionary<string, object?>
         {
             ["assemblyPath"] = typeof(string).Assembly.Location,
             ["typeName"] = "System.String",
+            ["kinds"] = "method",
             ["maxItems"] = maxItems
         };
         if (continuationToken != null)
             arguments["continuationToken"] = continuationToken;
 
-        return await client.CallToolAsync("get_type_methods", arguments, cancellationToken: cancellationToken);
+        return await client.CallToolAsync("get_type_members", arguments, cancellationToken: cancellationToken);
     }
 
     private static JsonElement Envelope(CallToolResult result)
@@ -817,7 +820,7 @@ public class McpStdioProtocolTests
     }
 
     private static HashSet<string> Signatures(JsonElement data) =>
-        data.GetProperty("methods")
+        data.GetProperty("members")
             .EnumerateArray()
             .Select(m => m.GetProperty("signature").GetString()!)
             .ToHashSet();

@@ -79,7 +79,6 @@ The plugin starts Sherlock with its core tools. More are grouped and loaded only
 | `metadata` | list an assembly's types with counts, generic constraints, nested types, type/member/parameter attributes |
 | `decompile` | decompile a whole type to C# |
 | `config` | read or change server runtime options |
-| `legacy` | use the deprecated per-kind member listings |
 
 - `load_tools` with no arguments lists each group's tools and whether it is loaded; `load_tools` with `groups=['frameworks']` adds them.
 - If the new tools don't show up in your tool list, call them through `invoke_tool` with `name` and `arguments`.

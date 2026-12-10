@@ -4,7 +4,7 @@
   "resourceLinks": [],
   "payload": {
     "kind": "member.members",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
       "typeName": "Acme.Text.TextExtensions",
       "assemblyPath": "{Fixture}/extensions/Acme.Text.dll",

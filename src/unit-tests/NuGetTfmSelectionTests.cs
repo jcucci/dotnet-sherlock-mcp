@@ -15,7 +15,7 @@ public class NuGetTfmSelectionTests
         using var cache = CreatePackage("netstandard2.0", "net8.0", "net10.0");
         using var _ = new EnvVar("NUGET_PACKAGES", cache.Path);
 
-        var data = Data(await ReflectionTools.FindAssemblyByNugetPackage(_projectAnalysis, "Multi.Tfm"));
+        var data = Data((await ReflectionTools.FindAssemblyByNugetPackage(_projectAnalysis, "Multi.Tfm")).Text());
 
         Assert.Equal("net10.0", data.GetProperty("resolvedTfm").GetString());
         Assert.Equal(["net10.0", "net8.0", "netstandard2.0"], Strings(data.GetProperty("availableTfms")));

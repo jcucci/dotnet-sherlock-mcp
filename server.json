@@ -7,19 +7,19 @@
     "url": "https://github.com/jcucci/dotnet-sherlock-mcp",
     "source": "github"
   },
-  "version": "3.0.0",
+  "version": "4.0.0",
   "packages": [
     {
       "registryType": "nuget",
       "identifier": "Sherlock.MCP.Server",
-      "version": "3.0.0",
+      "version": "4.0.0",
       "transport": {
         "type": "stdio"
       },
       "environmentVariables": [
         {
           "name": "SHERLOCK_TOOL_PROFILE",
-          "description": "Tool profile to expose: 'full' (default, every tool) or 'core' (21 essential tools).",
+          "description": "Tool profile to expose: 'full' (default, 40 tools) or 'core' (24 essential tools plus on-demand groups).",
           "isRequired": false,
           "default": "full",
           "choices": [
@@ -37,6 +37,21 @@
             "any",
             "off"
           ]
+        },
+        {
+          "name": "SHERLOCK_PROJECT_EVALUATION",
+          "description": "How project analysis evaluates project files: 'auto' (default; evaluates with MSBuild via the installed .NET SDK and falls back to XML parsing) or 'off' (XML parsing only).",
+          "isRequired": false,
+          "default": "auto",
+          "choices": [
+            "auto",
+            "off"
+          ]
+        },
+        {
+          "name": "SHERLOCK_STATE_DIR",
+          "description": "Directory for persistent server state (assembly handles and cached Source Link files). Defaults to the platform's local application data 'sherlock' folder.",
+          "isRequired": false
         }
       ]
     }

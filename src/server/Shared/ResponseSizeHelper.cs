@@ -119,35 +119,15 @@ public static class ResponseSizeHelper
     private static (string suggestion, string[] alternatives, object recommended) GetGuidanceForTool(string toolName) =>
         toolName switch
         {
-            "get_all_type_members" => (
-                "Use get_type_members with kinds and nameContains filters instead of retrieving all members at once.",
-                new[] { "get_type_members" },
-                new { maxItems = 20, kinds = "method", nameContains = "<filter_pattern>" }
-            ),
             "get_type_members" => (
                 "Narrow with kinds or nameContains, keep projection='summary', or reduce page size.",
                 Array.Empty<string>(),
                 new { maxItems = 25, kinds = "method", nameContains = "<member_name_pattern>", projection = "summary" }
             ),
-            "get_type_methods" => (
-                "Filter by method name or reduce page size for types with many methods.",
-                Array.Empty<string>(),
-                new { maxItems = 15, nameContains = "<method_name_pattern>" }
-            ),
-            "get_type_properties" => (
-                "Filter by property name or reduce page size.",
-                Array.Empty<string>(),
-                new { maxItems = 25, nameContains = "<property_name_pattern>" }
-            ),
             "analyze_assembly" => (
                 "Use smaller page size for assemblies with many types.",
                 new[] { "get_types_from_assembly" },
                 new { maxItems = 25 }
-            ),
-            "analyze_type" => (
-                "Use get_type_info for type metadata and get_type_members for targeted member queries.",
-                new[] { "get_type_info", "get_type_members" },
-                new { maxItems = 15 }
             ),
             "decompile_member" or "decompile_type" or "get_member_source" => (
                 "Lower maxLines and follow continuationToken, or decompile a single member instead of a whole type.",

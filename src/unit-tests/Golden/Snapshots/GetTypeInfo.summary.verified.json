@@ -4,83 +4,83 @@
   "resourceLinks": [],
   "payload": {
     "kind": "type.info",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "data": {
-      "FullName": "Golden.Shapes.OrderProcessor",
-      "Name": "OrderProcessor",
-      "Namespace": "Golden.Shapes",
-      "Kind": 0,
-      "Accessibility": 0,
-      "IsAbstract": false,
-      "IsSealed": false,
-      "IsStatic": false,
-      "IsGeneric": false,
-      "IsNested": false,
-      "AssemblyName": "Sherlock.Golden",
-      "BaseType": "System.Object",
-      "Interfaces": [
+      "fullName": "Golden.Shapes.OrderProcessor",
+      "name": "OrderProcessor",
+      "namespace": "Golden.Shapes",
+      "kind": "class",
+      "accessibility": "public",
+      "isAbstract": false,
+      "isSealed": false,
+      "isStatic": false,
+      "isGeneric": false,
+      "isNested": false,
+      "assemblyName": "Sherlock.Golden",
+      "baseType": "System.Object",
+      "interfaces": [
         "Golden.Shapes.IOrderSource"
       ],
-      "Attributes": [
+      "attributes": [
         {
-          "AttributeType": "System.Runtime.CompilerServices.NullableContextAttribute",
-          "ConstructorArguments": [
+          "attributeType": "System.Runtime.CompilerServices.NullableContextAttribute",
+          "constructorArguments": [
             1
           ],
-          "NamedArguments": {},
-          "AllowMultiple": false,
-          "ValidOn": 5196
+          "namedArguments": {},
+          "allowMultiple": false,
+          "validOn": "class, struct, method, interface, delegate"
         },
         {
-          "AttributeType": "System.Runtime.CompilerServices.NullableAttribute",
-          "ConstructorArguments": [
+          "attributeType": "System.Runtime.CompilerServices.NullableAttribute",
+          "constructorArguments": [
             0
           ],
-          "NamedArguments": {},
-          "AllowMultiple": false,
-          "ValidOn": 27524
+          "namedArguments": {},
+          "allowMultiple": false,
+          "validOn": "class, property, field, event, parameter, returnValue, genericParameter"
         },
         {
-          "AttributeType": "Golden.Shapes.TagAttribute",
-          "ConstructorArguments": [
+          "attributeType": "Golden.Shapes.TagAttribute",
+          "constructorArguments": [
             "processor"
           ],
-          "NamedArguments": {
+          "namedArguments": {
             "Weight": 2
           },
-          "AllowMultiple": false,
-          "ValidOn": 32767
+          "allowMultiple": false,
+          "validOn": "all"
         }
       ],
-      "GenericParameters": [],
-      "NestedTypes": [
+      "genericParameters": [],
+      "nestedTypes": [
         {
-          "FullName": "Golden.Shapes.OrderProcessor+Batch",
-          "Name": "Batch",
-          "Namespace": "Golden.Shapes",
-          "Kind": 0,
-          "Accessibility": 0,
-          "IsAbstract": false,
-          "IsSealed": false,
-          "IsStatic": false,
-          "IsGeneric": false,
-          "IsNested": true,
-          "AssemblyName": "Sherlock.Golden",
-          "BaseType": "System.Object",
-          "Interfaces": [],
-          "Attributes": [
+          "fullName": "Golden.Shapes.OrderProcessor+Batch",
+          "name": "Batch",
+          "namespace": "Golden.Shapes",
+          "kind": "class",
+          "accessibility": "public",
+          "isAbstract": false,
+          "isSealed": false,
+          "isStatic": false,
+          "isGeneric": false,
+          "isNested": true,
+          "assemblyName": "Sherlock.Golden",
+          "baseType": "System.Object",
+          "interfaces": [],
+          "attributes": [
             {
-              "AttributeType": "System.Runtime.CompilerServices.NullableContextAttribute",
-              "ConstructorArguments": [
+              "attributeType": "System.Runtime.CompilerServices.NullableContextAttribute",
+              "constructorArguments": [
                 0
               ],
-              "NamedArguments": {},
-              "AllowMultiple": false,
-              "ValidOn": 5196
+              "namedArguments": {},
+              "allowMultiple": false,
+              "validOn": "class, struct, method, interface, delegate"
             }
           ],
-          "GenericParameters": [],
-          "NestedTypes": []
+          "genericParameters": [],
+          "nestedTypes": []
         }
       ]
     },

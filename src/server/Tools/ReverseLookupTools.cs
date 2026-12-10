@@ -111,7 +111,7 @@ public static class ReverseLookupTools
         }
     }
 
-    [McpServerTool(Title = "Find Methods Returning", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<ReverseLookupData<MethodHitItem>>))]
+    [McpServerTool(Title = "Find Methods Returning", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<ReverseLookupData<MethodReturnItem>>))]
     [Description("Finds methods whose return type matches the given type, across one or more assemblies. Returns a lean summary ({ declaringType, methodName, signature }) by default. Pass projection='full' for assemblyPath, returnType, isStatic. Open-generic match supported (e.g., 'Snapshot<>' matches methods returning 'Snapshot<int>').")]
     public static CallToolResult FindMethodsReturning(
         IReverseLookupService reverseLookup,
@@ -210,7 +210,7 @@ public static class ReverseLookupTools
         }
     }
 
-    [McpServerTool(Title = "Find Extension Methods For", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<ReverseLookupData<MethodHitItem>>))]
+    [McpServerTool(Title = "Find Extension Methods For", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<ReverseLookupData<ExtensionMethodHitItem>>))]
     [Description("Finds extension members that extend the given type, across one or more assemblies: classic extension methods whose first ('this') parameter matches the target type, plus C# 14 extension-block methods, properties and indexers whose receiver matches (memberKind is 'property' for properties and indexers, omitted for methods; the signature starts with the extension(...) receiver). Returns a lean summary ({ declaringType, methodName, signature }) by default. Pass projection='full' for assemblyPath and extendedType. Open-generic match supported (e.g., 'IEnumerable<>' matches extensions on 'IEnumerable<T>').")]
     public static CallToolResult FindExtensionMethodsFor(
         IReverseLookupService reverseLookup,

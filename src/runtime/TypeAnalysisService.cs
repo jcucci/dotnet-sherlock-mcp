@@ -68,37 +68,37 @@ public class TypeAnalysisService : ITypeAnalysisService
 
     private static string[]? FriendlyNames(Type[]? types) => types?.Select(TypeNameFormatter.FriendlyFullName).ToArray();
 
-    public TypeAnalysisInfo? GetTypeInfo(string assemblyPath, string typeName)
+    public TypeAnalysisInfo? GetTypeInfo(string assemblyPath, string typeName, IReadOnlyList<string>? additionalSearchDirectories = null)
     {
-        using var lease = _contexts.Acquire(assemblyPath);
+        using var lease = _contexts.Acquire(assemblyPath, additionalSearchDirectories);
         var type = ResolveType(lease.Context, typeName);
         return type != null ? GetTypeInfo(type) : null;
     }
 
-    public TypeAnalysisHierarchy? GetTypeHierarchy(string assemblyPath, string typeName)
+    public TypeAnalysisHierarchy? GetTypeHierarchy(string assemblyPath, string typeName, IReadOnlyList<string>? additionalSearchDirectories = null)
     {
-        using var lease = _contexts.Acquire(assemblyPath);
+        using var lease = _contexts.Acquire(assemblyPath, additionalSearchDirectories);
         var type = ResolveType(lease.Context, typeName);
         return type != null ? GetTypeHierarchy(type) : null;
     }
 
-    public TypeAnalysisGenericTypeInfo? GetGenericTypeInfo(string assemblyPath, string typeName)
+    public TypeAnalysisGenericTypeInfo? GetGenericTypeInfo(string assemblyPath, string typeName, IReadOnlyList<string>? additionalSearchDirectories = null)
     {
-        using var lease = _contexts.Acquire(assemblyPath);
+        using var lease = _contexts.Acquire(assemblyPath, additionalSearchDirectories);
         var type = ResolveType(lease.Context, typeName);
         return type != null ? GetGenericTypeInfo(type) : null;
     }
 
-    public (string TypeFullName, TypeAnalysisAttributeInfo[] Attributes)? GetTypeAttributes(string assemblyPath, string typeName)
+    public (string TypeFullName, TypeAnalysisAttributeInfo[] Attributes)? GetTypeAttributes(string assemblyPath, string typeName, IReadOnlyList<string>? additionalSearchDirectories = null)
     {
-        using var lease = _contexts.Acquire(assemblyPath);
+        using var lease = _contexts.Acquire(assemblyPath, additionalSearchDirectories);
         var type = ResolveType(lease.Context, typeName);
         return type != null ? (type.FullName ?? type.Name, GetTypeAttributes(type)) : null;
     }
 
-    public (string TypeFullName, TypeAnalysisInfo[] NestedTypes)? GetNestedTypes(string assemblyPath, string typeName)
+    public (string TypeFullName, TypeAnalysisInfo[] NestedTypes)? GetNestedTypes(string assemblyPath, string typeName, IReadOnlyList<string>? additionalSearchDirectories = null)
     {
-        using var lease = _contexts.Acquire(assemblyPath);
+        using var lease = _contexts.Acquire(assemblyPath, additionalSearchDirectories);
         var type = ResolveType(lease.Context, typeName);
         return type != null ? (type.FullName ?? type.Name, GetNestedTypes(type)) : null;
     }
