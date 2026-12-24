@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.1] - 2026-12-24
+
+### Changed
+
+- Updated NuGet `PackageProjectUrl` to point to `https://jcucci.dev/sherlock`. (#167)
+
 ## [4.0.0] - 2026-12-10
 
 Tool surface consolidation, camelCase + string-enum wire schemas, complete core `outputSchema` coverage, zero-dependency C# source slicing (removing 9.8 MB Roslyn), single-pass JSON serialization with byte-bounded caching, cached decompilation with NuGet resolution, and broad security, correctness, and concurrency hardening (#132–#148).
@@ -295,7 +301,8 @@ This is the baseline release for conventional commits adoption. Prior versions w
 
 Versions prior to 2.7.0 were not tracked with conventional commits. This changelog begins with 2.7.0 as the baseline.
 
-[Unreleased]: https://github.com/jcucci/dotnet-sherlock-mcp/compare/v4.0.0...HEAD
+[Unreleased]: https://github.com/jcucci/dotnet-sherlock-mcp/compare/v4.0.1...HEAD
+[4.0.1]: https://github.com/jcucci/dotnet-sherlock-mcp/releases/tag/v4.0.1
 [4.0.0]: https://github.com/jcucci/dotnet-sherlock-mcp/releases/tag/v4.0.0
 [3.0.0]: https://github.com/jcucci/dotnet-sherlock-mcp/releases/tag/v3.0.0
 [2.15.0]: https://github.com/jcucci/dotnet-sherlock-mcp/releases/tag/v2.15.0
