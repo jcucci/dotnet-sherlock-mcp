@@ -29,7 +29,7 @@
     <ToolCommandName>sherlock-mcp</ToolCommandName>
     <PackageType>McpServer</PackageType>
     <PackageVersion>$(Version)</PackageVersion>
-    <PackageProjectUrl>https://github.com/jcucci/dotnet-sherlock-mcp</PackageProjectUrl>
+    <PackageProjectUrl>https://jcucci.dev/sherlock</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>mcp,model-context-protocol,dotnet,assembly-analysis,reflection</PackageTags>
     <NoWarn Condition="'$(RuntimeIdentifier)' == ''">$(NoWarn);NU5118</NoWarn>
