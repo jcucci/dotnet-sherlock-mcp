@@ -2,12 +2,19 @@ using System.Text.Json.Serialization;
 
 namespace Sherlock.MCP.Server.Schemas;
 
-public sealed record ToolEnvelope<TData>
+public sealed record ToolEnvelope<TData> where TData : notnull
 {
     [JsonPropertyName("kind")] public required string Kind { get; init; }
     [JsonPropertyName("version")] public required string Version { get; init; }
     [JsonPropertyName("data")] public required TData Data { get; init; }
-    [JsonPropertyName("hints")] public IReadOnlyList<ToolHintItem>? Hints { get; init; }
+}
+
+public sealed record HintedToolEnvelope<TData> where TData : notnull
+{
+    [JsonPropertyName("kind")] public required string Kind { get; init; }
+    [JsonPropertyName("version")] public required string Version { get; init; }
+    [JsonPropertyName("data")] public required TData Data { get; init; }
+    [JsonPropertyName("hints")] public IReadOnlyList<ToolHintItem> Hints { get; init; } = [];
 }
 
 public sealed record ToolHintItem

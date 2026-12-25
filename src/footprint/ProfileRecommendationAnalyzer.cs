@@ -72,7 +72,7 @@ public sealed class ProfileRecommendationAnalyzer(TokenCounter counter)
         var outputO200k = discovery.CoreProfile.FieldTotals.OutputSchema.O200kTokens;
         var top3Output = discovery.TopOutputSchemaOutliers.Take(3).Select(o => $"{o.ToolName} ({o.Metrics.Cl100kTokens:N0})");
         opportunities.Add(new ProfileRecommendationReport.SchemaTrimOpportunity(
-            Area: "outputSchema verbosity (24 core tools)",
+            Area: $"outputSchema verbosity ({discovery.CoreProfile.FieldTotals.ToolsWithOutputSchema} core tools)",
             Finding: $"outputSchema consumes {outputCl100k:N0} cl100k / {outputO200k:N0} o200k tokens ({discovery.CoreProfile.FieldTotals.OutputSchemaShareOfToolsListCl100kPct:F1}% of core tools/list). Top 3: {string.Join(", ", top3Output)}.",
             EstimatedCl100kTokenSavings: (int)Math.Round(outputCl100k * 0.35),
             EstimatedO200kTokenSavings: (int)Math.Round(outputO200k * 0.35),

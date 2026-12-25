@@ -46,7 +46,11 @@ builder.Logging.AddConsole(consoleLogOptions =>
 builder.Services
     .AddSingleton(new ToolGroupRegistry(toolProfile))
     .AddOptions<McpServerOptions>()
-    .PostConfigure<ToolGroupRegistry>((options, registry) => registry.Detach(options.ToolCollection));
+    .PostConfigure<ToolGroupRegistry>((options, registry) =>
+    {
+        OutputSchemaCompactor.CompactAll(options.ToolCollection);
+        registry.Detach(options.ToolCollection);
+    });
 
 // The tool set is scanned from the assembly and narrowed by the tool profile at startup. Under the
 // full profile it never changes, so clients may cache tools/list for a long time and share it across

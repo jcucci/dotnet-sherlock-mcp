@@ -176,7 +176,7 @@ public class FootprintHarnessTests
         var discovery = await new DiscoveryFootprintMeasurer(Counter).MeasureAsync(corpus, cts.Token);
         Assert.Equal(40, discovery.FullProfile.ToolCount);
         Assert.Equal(24, discovery.CoreProfile.ToolCount);
-        Assert.Equal(24, discovery.CoreProfile.FieldTotals.ToolsWithOutputSchema);
+        Assert.Equal(22, discovery.CoreProfile.FieldTotals.ToolsWithOutputSchema);
         Assert.Equal(22, discovery.FullProfile.FieldTotals.ToolsWithOutputSchema);
         Assert.Equal(5, discovery.OnDemandGroups.Count);
         Assert.All(discovery.OnDemandGroups, g => Assert.True(g.ToolsListDelta.Cl100kTokens > 0));

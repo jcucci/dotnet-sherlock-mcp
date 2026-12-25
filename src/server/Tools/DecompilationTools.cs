@@ -18,7 +18,7 @@ public static class DecompilationTools
     private static readonly string[] OverloadDiscoveryTools = ["analyze_method", "get_type_members"];
     private static readonly string[] AssemblyDiscoveryTools = ["find_assembly_by_class_name"];
 
-    [McpServerTool(Title = "Decompile Member", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<DecompiledMemberData>))]
+    [McpServerTool(Title = "Decompile Member", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(HintedToolEnvelope<DecompiledMemberData>))]
     [Description("Decompiles a single member (method, property, field, event or constructor) to C# source, showing its body - what signature-level tools can't. Returns every overload of the name unless parameterTypes narrows it. Source is paged by line: follow continuationToken while truncated is true. Prefer this over decompile_type.")]
     public static CallToolResult DecompileMember(
         IDecompilerService decompiler,
