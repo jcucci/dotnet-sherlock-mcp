@@ -12,9 +12,7 @@ public sealed class CorpusLocator : IDisposable
     public CorpusLocator()
     {
         RepoRoot = FindRepoRoot();
-        ServerDllPath = Path.Combine(AppContext.BaseDirectory, "Sherlock.MCP.Server.dll");
-        if (!File.Exists(ServerDllPath))
-            throw new FileNotFoundException($"Expected Sherlock.MCP.Server.dll at '{ServerDllPath}'.", ServerDllPath);
+        ServerDllPath = ResolveServerDllPath();
 
         SherlockRuntimeDll = typeof(RuntimeOptions).Assembly.Location;
         MemberAnalysisSourcePath = Path.Combine(RepoRoot, "src", "runtime", "MemberAnalysisService.cs");
@@ -95,7 +93,16 @@ public sealed class CorpusLocator : IDisposable
         XmlDocBytes: xmlPath is not null && File.Exists(xmlPath) ? new FileInfo(xmlPath).Length : null,
         Source: source);
 
-    private static string FindRepoRoot()
+    public static string ResolveServerDllPath()
+    {
+        var serverDllPath = Path.Combine(AppContext.BaseDirectory, "Sherlock.MCP.Server.dll");
+        if (!File.Exists(serverDllPath))
+            throw new FileNotFoundException($"Expected Sherlock.MCP.Server.dll at '{serverDllPath}'.", serverDllPath);
+
+        return serverDllPath;
+    }
+
+    public static string? TryFindRepoRoot()
     {
         for (DirectoryInfo? dir = new(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
@@ -103,7 +110,21 @@ public sealed class CorpusLocator : IDisposable
                 return dir.FullName;
         }
 
-        throw new InvalidOperationException($"Could not locate src/Sherlock.MCP.slnx above '{AppContext.BaseDirectory}'.");
+        return null;
+    }
+
+    public static string FindRepoRoot() =>
+        TryFindRepoRoot()
+            ?? throw new InvalidOperationException($"Could not locate src/Sherlock.MCP.slnx above '{AppContext.BaseDirectory}'.");
+
+    public static string? TryFindDefaultBaselinePath()
+    {
+        var repoRoot = TryFindRepoRoot();
+        if (repoRoot is null)
+            return null;
+
+        var candidate = Path.Combine(repoRoot, "src", "docs", "context-footprint.json");
+        return File.Exists(candidate) ? candidate : null;
     }
 
     private static (string DllPath, string XmlPath) ResolveNuGetAssembly(

@@ -9,6 +9,41 @@ public sealed class DiscoveryFootprintMeasurer(TokenCounter counter)
 {
     private static readonly HashSet<string> CoreTools = new(ToolProfile.CoreToolNames, StringComparer.Ordinal);
 
+    public async Task<UpfrontFootprintSnapshot> MeasureUpfrontAsync(
+        string serverDllPath,
+        CancellationToken cancellationToken = default)
+    {
+        DiscoveryFootprintReport.InitializeBreakdown initBreakdown;
+        DiscoveryFootprintReport.ProfileDiscoveryMetrics fullProfile;
+        TokenMetrics baseUpfrontWire;
+
+        await using (var fullSession = await StdioMcpSession.StartAsync(serverDllPath, ["--profile", "full"], cancellationToken).ConfigureAwait(false))
+        {
+            initBreakdown = ParseInitialize(fullSession.InitializeRawResultJson);
+            var promptsRaw = await fullSession.ListPromptsRawAsync(cancellationToken).ConfigureAwait(false);
+            var templatesRaw = await fullSession.ListResourceTemplatesRawAsync(cancellationToken).ConfigureAwait(false);
+            baseUpfrontWire = initBreakdown.TotalWireResult + counter.Measure(promptsRaw) + counter.Measure(templatesRaw);
+
+            var fullToolsRaw = await fullSession.ListToolsRawAsync(cancellationToken).ConfigureAwait(false);
+            fullProfile = AnalyzeToolsList(
+                profile: "full",
+                toolsListRawJson: fullToolsRaw,
+                baseUpfrontWire: baseUpfrontWire);
+        }
+
+        DiscoveryFootprintReport.ProfileDiscoveryMetrics coreProfile;
+        await using (var coreSession = await StdioMcpSession.StartAsync(serverDllPath, ["--profile", "core"], cancellationToken).ConfigureAwait(false))
+        {
+            var coreToolsRaw = await coreSession.ListToolsRawAsync(cancellationToken).ConfigureAwait(false);
+            coreProfile = AnalyzeToolsList(
+                profile: "core",
+                toolsListRawJson: coreToolsRaw,
+                baseUpfrontWire: baseUpfrontWire);
+        }
+
+        return UpfrontFootprintSnapshot.FromProfiles(initBreakdown, fullProfile, coreProfile);
+    }
+
     public async Task<DiscoveryFootprintReport> MeasureAsync(
         CorpusLocator corpus,
         CancellationToken cancellationToken = default)

@@ -47,6 +47,9 @@ jobs:
       - name: Test
         run: dotnet test src/Sherlock.MCP.slnx --configuration Release --no-build --verbosity normal
 
+      - name: Check context footprint budgets
+        run: dotnet run --project src/footprint/Sherlock.MCP.Footprint.csproj --configuration Release --framework net10.0 --no-build -- --check
+
       - name: Pack
         # --no-restore avoids re-restoring; --no-build cannot be used because PackAsTool with RuntimeIdentifiers builds per-RID tool packages
         run: dotnet pack src/server/Sherlock.MCP.Server.csproj --configuration Release --no-restore -o ./artifacts

@@ -4,7 +4,13 @@ Deterministic, offline C# measurement harness that quantifies Sherlock MCP's upf
 
 ## Running
 
-Build in `Release` and run the harness with a single command (no LLM API calls or network access required):
+Verify upfront context-footprint budgets and diff `cl100k_base` / `o200k_base` tokens against the checked-in baseline (`src/docs/context-footprint.json`) in ~1 second:
+
+```bash
+dotnet run -c Release --project src/footprint -f net10.0 -- --check
+```
+
+Build in `Release` and run the full measurement harness with a single command (no LLM API calls or network access required):
 
 ```bash
 dotnet run -c Release --project src/footprint -f net10.0 -- --out artifacts/footprint
@@ -26,6 +32,8 @@ dotnet run -c Release --project src/footprint -f net10.0 -- \
 
 | Option | Description |
 |---|---|
+| `--check` | Verify upfront context-footprint budgets (`FootprintBudget.Default`) and print token diffs vs baseline; exits `1` on violation |
+| `--baseline <path>` | Baseline JSON report path for `--check` (default: `src/docs/context-footprint.json` if present) |
 | `--out <dir>` | Output directory for `footprint-report.json` and `footprint-report.md` (default: `artifacts/footprint`) |
 | `--json <path>` | Explicit output path for the JSON report |
 | `--markdown <path>` | Explicit output path for the Markdown report |
@@ -33,6 +41,20 @@ dotnet run -c Release --project src/footprint -f net10.0 -- \
 | `--nupkg <path>` | Path to `Sherlock.MCP.Server.*.nupkg` (default: auto-detected under `artifacts/`) |
 | `--startup-runs <n>` | Number of server process spawn → `initialize` timing runs per profile (default: `5`) |
 | `--deterministic` | Omit wall-clock timestamp so reports are reproducible across runs |
+
+## Documented Footprint Budgets
+
+Enforced in both `src/unit-tests/FootprintBudgetTests.cs` (`dotnet test`) and CI (`--check`), based on the post-trimming baseline in `src/docs/context-footprint.json` with ~10–15% headroom (`FootprintBudget.Default` in `src/footprint/Models/FootprintBudget.cs`):
+
+| Surface | Baseline (`cl100k` / `o200k` / UTF-8 B) | Ceiling (`cl100k` / `o200k` / UTF-8 B) |
+|---|---:|---:|
+| `tools/list` (`full`, 40 tools) | 14,709 / 15,453 / 68,334 | 16,200 / 17,000 / 75,500 |
+| `tools/list` (`core`, 24 tools) | 10,876 / 11,481 / 49,969 | 12,000 / 12,700 / 55,500 |
+| `initialize.instructions` | 439 / 443 / 2,067 | 500 / 510 / 2,400 |
+| Max single-tool `description` | 106 / 107 / 395 | 120 / 125 / 460 |
+| Max single-tool `outputSchema` | 535 / 585 / 2,343 | 600 / 660 / 2,700 |
+
+When a budget is breached, the check reports the exact offending tool/field, measured value vs ceiling, token delta over ceiling, and per-tool growth vs `src/docs/context-footprint.json`. If growth is intentional, update `FootprintBudget.Default` alongside the schema/tool change and regenerate `src/docs/context-footprint.{json,md}`.
 
 ## What It Measures
 
