@@ -10,6 +10,7 @@ Sherlock MCP is a .NET Model Context Protocol (MCP) server providing deep metada
 - `src/integration-tests`: End-to-end MCP stdio protocol tests that launch the server.
 - `src/benchmarks`: BenchmarkDotNet benchmarks (run manually or via the on-demand `Benchmarks` workflow; see `src/benchmarks/README.md`).
 - `src/footprint`: Automated offline context-footprint and payload-efficiency measurement harness (see `src/footprint/README.md`).
+- `src/eval`: End-to-end agent evaluation suite comparing Baseline vs Sherlock (`core`) vs Sherlock (`full`) across 12 deterministic .NET tasks with break-even analysis (see `src/eval/README.md`).
 - `src/example`: Minimal console example.
 - `src/docs`: Roadmap and supporting docs.
 
@@ -20,6 +21,7 @@ Sherlock MCP is a .NET Model Context Protocol (MCP) server providing deep metada
 - `dotnet test --collect:"XPlat Code Coverage"`: Run tests with coverage (coverlet).
 - `dotnet run -c Release --project src/benchmarks -f net10.0 -- --filter '*Search*'`: Run BenchmarkDotNet benchmarks (see `src/benchmarks/README.md`).
 - `dotnet run -c Release --project src/footprint -f net10.0`: Run the offline context-footprint & payload-efficiency measurement harness (pass `-- --check` to verify upfront token/byte budgets and diff against `src/docs/context-footprint.json`; also enforced by `src/unit-tests/FootprintBudgetTests.cs`, see `src/footprint/README.md`).
+- `dotnet run -c Release --project src/eval -f net10.0 -- --driver verify`: Run offline deterministic verification of the 12-task agent evaluation corpus and break-even analysis (or pass `--driver claude|anthropic|openai --runs 3` for live controlled A/B/C LLM agent evaluations; see `src/eval/README.md`).
 - `./tool-install.sh` / `./tool-uninstall.sh`: Pack and install/uninstall the global tool (`sherlock-mcp`).
 
 ## Coding Style & Naming Conventions

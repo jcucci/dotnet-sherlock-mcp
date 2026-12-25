@@ -32,6 +32,7 @@
     <ProjectReference Include="..\runtime\Sherlock.MCP.Runtime.csproj" />
     <ProjectReference Include="..\server\Sherlock.MCP.Server.csproj" />
     <ProjectReference Include="..\footprint\Sherlock.MCP.Footprint.csproj" />
+    <ProjectReference Include="..\eval\Sherlock.MCP.Eval.csproj" />
   </ItemGroup>
 
 </Project>

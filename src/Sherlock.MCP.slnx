@@ -11,4 +11,5 @@
   <Project Path="example/Sherlock.MCP.Example.csproj" />
   <Project Path="benchmarks/Sherlock.MCP.Benchmarks.csproj" />
   <Project Path="footprint/Sherlock.MCP.Footprint.csproj" />
+  <Project Path="eval/Sherlock.MCP.Eval.csproj" />
 </Solution>
