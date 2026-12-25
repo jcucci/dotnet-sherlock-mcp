@@ -10,4 +10,5 @@
   <Project Path="integration-tests/Sherlock.MCP.IntegrationTests.csproj" />
   <Project Path="example/Sherlock.MCP.Example.csproj" />
   <Project Path="benchmarks/Sherlock.MCP.Benchmarks.csproj" />
+  <Project Path="footprint/Sherlock.MCP.Footprint.csproj" />
 </Solution>

@@ -64,7 +64,7 @@ Nothing is scheduled right now; new work is tracked in [#87](https://github.com/
 - Dependency weight: decompiler and metadata packages grow the tool's install size (the 9.8 MB Roslyn dependency was removed in [#147](https://github.com/jcucci/dotnet-sherlock-mcp/issues/147)).
 
 ## Open Questions
-- Should the default tool profile move from `full` to `core`, or are there better ways to keep default context overhead low without hiding tools out of the box?
+- Should the default tool profile move from `full` to `core`, or are there better ways to keep default context overhead low without hiding tools out of the box? See the measured analysis in [context-footprint.md](context-footprint.md) (`src/footprint`, [#168](https://github.com/jcucci/dotnet-sherlock-mcp/issues/168)): `core` currently trims `tools/list` by 21.9% (`cl100k_base`) because all 24 core tools publish `outputSchema` (45.0% of `core` `tools/list`), so trimming `outputSchema` and repeated parameter descriptions first recovers ~5.3k tokens in both profiles without hiding tools.
 - Should decompilation, source, and MSBuild-backed tools stay out of the `core` tool profile ([#60](https://github.com/jcucci/dotnet-sherlock-mcp/issues/60)), or sit behind a dedicated profile, given their dependency size?
 - How much call-graph precision is worth the cost beyond single-method IL analysis?
 - Should there be pluggable filters or predicates for organization-specific patterns?
