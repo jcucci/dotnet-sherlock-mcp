@@ -20,22 +20,22 @@ public static class SearchTools
     private static readonly char[] KindSeparators = { ',', '|' };
 
     [McpServerTool(Title = "Search Members", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<SearchMembersData>))]
-    [Description("Searches an assembly for members whose name contains a fragment, without needing to know the declaring type first. Answers the inverse of get_type_members (e.g., 'where is ParseConnectionString defined?'). Each hit is { declaringType, memberKind, name, signature }; the searched assemblyPath is echoed once at the top level. Filter by memberKinds (csv: method|property|field|event|type).")]
+    [Description("Searches an assembly for members/types whose name contains a substring when the declaring type is unknown (inverse of get_type_members). Filter with memberKinds; returns declaringType, memberKind, name, and signature.")]
     public static CallToolResult SearchMembers(
         ISearchService searchService,
         ToolMiddleware middleware,
         RuntimeOptions runtimeOptions,
         IAssemblyHandleRegistry handles,
-        [Description("Substring to match against member names (required). Case-insensitive unless caseSensitive=true.")] string nameContains,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Member kinds to include, csv from: method|property|field|event|type. Default: all kinds.")] string? memberKinds = null,
-        [Description("Include non-public members and types (default: false)")] bool includeNonPublic = false,
-        [Description("Case sensitive name matching (default: false)")] bool caseSensitive = false,
-        [Description("Maximum items to return (default: 50)")] int? maxItems = null,
-        [Description("Items to skip (paging)")] int? skip = null,
-        [Description("Continuation token for paging")] string? continuationToken = null,
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description("Required name substring to match")] string nameContains,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description("CSV filter: method|property|field|event|type (default: all)")] string? memberKinds = null,
+        [Description(ParameterDescriptions.IncludeNonPublicTypesAndMembers)] bool includeNonPublic = false,
+        [Description(ParameterDescriptions.CaseSensitive)] bool caseSensitive = false,
+        [Description(ParameterDescriptions.MaxItems)] int? maxItems = null,
+        [Description(ParameterDescriptions.Skip)] int? skip = null,
+        [Description(ParameterDescriptions.ContinuationToken)] string? continuationToken = null,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         CancellationToken cancellationToken = default)
     {
         try

@@ -16,22 +16,22 @@ public static class IlAnalysisTools
     private static readonly string[] MethodNotFoundAlternatives = { "get_type_members", "analyze_method" };
 
     [McpServerTool(Title = "Get Method Calls", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<MethodCallsData>))]
-    [Description("Analyzes a method's IL body to list what it calls and which fields it touches (the 'what does this method call?' question that signature-level tools can't answer). Aggregates across all overloads of the method name. Async methods and iterators are read through their compiler state machine (or runtime-async body), without builder and awaiter plumbing. Returns a lean summary by default (distinct target names); projection='full' adds per-call kind (call/callvirt/newobj/ldftn) and the source overload signature. format='mermaid' returns a Mermaid flowchart call graph instead, following same-assembly callees transitively up to depth levels (external calls are leaves).")]
+    [Description("Reads a method's IL body (all overloads, resolving async/iterator state machines) to list outbound calls and field accesses. Summary returns distinct targets; projection=full adds call kind and source overload. Set format=mermaid for a call-graph flowchart.")]
     public static CallToolResult GetMethodCalls(
         IIlAnalysisService ilAnalysis,
         ToolMiddleware middleware,
         IAssemblyHandleRegistry handles,
-        [Description("Type that declares the method. Simple name, full name, or open-generic form accepted.")] string typeName,
-        [Description("Method name to analyze. Use '.ctor' for instance constructors or '.cctor' for the static constructor. All overloads with this name are aggregated.")] string methodName,
-        [Description("Path to the .NET assembly file (.dll or .exe) that declares the method. Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Case sensitive type-name matching (default: false)")] bool caseSensitive = false,
-        [Description("Include non-public methods and the non-public declaring type (default: false)")] bool includeNonPublic = false,
-        [Description("Response shape. 'summary' (default, token-lean): distinct target names only. 'full': adds { target, kind, sourceMethod } per call and { target, access, sourceMethod } per field access.")] string projection = "summary",
-        [Description("Output format. 'json' (default): calls and field accesses per projection. 'mermaid': { diagram, nodeCount, edgeCount, truncated, note } where diagram is a Mermaid flowchart of the call graph.")] string format = "json",
-        [Description("Call-graph depth when format='mermaid' (default 1, max 5). Only methods defined in the same assembly are expanded.")] int depth = 1,
-        [Description("Maximum diagram nodes when format='mermaid' (default 50, max 200)")] int maxNodes = Mermaid.DefaultMaxNodes,
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description("Declaring type (simple, full, or open-generic)")] string typeName,
+        [Description("Method name (.ctor/.cctor for constructors; aggregates overloads)")] string methodName,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.CaseSensitive)] bool caseSensitive = false,
+        [Description(ParameterDescriptions.IncludeNonPublicTypesAndMembers)] bool includeNonPublic = false,
+        [Description(ParameterDescriptions.Projection)] string projection = "summary",
+        [Description("json (default) or mermaid (flowchart call graph)")] string format = "json",
+        [Description("Same-assembly call depth for format=mermaid (1-5)")] int depth = 1,
+        [Description("Max Mermaid diagram nodes (1-200)")] int maxNodes = Mermaid.DefaultMaxNodes,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         RequestContext<CallToolRequestParams>? context = null,
         CancellationToken cancellationToken = default)
     {

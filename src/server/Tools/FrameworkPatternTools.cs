@@ -29,23 +29,23 @@ public static class FrameworkPatternTools
         object Filters);
 
     [McpServerTool(Title = "Find Endpoints", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Finds ASP.NET Core HTTP endpoints across one or more assemblies: MVC/API controller actions (attribute routes combined from [Route]/[Http*] with [controller]/[action] substituted) and minimal APIs (Map{Get,Post,Put,Delete,Patch,Methods,Group,Fallback} calls read from IL). Minimal-API routes and handlers come from string literals and method references next to the call, so routes held in variables or fields are reported as null. Returns a lean summary ({ kind, httpMethods, route, handler }) by default; projection='full' adds assemblyPath, handlerType, handlerMethod and registeredIn.")]
+    [Description("Finds ASP.NET Core MVC/API controller routes and minimal-API Map* calls from IL across assemblies (dynamic routes report null). projection=full adds assemblyPath, handlerType, handlerMethod, and registeredIn.")]
     public static CallToolResult FindEndpoints(
         IFrameworkPatternService patterns,
         ToolMiddleware middleware,
         RuntimeOptions runtimeOptions,
         IAssemblyHandleRegistry handles,
-        [Description("Path to the primary .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath (it also supplies the additionalAssemblies it was opened with)")] string? assemblyHandle = null,
-        [Description("Optional additional assembly paths to include in the search scope")] string[]? additionalAssemblies = null,
-        [Description("Only endpoints whose route template contains this text (case-insensitive)")] string? routeContains = null,
-        [Description("Only endpoints that accept this HTTP method (e.g. 'GET'); endpoints without an explicit method always match")] string? httpMethod = null,
-        [Description("Include non-public controllers (default: false). Minimal-API calls are read from every method body regardless.")] bool includeNonPublic = false,
-        [Description("Maximum items to return (default: 50)")] int? maxItems = null,
-        [Description("Items to skip (paging)")] int? skip = null,
-        [Description("Continuation token for paging")] string? continuationToken = null,
-        [Description("Response shape. 'summary' (default, token-lean): { kind, httpMethods, route, handler }. 'full': adds assemblyPath, handlerType, handlerMethod, registeredIn.")] string projection = "summary",
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.AdditionalSearchAssemblies)] string[]? additionalAssemblies = null,
+        [Description("Route substring filter (case-insensitive)")] string? routeContains = null,
+        [Description("HTTP method filter (e.g. GET)")] string? httpMethod = null,
+        [Description("Include non-public controllers (minimal APIs always scanned)")] bool includeNonPublic = false,
+        [Description(ParameterDescriptions.MaxItems)] int? maxItems = null,
+        [Description(ParameterDescriptions.Skip)] int? skip = null,
+        [Description(ParameterDescriptions.ContinuationToken)] string? continuationToken = null,
+        [Description(ParameterDescriptions.Projection)] string projection = "summary",
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         IProgress<ProgressNotificationValue>? progress = null,
         CancellationToken cancellationToken = default) =>
         Run(
@@ -69,24 +69,24 @@ public static class FrameworkPatternTools
             "find endpoints");
 
     [McpServerTool(Title = "Find Service Registrations", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Finds Microsoft.Extensions.DependencyInjection registrations by reading IL for calls to Add{Singleton,Scoped,Transient}, TryAdd*, TryAddEnumerable, AddKeyed*, AddHostedService, ServiceDescriptor factories/Describe* and new ServiceDescriptor(...) across one or more assemblies. Service/implementation types come from generic arguments or typeof(...) operands; factory and instance registrations report implementation=null (except AddHostedService<T> which reports T). Every method body is scanned (registrations usually live in non-public Program code). Returns a lean summary ({ lifetime, service, implementation, registeredIn }) by default; projection='full' adds assemblyPath, registrationMethod, registrationKind, isTryAdd and isKeyed.")]
+    [Description("Finds Microsoft.Extensions.DependencyInjection registrations (Add*/TryAdd*/AddKeyed*/AddHostedService/ServiceDescriptor) by scanning IL across all methods in assemblies. Factory/instance registrations report implementation=null. projection=full adds method, kind, keyed, and tryAdd metadata.")]
     public static CallToolResult FindServiceRegistrations(
         IFrameworkPatternService patterns,
         ToolMiddleware middleware,
         RuntimeOptions runtimeOptions,
         IAssemblyHandleRegistry handles,
-        [Description("Path to the primary .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath (it also supplies the additionalAssemblies it was opened with)")] string? assemblyHandle = null,
-        [Description("Optional additional assembly paths to include in the search scope")] string[]? additionalAssemblies = null,
-        [Description("Only registrations of this service type (simple or full name; open generic accepted, e.g. 'IRepository')")] string? serviceType = null,
-        [Description("Only registrations with this implementation type (simple or full name)")] string? implementationType = null,
-        [Description("Only registrations with this lifetime: 'singleton', 'scoped' or 'transient'")] string? lifetime = null,
-        [Description("Case sensitive type-name matching (default: false)")] bool caseSensitive = false,
-        [Description("Maximum items to return (default: 50)")] int? maxItems = null,
-        [Description("Items to skip (paging)")] int? skip = null,
-        [Description("Continuation token for paging")] string? continuationToken = null,
-        [Description("Response shape. 'summary' (default, token-lean): { lifetime, service, implementation, registeredIn }. 'full': adds assemblyPath, registrationMethod, registrationKind, isTryAdd, isKeyed.")] string projection = "summary",
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.AdditionalSearchAssemblies)] string[]? additionalAssemblies = null,
+        [Description("Service type filter (simple, full, or open-generic name)")] string? serviceType = null,
+        [Description("Implementation type filter (simple or full name)")] string? implementationType = null,
+        [Description("Lifetime filter: singleton, scoped, or transient")] string? lifetime = null,
+        [Description(ParameterDescriptions.CaseSensitive)] bool caseSensitive = false,
+        [Description(ParameterDescriptions.MaxItems)] int? maxItems = null,
+        [Description(ParameterDescriptions.Skip)] int? skip = null,
+        [Description(ParameterDescriptions.ContinuationToken)] string? continuationToken = null,
+        [Description(ParameterDescriptions.Projection)] string projection = "summary",
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         IProgress<ProgressNotificationValue>? progress = null,
         CancellationToken cancellationToken = default) =>
         Run(
@@ -112,24 +112,24 @@ public static class FrameworkPatternTools
             "find service registrations");
 
     [McpServerTool(Title = "Find EF Entities", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Finds Entity Framework Core entities: the DbSet<T> properties (declared or inherited) of every DbContext subclass across one or more assemblies. Entities configured only in OnModelCreating are not listed. Returns a lean summary ({ context, property, entity }) by default; projection='full' adds assemblyPath.")]
+    [Description("Finds EF Core DbSet properties on DbContext subclasses across assemblies (excludes OnModelCreating-only entities). projection=full adds assemblyPath.")]
     public static CallToolResult FindEfEntities(
         IFrameworkPatternService patterns,
         ToolMiddleware middleware,
         RuntimeOptions runtimeOptions,
         IAssemblyHandleRegistry handles,
-        [Description("Path to the primary .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath (it also supplies the additionalAssemblies it was opened with)")] string? assemblyHandle = null,
-        [Description("Optional additional assembly paths to include in the search scope")] string[]? additionalAssemblies = null,
-        [Description("Only this DbContext type (simple or full name)")] string? contextType = null,
-        [Description("Only this entity type (simple or full name)")] string? entityType = null,
-        [Description("Case sensitive type-name matching (default: false)")] bool caseSensitive = false,
-        [Description("Include non-public DbContext types and DbSet<T> properties (default: false)")] bool includeNonPublic = false,
-        [Description("Maximum items to return (default: 50)")] int? maxItems = null,
-        [Description("Items to skip (paging)")] int? skip = null,
-        [Description("Continuation token for paging")] string? continuationToken = null,
-        [Description("Response shape. 'summary' (default, token-lean): { context, property, entity }. 'full': adds assemblyPath.")] string projection = "summary",
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.AdditionalSearchAssemblies)] string[]? additionalAssemblies = null,
+        [Description("DbContext type filter (simple or full name)")] string? contextType = null,
+        [Description("Entity type filter (simple or full name)")] string? entityType = null,
+        [Description(ParameterDescriptions.CaseSensitive)] bool caseSensitive = false,
+        [Description(ParameterDescriptions.IncludeNonPublicTypesAndMembers)] bool includeNonPublic = false,
+        [Description(ParameterDescriptions.MaxItems)] int? maxItems = null,
+        [Description(ParameterDescriptions.Skip)] int? skip = null,
+        [Description(ParameterDescriptions.ContinuationToken)] string? continuationToken = null,
+        [Description(ParameterDescriptions.Projection)] string projection = "summary",
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         IProgress<ProgressNotificationValue>? progress = null,
         CancellationToken cancellationToken = default) =>
         Run(
@@ -144,24 +144,24 @@ public static class FrameworkPatternTools
             "find EF entities");
 
     [McpServerTool(Title = "Find Handlers", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Finds MediatR- and Mediator-style handlers across one or more assemblies: concrete classes and structs implementing IRequestHandler<,>/IRequestHandler<>, ICommandHandler<,>/ICommandHandler<>, IQueryHandler<,>, INotificationHandler<>, IStream{Request,Command,Query}Handler<,>, IPipelineBehavior<,> or IStreamPipelineBehavior<,> from the MediatR or Mediator namespaces. Returns a lean summary ({ kind, handler, message, response }) by default; projection='full' adds assemblyPath and interface.")]
+    [Description("Finds MediatR/Mediator request, command, query, notification, stream handlers, and pipeline behaviors across assemblies. projection=full adds assemblyPath and interface.")]
     public static CallToolResult FindHandlers(
         IFrameworkPatternService patterns,
         ToolMiddleware middleware,
         RuntimeOptions runtimeOptions,
         IAssemblyHandleRegistry handles,
-        [Description("Path to the primary .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath (it also supplies the additionalAssemblies it was opened with)")] string? assemblyHandle = null,
-        [Description("Optional additional assembly paths to include in the search scope")] string[]? additionalAssemblies = null,
-        [Description("Only handlers of this request/notification type (simple or full name)")] string? messageType = null,
-        [Description("Only this handler kind: 'request', 'command', 'query', 'notification', 'stream' or 'behavior'")] string? kind = null,
-        [Description("Case sensitive type-name matching (default: false)")] bool caseSensitive = false,
-        [Description("Include non-public handler types (default: false)")] bool includeNonPublic = false,
-        [Description("Maximum items to return (default: 50)")] int? maxItems = null,
-        [Description("Items to skip (paging)")] int? skip = null,
-        [Description("Continuation token for paging")] string? continuationToken = null,
-        [Description("Response shape. 'summary' (default, token-lean): { kind, handler, message, response }. 'full': adds assemblyPath, interface.")] string projection = "summary",
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.AdditionalSearchAssemblies)] string[]? additionalAssemblies = null,
+        [Description("Request/notification type filter (simple or full name)")] string? messageType = null,
+        [Description("Handler kind: request|command|query|notification|stream|behavior")] string? kind = null,
+        [Description(ParameterDescriptions.CaseSensitive)] bool caseSensitive = false,
+        [Description(ParameterDescriptions.IncludeNonPublicTypes)] bool includeNonPublic = false,
+        [Description(ParameterDescriptions.MaxItems)] int? maxItems = null,
+        [Description(ParameterDescriptions.Skip)] int? skip = null,
+        [Description(ParameterDescriptions.ContinuationToken)] string? continuationToken = null,
+        [Description(ParameterDescriptions.Projection)] string projection = "summary",
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         IProgress<ProgressNotificationValue>? progress = null,
         CancellationToken cancellationToken = default) =>
         Run(

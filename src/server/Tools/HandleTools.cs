@@ -12,12 +12,12 @@ namespace Sherlock.MCP.Server.Tools;
 public static class HandleTools
 {
     [McpServerTool(Title = "Open Assembly", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<AssemblyHandleData>))]
-    [Description("Opens an assembly and returns a short handle (asm_…) to pass as assemblyHandle instead of assemblyPath on later calls. The handle also carries additionalAssemblies, survives server restarts, and is pinned to the current build: after a rebuild, calls fail with StaleAssemblyHandle until you open it again. Reopening the same build returns the same handle.")]
+    [Description("Opens an assembly and returns a persistent asm_ handle (replaces assemblyPath and carries additionalAssemblies across calls). Pinned to the build: rebuilds trigger StaleAssemblyHandle until reopened.")]
     public static CallToolResult OpenAssembly(
         IAssemblyHandleRegistry handles,
         IInspectionContextProvider contexts,
-        [Description("Path to the .NET assembly file (.dll or .exe)")] string assemblyPath,
-        [Description("Optional additional assembly paths that later calls with this handle should include in their search scope")] string[]? additionalAssemblies = null)
+        [Description(ParameterDescriptions.AssemblyPath)] string assemblyPath,
+        [Description("Extra assembly paths stored with handle")] string[]? additionalAssemblies = null)
     {
         try
         {

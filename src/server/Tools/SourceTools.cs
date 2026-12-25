@@ -19,24 +19,24 @@ public static class SourceTools
     private const string MixedOrigin = "mixed";
 
     [McpServerTool(Title = "Get Member Source", ReadOnly = true, Destructive = false, OpenWorld = true, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<MemberSourceData>))]
-    [Description("Returns a member's original source code (with comments and real names) from the assembly's portable PDB: source embedded in the PDB, the local file it was built from, or the Source Link URL (fetched from known source hosts only). Falls back to decompiled C# per overload when no source is available; origin says which (sourcelink, embedded, local, decompiled, or mixed) and note says why a fallback happened. Returns every overload unless parameterTypes narrows it. Paged by line: follow continuationToken while truncated is true. Prefer this over decompile_member.")]
+    [Description("Returns a member's original source from its portable PDB (embedded, local file, or known-host Source Link), falling back to decompiled C# per overload (origin reports which). Returns all overloads unless parameterTypes narrows it; paged by line. Prefer over decompile_member.")]
     public static async Task<CallToolResult> GetMemberSource(
         IOriginalSourceService sources,
         IDecompilerService decompiler,
         IInspectionContextProvider contexts,
         ToolMiddleware middleware,
         IAssemblyHandleRegistry handles,
-        [Description("Type that declares the member. Prefer the full name; use Outer+Inner for nested types.")] string typeName,
-        [Description("Member name. Use '.ctor' for instance constructors or '.cctor' for the static constructor.")] string memberName,
-        [Description("Comma-separated parameter types selecting one overload, e.g. 'string,int' or 'System.String,System.Int32'. Empty string selects the parameterless overload. Omit to return every overload.")] string? parameterTypes = null,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Optional dependency assembly paths; their folders are searched when resolving referenced types (added to the handle's)")] string[]? additionalAssemblies = null,
-        [Description("Case sensitive type/member matching (default: false)")] bool caseSensitive = false,
-        [Description("Include non-public members (default: true)")] bool includeNonPublic = true,
-        [Description("Maximum source lines per page (default: 400, max: 5000)")] int maxLines = SourcePager.DefaultMaxLines,
-        [Description("Continuation token from a previous page")] string? continuationToken = null,
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description(ParameterDescriptions.DeclaringTypeName)] string typeName,
+        [Description("Member name (.ctor or .cctor for constructors)")] string memberName,
+        [Description(ParameterDescriptions.ParameterTypes)] string? parameterTypes = null,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.AdditionalDependencyAssemblies)] string[]? additionalAssemblies = null,
+        [Description(ParameterDescriptions.CaseSensitive)] bool caseSensitive = false,
+        [Description(ParameterDescriptions.IncludeNonPublicMembers)] bool includeNonPublic = true,
+        [Description(ParameterDescriptions.MaxLines)] int maxLines = SourcePager.DefaultMaxLines,
+        [Description(ParameterDescriptions.ContinuationToken)] string? continuationToken = null,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         RequestContext<CallToolRequestParams>? context = null,
         CancellationToken cancellationToken = default)
     {

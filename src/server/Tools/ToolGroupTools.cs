@@ -14,20 +14,20 @@ public static class ToolGroupTools
         "The loaded tools now appear in tools/list. If your client does not show them (it may not refresh its tool list), call them through invoke_tool with the name and arguments listed here.";
 
     [McpServerTool(Title = "Load Tools", ReadOnly = false, Destructive = false, OpenWorld = false, Idempotent = true)]
-    [Description("Loads optional tool groups that the core profile leaves out. Call with no arguments to list every group, its tools and whether it is loaded; pass groups to add them to tools/list. Groups: 'frameworks' (ASP.NET Core endpoints, dependency-injection registrations, EF Core entities, MediatR handlers), 'project' (solution/project structure, package references, the restored NuGet package graph, deps.json), 'metadata' (assembly-wide type listing, generic parameters and constraints, nested types, type/member/parameter attributes), 'decompile' (decompile a whole type), 'config' (server runtime options). Loaded tools can always be called through invoke_tool, even if the client does not refresh its tool list.")]
+    [Description("Lists or loads optional tool groups (omit groups to list): 'frameworks' (endpoints/DI/EF/MediatR), 'project' (sln/csproj/packages/deps.json), 'metadata' (assembly types/generics/nested/attributes), 'decompile' (whole type), 'config' (runtime options). Use invoke_tool if tools/list does not refresh.")]
     public static CallToolResult LoadTools(
         ToolGroupRegistry registry,
-        [Description("Groups to load (e.g. ['frameworks']). Omit to list the available groups.")] string[]? groups = null,
+        [Description("Groups to load (e.g. frameworks); omit to list all")] string[]? groups = null,
         RequestContext<CallToolRequestParams>? context = null) =>
         ToolResponse.Result(groups is not { Length: > 0 }
             ? ListGroups(registry)
             : Load(registry, groups, context?.Server.ServerOptions.ToolCollection));
 
     [McpServerTool(Title = "Invoke Tool", Destructive = false, OpenWorld = true)]
-    [Description("Calls any loaded Sherlock tool by name, for clients that do not refresh their tool list after load_tools. Pass the tool's wire name (e.g. 'find_endpoints') and its arguments object exactly as you would call it directly; the result is the tool's own result. Tools in a group that is not loaded yet return ToolNotLoaded naming the group to load.")]
+    [Description("Calls a loaded Sherlock tool by snake_case wire name and arguments object when the client does not refresh tools/list after load_tools. Unloaded tools return ToolNotLoaded naming the group.")]
     public static async Task<CallToolResult> InvokeTool(
-        [Description("Wire name of the tool to call (snake_case, e.g. 'get_package_graph')")] string name,
-        [Description("The tool's arguments as an object, e.g. { \"assemblyPath\": \"/abs/App.dll\" }")] Dictionary<string, JsonElement>? arguments = null,
+        [Description("Tool wire name (snake_case, e.g. get_package_graph)")] string name,
+        [Description("Tool arguments object, e.g. { \"assemblyPath\": \"/abs/App.dll\" }")] Dictionary<string, JsonElement>? arguments = null,
         RequestContext<CallToolRequestParams>? context = null,
         CancellationToken cancellationToken = default)
     {

@@ -19,7 +19,7 @@ public static class ProjectAnalysisTools
         IProjectAnalysisService projectAnalysis,
         ToolMiddleware middleware,
         [Description("Path to the .sln file")] string solutionFilePath,
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         CancellationToken cancellationToken = default)
     {
         try
@@ -38,12 +38,12 @@ public static class ProjectAnalysisTools
     }
 
     [McpServerTool(Title = "Analyze Project", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Evaluates a project file (.csproj/.vbproj/.fsproj) with the installed .NET SDK's MSBuild, honouring Directory.Build.props, central package management and conditions, and returns target frameworks, package refs, project refs and output paths. Falls back to XML parsing when no SDK is available; evaluation.mode says which was used. Use get_project_output_paths to find compiled assemblies.")]
+    [Description("Evaluates a .csproj/.vbproj/.fsproj with MSBuild (honouring Directory.Build.props, CPM, conditions) or falls back to XML parsing (reported in evaluation.mode). Returns TFMs, package/project refs, and output paths. Use get_project_output_paths just for DLL paths.")]
     public static async Task<string> AnalyzeProject(
         IProjectAnalysisService projectAnalysis,
         ToolMiddleware middleware,
         [Description("Path to the project file")] string projectFilePath,
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         CancellationToken cancellationToken = default)
     {
         try
@@ -68,7 +68,7 @@ public static class ProjectAnalysisTools
         ToolMiddleware middleware,
         [Description("Path to the project file")] string projectFilePath,
         [Description("Build configuration (e.g., Debug/Release). Optional")] string? configuration = null,
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         CancellationToken cancellationToken = default)
     {
         try
@@ -82,7 +82,7 @@ public static class ProjectAnalysisTools
     }
 
     [McpServerTool(Title = "Resolve Package References", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Resolves NuGet package references to local assembly paths from NuGet cache. Use packageName filter to find specific packages. Returns paths for assembly analysis. Versions come from the MSBuild-evaluated project, including central package management. Probes the cache for declared versions only; use get_package_graph for the exact restored (including transitive) versions.")]
+    [Description("Resolves MSBuild-evaluated NuGet PackageReferences (including CPM) to local NuGet cache DLL paths. Probes declared versions only; use get_package_graph for exact restored/transitive versions.")]
     public static async Task<string> ResolvePackageReferences(
         IProjectAnalysisService projectAnalysis,
         [Description("Path to the project file")] string projectFilePath,
@@ -107,7 +107,7 @@ public static class ProjectAnalysisTools
         ToolMiddleware middleware,
         [Description("Path to the project file")] string projectFilePath,
         [Description("Build configuration, default 'Debug'")] string configuration = "Debug",
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         CancellationToken cancellationToken = default)
     {
         try

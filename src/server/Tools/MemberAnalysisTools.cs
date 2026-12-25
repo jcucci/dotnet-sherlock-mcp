@@ -35,32 +35,32 @@ public static class MemberAnalysisTools
         BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
     [McpServerTool(Title = "Get Type Members", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<TypeMembersData>))]
-    [Description("Lists the members of a type - methods, properties, fields, events and constructors - with filtering and pagination. Narrow with kinds (csv: method|property|field|event|constructor), nameContains and hasAttributeContains. Returns a lean summary ({ kind, name, signature }) by default; the C# signature already carries types, parameters and modifiers. Pass projection='full' for structured parameters[], attributes and modifier flags per kind. On a static class with C# 14 extension blocks, extension methods, properties and indexers are listed as declared (not as their static implementation methods), after the kind's other members and grouped by receiver; they carry receiver (e.g. 'string s') and a signature starting with extension(...). includeStatic/includeInstance apply to extension members as declared: an extension(string s) member is an instance member even though it compiles to a static method. Members are grouped by kind (constructors, properties, fields, events, methods) and sorted within each kind. Use get_type_info for type-level metadata and analyze_method for one method's overloads.")]
+    [Description("Lists a type's members grouped by kind (constructors, properties, fields, events, methods). Returns lean signatures by default; projection=full adds structured parameters, attributes, and modifiers. C# 14 extension-block members appear as declared with receiver (filtered by declared instance/static). Use get_type_info for type metadata or analyze_method for one method's overloads.")]
     public static CallToolResult GetTypeMembers(
         IMemberAnalysisService memberAnalysisService,
         IInspectionContextProvider contexts,
         ToolMiddleware middleware,
         RuntimeOptions runtimeOptions,
         IAssemblyHandleRegistry handles,
-        [Description("Type name to analyze. Prefer full name (e.g., 'System.String'); simple names are also accepted")] string typeName,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Member kinds to include, csv from: method|property|field|event|constructor. Default: all kinds.")] string? kinds = null,
-        [Description("Include public members (default: true)")] bool includePublic = true,
-        [Description("Include non-public members (default: false)")] bool includeNonPublic = false,
-        [Description("Include static members (default: true)")] bool includeStatic = true,
-        [Description("Include instance members (default: true)")] bool includeInstance = true,
-        [Description("Case sensitive type/member matching (default: false)")] bool caseSensitive = false,
-        [Description("Filter by name contains (optional; constructors match on signature)")] string? nameContains = null,
-        [Description("Filter by attribute type contains (optional)")] string? hasAttributeContains = null,
-        [Description("Items to skip (paging)")] int? skip = null,
-        [Description("Items to take (paging)")] int? take = null,
-        [Description("Sort within each kind by: name|access (default: name)")] string sortBy = "name",
-        [Description("Sort order: asc|desc (default: asc)")] string sortOrder = "asc",
-        [Description("Maximum items to return (overrides take)")] int? maxItems = null,
-        [Description("Continuation token for paging")] string? continuationToken = null,
-        [Description("Bypass cache for this request")] bool noCache = false,
-        [Description("Response shape. 'summary' (default, token-lean): { kind, name, signature } only. 'full': adds the structured fields for each kind (parameters[], attributes, types, modifier booleans) - use only for members you have already narrowed to.")] string projection = "summary",
+        [Description(ParameterDescriptions.TypeName)] string typeName,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description("CSV filter: method|property|field|event|constructor (default: all)")] string? kinds = null,
+        [Description("Include public members")] bool includePublic = true,
+        [Description(ParameterDescriptions.IncludeNonPublicMembers)] bool includeNonPublic = false,
+        [Description("Include static members")] bool includeStatic = true,
+        [Description("Include instance members")] bool includeInstance = true,
+        [Description(ParameterDescriptions.CaseSensitive)] bool caseSensitive = false,
+        [Description("Name substring filter (constructors match signature)")] string? nameContains = null,
+        [Description("Attribute type substring filter")] string? hasAttributeContains = null,
+        [Description(ParameterDescriptions.Skip)] int? skip = null,
+        [Description("Items to take")] int? take = null,
+        [Description("Sort within kind: name|access")] string sortBy = "name",
+        [Description("Sort order: asc|desc")] string sortOrder = "asc",
+        [Description("Max items per page (overrides take)")] int? maxItems = null,
+        [Description(ParameterDescriptions.ContinuationToken)] string? continuationToken = null,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
+        [Description(ParameterDescriptions.Projection)] string projection = "summary",
         RequestContext<CallToolRequestParams>? context = null)
     {
         var elicitation = ElicitationContext.From(context);
@@ -166,19 +166,18 @@ public static class MemberAnalysisTools
     }
 
     [McpServerTool(Title = "Get Member Attributes", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Gets custom attributes for a specific member (method, property, field, event, constructor). Returns attribute types and values. Use after identifying the member via get_type_members or search_members.")]
+    [Description("Gets custom attributes for a specific member (method, property, field, event, constructor). Use after identifying the member via get_type_members or search_members.")]
     public static string GetMemberAttributes(
         IInspectionContextProvider contexts,
         ToolMiddleware middleware,
         IAssemblyHandleRegistry handles,
-        [Description("Type name. Prefer full name")]
-        string typeName,
+        [Description(ParameterDescriptions.TypeName)] string typeName,
         [Description("Member kind: method|property|field|event|constructor")] string memberKind,
-        [Description("Member name (for methods, the simple name; first match used)")] string memberName,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Case sensitive matching (default: false)")] bool caseSensitive = false,
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description("Member name (first match used)")] string memberName,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.CaseSensitive)] bool caseSensitive = false,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         RequestContext<CallToolRequestParams>? context = null)
     {
         var elicitation = ElicitationContext.From(context);
@@ -242,18 +241,18 @@ public static class MemberAnalysisTools
     }
 
     [McpServerTool(Title = "Get Parameter Attributes", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Gets custom attributes for a specific parameter of a method or constructor. Use when you need to inspect parameter-level attributes like [FromBody], [Required], etc.")]
+    [Description("Gets custom attributes on a method or constructor parameter (e.g., [FromBody], [Required]).")]
     public static string GetParameterAttributes(
         IInspectionContextProvider contexts,
         ToolMiddleware middleware,
         IAssemblyHandleRegistry handles,
-        [Description("Type name. Prefer full name")] string typeName,
+        [Description(ParameterDescriptions.TypeName)] string typeName,
         [Description("Method or constructor name")] string methodName,
-        [Description("Parameter index (0-based)")] int parameterIndex,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Case sensitive matching (default: false)")] bool caseSensitive = false,
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description("0-based parameter index")] int parameterIndex,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.CaseSensitive)] bool caseSensitive = false,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         RequestContext<CallToolRequestParams>? context = null)
     {
         var elicitation = ElicitationContext.From(context);

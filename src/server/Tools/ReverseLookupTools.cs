@@ -19,23 +19,23 @@ public static class ReverseLookupTools
     private const int MaxFindReferencesHardCap = 10_000;
 
     [McpServerTool(Title = "Find Implementations Of", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(HintedToolEnvelope<ReverseLookupData<ImplementationItem>>))]
-    [Description("Finds types that implement an interface or derive from a base type, across one or more assemblies. Returns a lean summary ({ typeFullName, kind }) by default. Pass projection='full' for matchedInterfaces[] and baseTypeChain[]. Matches by simple name, full name, or open-generic form (e.g., 'IEnumerable', 'IEnumerable<T>', 'IEnumerable<>', 'IEnumerable`1').")]
+    [Description("Finds types implementing an interface or deriving from a base type across assemblies (simple, full, or open-generic names). projection=full adds assemblyPath, matchedInterfaces, and baseTypeChain.")]
     public static CallToolResult FindImplementationsOf(
         IReverseLookupService reverseLookup,
         ToolMiddleware middleware,
         RuntimeOptions runtimeOptions,
         IAssemblyHandleRegistry handles,
-        [Description("Type name to find implementers of. Interface name (e.g., 'IDisposable') or base class name (e.g., 'Stream'). Simple name, full name, or generic variants accepted.")] string typeName,
-        [Description("Path to the primary .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath (it also supplies the additionalAssemblies it was opened with)")] string? assemblyHandle = null,
-        [Description("Optional additional assembly paths to include in the search scope")] string[]? additionalAssemblies = null,
-        [Description("Case sensitive type-name matching (default: false)")] bool caseSensitive = false,
-        [Description("Include non-public types (default: false)")] bool includeNonPublic = false,
-        [Description("Maximum items to return (default: 50)")] int? maxItems = null,
-        [Description("Items to skip (paging)")] int? skip = null,
-        [Description("Continuation token for paging")] string? continuationToken = null,
-        [Description("Response shape. 'summary' (default, token-lean): { typeFullName, kind }. 'full': adds assemblyPath, matchedInterfaces[], baseTypeChain[].")] string projection = "summary",
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description("Interface or base type (simple, full, or open-generic)")] string typeName,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.AdditionalSearchAssemblies)] string[]? additionalAssemblies = null,
+        [Description(ParameterDescriptions.CaseSensitive)] bool caseSensitive = false,
+        [Description(ParameterDescriptions.IncludeNonPublicTypes)] bool includeNonPublic = false,
+        [Description(ParameterDescriptions.MaxItems)] int? maxItems = null,
+        [Description(ParameterDescriptions.Skip)] int? skip = null,
+        [Description(ParameterDescriptions.ContinuationToken)] string? continuationToken = null,
+        [Description(ParameterDescriptions.Projection)] string projection = "summary",
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         IProgress<ProgressNotificationValue>? progress = null,
         CancellationToken cancellationToken = default)
     {
@@ -112,23 +112,23 @@ public static class ReverseLookupTools
     }
 
     [McpServerTool(Title = "Find Methods Returning", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<ReverseLookupData<MethodReturnItem>>))]
-    [Description("Finds methods whose return type matches the given type, across one or more assemblies. Returns a lean summary ({ declaringType, methodName, signature }) by default. Pass projection='full' for assemblyPath, returnType, isStatic. Open-generic match supported (e.g., 'Snapshot<>' matches methods returning 'Snapshot<int>').")]
+    [Description("Finds methods returning a given type across assemblies (supports open generics). projection=full adds assemblyPath, returnType, and isStatic.")]
     public static CallToolResult FindMethodsReturning(
         IReverseLookupService reverseLookup,
         ToolMiddleware middleware,
         RuntimeOptions runtimeOptions,
         IAssemblyHandleRegistry handles,
-        [Description("Return type to search for. Simple name, full name, or open-generic form accepted.")] string typeName,
-        [Description("Path to the primary .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath (it also supplies the additionalAssemblies it was opened with)")] string? assemblyHandle = null,
-        [Description("Optional additional assembly paths to include in the search scope")] string[]? additionalAssemblies = null,
-        [Description("Case sensitive type-name matching (default: false)")] bool caseSensitive = false,
-        [Description("Include non-public methods and types (default: false)")] bool includeNonPublic = false,
-        [Description("Maximum items to return (default: 50)")] int? maxItems = null,
-        [Description("Items to skip (paging)")] int? skip = null,
-        [Description("Continuation token for paging")] string? continuationToken = null,
-        [Description("Response shape. 'summary' (default, token-lean): { declaringType, methodName, signature }. 'full': adds assemblyPath, returnType, isStatic.")] string projection = "summary",
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description("Return type (simple, full, or open-generic)")] string typeName,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.AdditionalSearchAssemblies)] string[]? additionalAssemblies = null,
+        [Description(ParameterDescriptions.CaseSensitive)] bool caseSensitive = false,
+        [Description(ParameterDescriptions.IncludeNonPublicTypesAndMembers)] bool includeNonPublic = false,
+        [Description(ParameterDescriptions.MaxItems)] int? maxItems = null,
+        [Description(ParameterDescriptions.Skip)] int? skip = null,
+        [Description(ParameterDescriptions.ContinuationToken)] string? continuationToken = null,
+        [Description(ParameterDescriptions.Projection)] string projection = "summary",
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         IProgress<ProgressNotificationValue>? progress = null,
         CancellationToken cancellationToken = default)
     {
@@ -211,23 +211,23 @@ public static class ReverseLookupTools
     }
 
     [McpServerTool(Title = "Find Extension Methods For", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(HintedToolEnvelope<ReverseLookupData<ExtensionMethodHitItem>>))]
-    [Description("Finds extension members that extend the given type, across one or more assemblies: classic extension methods whose first ('this') parameter matches the target type, plus C# 14 extension-block methods, properties and indexers whose receiver matches (memberKind is 'property' for properties and indexers, omitted for methods; the signature starts with the extension(...) receiver). Returns a lean summary ({ declaringType, methodName, signature }) by default. Pass projection='full' for assemblyPath and extendedType. Open-generic match supported (e.g., 'IEnumerable<>' matches extensions on 'IEnumerable<T>').")]
+    [Description("Finds classic extension methods and C# 14 extension-block methods, properties, and indexers targeting a type across assemblies (supports open generics). projection=full adds assemblyPath and extendedType.")]
     public static CallToolResult FindExtensionMethodsFor(
         IReverseLookupService reverseLookup,
         ToolMiddleware middleware,
         RuntimeOptions runtimeOptions,
         IAssemblyHandleRegistry handles,
-        [Description("Type to find extension methods for. Simple name, full name, or open-generic form accepted (e.g., 'IEnumerable<>').")] string typeName,
-        [Description("Path to the primary .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath (it also supplies the additionalAssemblies it was opened with)")] string? assemblyHandle = null,
-        [Description("Optional additional assembly paths to include in the search scope")] string[]? additionalAssemblies = null,
-        [Description("Case sensitive type-name matching (default: false)")] bool caseSensitive = false,
-        [Description("Include non-public methods and types (default: false)")] bool includeNonPublic = false,
-        [Description("Maximum items to return (default: 50)")] int? maxItems = null,
-        [Description("Items to skip (paging)")] int? skip = null,
-        [Description("Continuation token for paging")] string? continuationToken = null,
-        [Description("Response shape. 'summary' (default, token-lean): { declaringType, methodName, signature }. 'full': adds assemblyPath, extendedType.")] string projection = "summary",
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description("Target type (simple, full, or open-generic)")] string typeName,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.AdditionalSearchAssemblies)] string[]? additionalAssemblies = null,
+        [Description(ParameterDescriptions.CaseSensitive)] bool caseSensitive = false,
+        [Description(ParameterDescriptions.IncludeNonPublicTypesAndMembers)] bool includeNonPublic = false,
+        [Description(ParameterDescriptions.MaxItems)] int? maxItems = null,
+        [Description(ParameterDescriptions.Skip)] int? skip = null,
+        [Description(ParameterDescriptions.ContinuationToken)] string? continuationToken = null,
+        [Description(ParameterDescriptions.Projection)] string projection = "summary",
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         IProgress<ProgressNotificationValue>? progress = null,
         CancellationToken cancellationToken = default)
     {
@@ -297,25 +297,25 @@ public static class ReverseLookupTools
     }
 
     [McpServerTool(Title = "Find References To", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(HintedToolEnvelope<ReferencesData>))]
-    [Description("Finds all references to a type across one or more assemblies: base types, implemented interfaces, generic constraints, method/constructor/indexer parameters, returns, fields, properties, events, custom attributes, and C# 14 extension blocks (recurses into generic arguments). With analysisDepth='il', also scans method bodies for inbound callers ('who calls into this type?'). Bounded sweep with hardCap to protect against runaway scans; check truncated=true. Returns lean summary by default; projection='full' adds assemblyPath, signature, dedupeKey.")]
+    [Description("Finds references to a type across assemblies (inheritance, constraints, signatures, attributes, extension blocks). Set analysisDepth=il for inbound IL callers. Bounded by hardCap (check truncated). projection=full adds assemblyPath, signature, and dedupeKey.")]
     public static CallToolResult FindReferencesTo(
         IReverseLookupService reverseLookup,
         IIlAnalysisService ilAnalysis,
         ToolMiddleware middleware,
         RuntimeOptions runtimeOptions,
         IAssemblyHandleRegistry handles,
-        [Description("Type to search references to. Simple name, full name, or open-generic form accepted.")] string typeName,
-        [Description("Path to the primary .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath (it also supplies the additionalAssemblies it was opened with)")] string? assemblyHandle = null,
-        [Description("Optional additional assembly paths to include in the search scope")] string[]? additionalAssemblies = null,
-        [Description("Case sensitive type-name matching (default: false)")] bool caseSensitive = false,
-        [Description("Include non-public members and types (default: false)")] bool includeNonPublic = false,
-        [Description("Analysis depth. 'signatures' (default): type usage in signatures and member declarations. 'il': additionally scan method bodies for inbound callers (referenceKind 'ilCall'/'ilFieldRead'/'ilFieldWrite'/'ilFieldAddress'). IL scanning is slower.")] string analysisDepth = "signatures",
-        [Description("Maximum items to return (default: 25)")] int? maxItems = null,
-        [Description("Items to skip (paging)")] int? skip = null,
-        [Description("Continuation token for paging")] string? continuationToken = null,
-        [Description("Response shape. 'summary' (default, token-lean): { declaringType, memberKind, memberName, referenceKind }. 'full': adds assemblyPath, signature, dedupeKey.")] string projection = "summary",
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description("Target type (simple, full, or open-generic)")] string typeName,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.AdditionalSearchAssemblies)] string[]? additionalAssemblies = null,
+        [Description(ParameterDescriptions.CaseSensitive)] bool caseSensitive = false,
+        [Description(ParameterDescriptions.IncludeNonPublicTypesAndMembers)] bool includeNonPublic = false,
+        [Description("signatures (default) or il (also scans method bodies for inbound callers; slower)")] string analysisDepth = "signatures",
+        [Description(ParameterDescriptions.MaxItems25)] int? maxItems = null,
+        [Description(ParameterDescriptions.Skip)] int? skip = null,
+        [Description(ParameterDescriptions.ContinuationToken)] string? continuationToken = null,
+        [Description(ParameterDescriptions.Projection)] string projection = "summary",
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         IProgress<ProgressNotificationValue>? progress = null,
         CancellationToken cancellationToken = default)
     {
