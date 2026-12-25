@@ -29,12 +29,12 @@ public static class ReflectionTools
         ToolMiddleware middleware,
         RuntimeOptions runtimeOptions,
         IAssemblyHandleRegistry handles,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Maximum number of types to return (default: 50)")] int? maxItems = null,
-        [Description("Items to skip (paging)")] int? skip = null,
-        [Description("Continuation token for paging")] string? continuationToken = null,
-        [Description("Bypass cache for this request")] bool noCache = false)
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.MaxItems)] int? maxItems = null,
+        [Description(ParameterDescriptions.Skip)] int? skip = null,
+        [Description(ParameterDescriptions.ContinuationToken)] string? continuationToken = null,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false)
     {
         try
         {
@@ -109,15 +109,15 @@ public static class ReflectionTools
     }
 
     [McpServerTool(Title = "Get Assembly Info", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<AssemblyInfoData>))]
-    [Description("Gets assembly-level metadata: identity/version, target framework, and referenced assemblies. Lightweight orientation tool — call before deep type analysis. Use projection='full' for all assembly-level attributes structurally.")]
+    [Description("Gets assembly-level metadata: identity/version, target framework, and referenced assemblies. Lightweight orientation tool; projection=full adds assembly attributes.")]
     public static CallToolResult GetAssemblyInfo(
         IInspectionContextProvider contexts,
         ToolMiddleware middleware,
         IAssemblyHandleRegistry handles,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Detail level: 'summary' (default, lean) or 'full' (adds all assembly attributes)")] string projection = "summary",
-        [Description("Bypass cache for this request")] bool noCache = false)
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.Projection)] string projection = "summary",
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false)
     {
         try
         {
@@ -206,10 +206,10 @@ public static class ReflectionTools
     }
 
     [McpServerTool(Title = "Find Assembly by Class Name", ReadOnly = true, Destructive = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<FindAssemblyData>))]
-    [Description("Recursively searches workingDirectory for .dll/.exe files that declare a public type matching className, skipping obj/, ref/, refint/, node_modules/, packages/, TestResults/ and dot-directories. Matches are ranked bin/ first, then newest, then shortest path; returns the best match as foundAssembly plus other candidates. Use when you know the class but not the assembly path.")]
+    [Description("Recursively finds .dll/.exe files under workingDirectory declaring a public type matching className (skips obj/, ref/, packages/, dot-dirs). Ranks bin/ first, newest, shortest path.")]
     public static CallToolResult FindAssemblyByClassName(
-        [Description("The class name to search for: simple (e.g., 'MyClass'), full ('My.Namespace.MyClass') or nested ('Outer+Inner').")] string className,
-        [Description("The root directory to start the search from.")] string workingDirectory,
+        [Description("Class name: simple (MyClass), full (Ns.MyClass), or nested (Outer+Inner)")] string className,
+        [Description("Root directory to search")] string workingDirectory,
         IProgress<ProgressNotificationValue>? progress = null,
         CancellationToken cancellationToken = default) =>
         ToolResponse.Result(FindAssembly(
@@ -220,10 +220,10 @@ public static class ReflectionTools
             locate: () => AssemblyLocator.FindByClassName(workingDirectory, className, ProgressAdapter.ForPhase(progress), cancellationToken)));
 
     [McpServerTool(Title = "Find Assembly by File Name", ReadOnly = true, Destructive = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<FindAssemblyData>))]
-    [Description("Recursively searches workingDirectory for an assembly file name, skipping obj/, ref/, refint/, node_modules/, packages/, TestResults/ and dot-directories. Matches are ranked bin/ first, then newest, then shortest path; returns the best match as foundAssembly plus other candidates. Use when you know the assembly name but not its full path.")]
+    [Description("Recursively finds an assembly file by name (wildcards allowed) under workingDirectory (skips obj/, ref/, packages/, dot-dirs). Ranks bin/ first, newest, shortest path.")]
     public static CallToolResult FindAssemblyByFileName(
-        [Description("The file name of the assembly to search for (e.g., 'MyProject.dll'). Wildcards (*, ?) are allowed.")] string assemblyFileName,
-        [Description("The root directory to start the search from.")] string workingDirectory,
+        [Description("Assembly file name (e.g. MyProject.dll; supports * and ?)")] string assemblyFileName,
+        [Description("Root directory to search")] string workingDirectory,
         CancellationToken cancellationToken = default) =>
         ToolResponse.Result(FindAssembly(
             kind: "reflection.findByFileName",
@@ -272,12 +272,12 @@ public static class ReflectionTools
     }
 
     [McpServerTool(Title = "Find Assembly by NuGet Package", ReadOnly = true, Destructive = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<FindAssemblyByNugetData>))]
-    [Description("Finds an assembly in the local NuGet cache by package id. Probes ~/.nuget/packages (or NUGET_PACKAGES env var). Use when you know the package id/version but not the DLL path. Picks the highest version when omitted. When tfm is omitted and the package ships several, clients that support elicitation are asked which one to use; otherwise the best TFM is picked. The response lists availableVersions and availableTfms.")]
+    [Description("Finds a cached NuGet assembly in ~/.nuget/packages (or NUGET_PACKAGES) by package id. Picks highest version if omitted; elicits or picks best TFM when multiple exist. Returns availableVersions and availableTfms.")]
     public static async Task<CallToolResult> FindAssemblyByNugetPackage(
         IProjectAnalysisService projectAnalysis,
-        [Description("The NuGet package id (case-insensitive, e.g., 'Newtonsoft.Json').")] string packageId,
-        [Description("Optional package version (e.g., '13.0.3'). If omitted, the highest available version is picked.")] string? version = null,
-        [Description("Optional target framework moniker (e.g., 'net9.0'). If omitted, the client is asked to choose when several are available, or the best available TFM is picked.")] string? tfm = null,
+        [Description("NuGet package id (case-insensitive, e.g. Newtonsoft.Json)")] string packageId,
+        [Description("Package version (e.g. 13.0.3); defaults to highest cached")] string? version = null,
+        [Description("Target framework moniker (e.g. net9.0); elicits or picks best if omitted")] string? tfm = null,
         RequestContext<CallToolRequestParams>? context = null)
     {
         var elicitation = ElicitationContext.From(context);
@@ -330,13 +330,13 @@ public static class ReflectionTools
         IInspectionContextProvider contexts,
         ToolMiddleware middleware,
         IAssemblyHandleRegistry handles,
-        [Description("Type name containing the method. Prefer full name (e.g., 'System.String'); simple names are also accepted")] string typeName,
-        [Description("Name of the method to analyze")] string methodName,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Include non-public methods (default: false)")] bool includeNonPublic = false,
-        [Description("Case sensitive type/method matching (default: false)")] bool caseSensitive = false,
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description(ParameterDescriptions.TypeName)] string typeName,
+        [Description("Method name to analyze")] string methodName,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.IncludeNonPublicMembers)] bool includeNonPublic = false,
+        [Description(ParameterDescriptions.CaseSensitive)] bool caseSensitive = false,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         RequestContext<CallToolRequestParams>? context = null)
     {
         var elicitation = ElicitationContext.From(context);

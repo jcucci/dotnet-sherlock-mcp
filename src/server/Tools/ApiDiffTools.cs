@@ -17,22 +17,22 @@ public static class ApiDiffTools
     private const string ToolName = "compare_api_surface";
 
     [McpServerTool(Title = "Compare API Surface", ReadOnly = true, Destructive = false, OpenWorld = false, Idempotent = true, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<ApiDiffData>))]
-    [Description("Diffs the public API of two versions of an assembly (left = old, right = new) and flags breaking changes: removed types/members, changed return/parameter types, reduced accessibility, sealed/abstract/static changes, removed base types or interfaces, abstract members added to interfaces or inheritable classes, and more. Each side is an assembly path, an asm_ handle from open_assembly, or a NuGet package as 'Package.Id@1.2.3' resolved from the local NuGet cache (omit the version for the highest cached one). Returns counts plus the breaking changes by default; projection='full' lists every added/removed/changed type and member with left/right signatures and reasons. Use when upgrading a package or reviewing a release for compatibility.")]
+    [Description("Diffs public API between two assembly versions (left=old, right=new) and flags breaking changes. Accepts paths, handles, or cached NuGet Package.Id[@version]. Summary returns counts and breaking changes; projection=full adds all changes with signatures and reasons.")]
     public static async Task<CallToolResult> CompareApiSurface(
         IApiDiffService apiDiff,
         IProjectAnalysisService projects,
         ToolMiddleware middleware,
         RuntimeOptions runtimeOptions,
         IAssemblyHandleRegistry handles,
-        [Description("Old side: assembly path, asm_ handle, or 'Package.Id@version' from the NuGet cache")] string left,
-        [Description("New side: assembly path, asm_ handle, or 'Package.Id@version' from the NuGet cache")] string right,
-        [Description("Target framework for NuGet sides (e.g. 'net8.0'). Default: the best target framework both packages ship")] string? tfm = null,
-        [Description("Only compare types in this namespace or its sub-namespaces (case-insensitive)")] string? namespaceFilter = null,
-        [Description("With projection='full', list only breaking changes (default: false)")] bool breakingOnly = false,
-        [Description("Response shape. 'summary' (default, token-lean): counts plus breaking changes as { change, scope, type, memberKind, member, breaking, signature, reason }. 'full': every change, adding leftSignature, rightSignature and reasons[].")] string projection = "summary",
-        [Description("Maximum changes per page (default: 100)")] int? maxItems = null,
-        [Description("Continuation token for paging")] string? continuationToken = null,
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description("Old side: assembly path, asm_ handle, or cached Package.Id[@version]")] string left,
+        [Description("New side: assembly path, asm_ handle, or cached Package.Id[@version]")] string right,
+        [Description("NuGet target framework (e.g. net8.0); defaults to best shared TFM")] string? tfm = null,
+        [Description("Namespace prefix filter (case-insensitive)")] string? namespaceFilter = null,
+        [Description("With projection=full, return breaking changes only")] bool breakingOnly = false,
+        [Description(ParameterDescriptions.Projection)] string projection = "summary",
+        [Description(ParameterDescriptions.MaxItems100)] int? maxItems = null,
+        [Description(ParameterDescriptions.ContinuationToken)] string? continuationToken = null,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         CancellationToken cancellationToken = default)
     {
         try

@@ -25,11 +25,11 @@ public static class XmlDocTools
         IInspectionContextProvider contexts,
         ToolMiddleware middleware,
         IAssemblyHandleRegistry handles,
-        [Description("Type name. Prefer full name")] string typeName,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Case sensitive matching (default: false)")] bool caseSensitive = false,
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description(ParameterDescriptions.TypeName)] string typeName,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.CaseSensitive)] bool caseSensitive = false,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         RequestContext<CallToolRequestParams>? context = null)
     {
         var elicitation = ElicitationContext.From(context);
@@ -74,13 +74,13 @@ public static class XmlDocTools
         IInspectionContextProvider contexts,
         ToolMiddleware middleware,
         IAssemblyHandleRegistry handles,
-        [Description("Type name. Prefer full name")] string typeName,
-        [Description("Member name. Use '.ctor' for instance constructors, '.cctor' for the static constructor, or 'Item' for indexers.")] string memberName,
-        [Description("Comma-separated parameter types selecting a specific overload (e.g. 'string,int' or 'System.String,System.Int32'). Empty string selects the parameterless overload. Omit to use the first match.")] string? parameterTypes = null,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Case sensitive matching (default: false)")] bool caseSensitive = false,
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description(ParameterDescriptions.TypeName)] string typeName,
+        [Description("Member name (.ctor, .cctor, or Item for indexers)")] string memberName,
+        [Description(ParameterDescriptions.ParameterTypes + "; omit for first match")] string? parameterTypes = null,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.CaseSensitive)] bool caseSensitive = false,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         RequestContext<CallToolRequestParams>? context = null)
     {
         var elicitation = ElicitationContext.From(context);

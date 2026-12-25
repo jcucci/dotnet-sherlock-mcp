@@ -20,20 +20,20 @@ namespace Sherlock.MCP.Server.Tools;
 public static class TypeAnalysisTools
 {
     [McpServerTool(Title = "Get Types from Assembly", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<TypeListData>))]
-    [Description("Lists public types from an assembly. Returns a lean summary ({ fullName, namespace, kind }, plus isUnion/isClosed on C# 15 unions and closed types) by default - use this to browse or search large assemblies. Pass projection='full' when you need attributes, inheritance, interfaces, generic params, and nested types; prefer get_type_info for a single type instead. Returns totalTypeCount for pagination planning; use maxItems=25 for very large assemblies.")]
+    [Description("Lists public types in an assembly with pagination (returns totalTypeCount). Summary lists fullName, namespace, kind (plus isUnion/isClosed); projection=full adds attributes, inheritance, generics, and nested types. Prefer get_type_info for one type.")]
     public static CallToolResult GetTypesFromAssembly(
         ITypeAnalysisService typeAnalysis,
         ToolMiddleware middleware,
         RuntimeOptions runtimeOptions,
         IAssemblyHandleRegistry handles,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath. The additionalAssemblies it was opened with are used as dependency folders, exactly as if passed here, so resource_link blocks are omitted.")] string? assemblyHandle = null,
-        [Description("Maximum number of types to return (default: 50)")] int? maxItems = null,
-        [Description("Items to skip (paging)")] int? skip = null,
-        [Description("Continuation token for paging")] string? continuationToken = null,
-        [Description("Response shape. 'summary' (default, token-lean): { fullName, namespace, kind } only - use for browsing/searching. 'full': adds attributes, base type, interfaces, generic params, nested types - use only when you need those fields on every item.")] string projection = "summary",
-        [Description("Optional paths to dependency assemblies (.dll) to help resolve types. Only needed when types fail to resolve and the assembly's dependencies are not next to it or in the NuGet cache - e.g. point at sibling DLLs in a build-output folder.")] string[]? additionalAssemblies = null,
-        [Description("Bypass cache for this request")] bool noCache = false)
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.MaxItems)] int? maxItems = null,
+        [Description(ParameterDescriptions.Skip)] int? skip = null,
+        [Description(ParameterDescriptions.ContinuationToken)] string? continuationToken = null,
+        [Description(ParameterDescriptions.Projection)] string projection = "summary",
+        [Description(ParameterDescriptions.AdditionalDependencyAssemblies)] string[]? additionalAssemblies = null,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false)
     {
         try
         {
@@ -134,10 +134,10 @@ public static class TypeAnalysisTools
         IInspectionContextProvider contexts,
         ToolMiddleware middleware,
         IAssemblyHandleRegistry handles,
-        [Description("Type name to analyze. Prefer full name (e.g., 'System.Collections.Generic.List`1')")] string typeName,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description(ParameterDescriptions.TypeName)] string typeName,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         RequestContext<CallToolRequestParams>? context = null)
     {
         var elicitation = ElicitationContext.From(context);
@@ -172,22 +172,20 @@ public static class TypeAnalysisTools
     }
 
     [McpServerTool(Title = "Get Type Hierarchy", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<TypeHierarchyData>))]
-    [Description("Gets full inheritance chain and implemented interfaces for a type. Use to understand type relationships and find inherited members. Lightweight response. By default derivedTypes is null with a note, except for a C# 15 closed type, whose derivedTypes come from the subclasses it permits - pass additionalAssemblies to compute derived/implementing types via the same scan as find_implementations_of. format='mermaid' returns a Mermaid classDiagram instead of JSON fields.")]
+    [Description("Gets a type's base class chain and implemented interfaces. derivedTypes is populated for C# 15 closed types or when additionalAssemblies is passed (otherwise use find_implementations_of). Set format=mermaid for a classDiagram.")]
     public static CallToolResult GetTypeHierarchy(
         ITypeAnalysisService typeAnalysis,
         IInspectionContextProvider contexts,
         IReverseLookupService reverseLookup,
         ToolMiddleware middleware,
         IAssemblyHandleRegistry handles,
-        [Description("Type name to analyze. Prefer full name")]
-        string typeName,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath (it also supplies the additionalAssemblies it was opened with)")] string? assemblyHandle = null,
-        [Description("Optional additional assembly paths to include in the search scope")]
-        string[]? additionalAssemblies = null,
-        [Description("Output format. 'json' (default): hierarchy fields. 'mermaid': { typeName, diagram, nodeCount, edgeCount, truncated, note } where diagram is a Mermaid classDiagram.")] string format = "json",
-        [Description("Maximum diagram nodes when format='mermaid' (default 50, max 200)")] int maxNodes = Mermaid.DefaultMaxNodes,
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description(ParameterDescriptions.TypeName)] string typeName,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.AdditionalSearchAssemblies)] string[]? additionalAssemblies = null,
+        [Description("json (default) or mermaid (classDiagram)")] string format = "json",
+        [Description("Max Mermaid diagram nodes (1-200)")] int maxNodes = Mermaid.DefaultMaxNodes,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         IProgress<ProgressNotificationValue>? progress = null,
         RequestContext<CallToolRequestParams>? context = null,
         CancellationToken cancellationToken = default)
@@ -282,11 +280,10 @@ public static class TypeAnalysisTools
         IInspectionContextProvider contexts,
         ToolMiddleware middleware,
         IAssemblyHandleRegistry handles,
-        [Description("Type name to analyze. Prefer full name")]
-        string typeName,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description(ParameterDescriptions.TypeName)] string typeName,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         RequestContext<CallToolRequestParams>? context = null)
     {
         var elicitation = ElicitationContext.From(context);
@@ -327,11 +324,10 @@ public static class TypeAnalysisTools
         IInspectionContextProvider contexts,
         ToolMiddleware middleware,
         IAssemblyHandleRegistry handles,
-        [Description("Type name to analyze. Prefer full name")]
-        string typeName,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description(ParameterDescriptions.TypeName)] string typeName,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         RequestContext<CallToolRequestParams>? context = null)
     {
         var elicitation = ElicitationContext.From(context);
@@ -373,11 +369,10 @@ public static class TypeAnalysisTools
         IInspectionContextProvider contexts,
         ToolMiddleware middleware,
         IAssemblyHandleRegistry handles,
-        [Description("Type name to analyze. Prefer full name")]
-        string typeName,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description(ParameterDescriptions.TypeName)] string typeName,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         RequestContext<CallToolRequestParams>? context = null)
     {
         var elicitation = ElicitationContext.From(context);

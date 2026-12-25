@@ -19,23 +19,23 @@ public static class DecompilationTools
     private static readonly string[] AssemblyDiscoveryTools = ["find_assembly_by_class_name"];
 
     [McpServerTool(Title = "Decompile Member", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(HintedToolEnvelope<DecompiledMemberData>))]
-    [Description("Decompiles a single member (method, property, field, event or constructor) to C# source, showing its body - what signature-level tools can't. Returns every overload of the name unless parameterTypes narrows it. Source is paged by line: follow continuationToken while truncated is true. Prefer this over decompile_type.")]
+    [Description("Decompiles a member's body to C# (all overloads unless parameterTypes narrows it; paged by line). Prefer get_member_source for original source, and prefer this over decompile_type.")]
     public static CallToolResult DecompileMember(
         IDecompilerService decompiler,
         IInspectionContextProvider contexts,
         ToolMiddleware middleware,
         IAssemblyHandleRegistry handles,
-        [Description("Type that declares the member. Prefer the full name; use Outer+Inner for nested types.")] string typeName,
-        [Description("Member name. Use '.ctor' for instance constructors or '.cctor' for the static constructor.")] string memberName,
-        [Description("Comma-separated parameter types selecting one overload, e.g. 'string,int' or 'System.String,System.Int32'. Empty string selects the parameterless overload. Omit to return every overload.")] string? parameterTypes = null,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Optional dependency assembly paths; their folders are searched when resolving referenced types (added to the handle's)")] string[]? additionalAssemblies = null,
-        [Description("Case sensitive type/member matching (default: false)")] bool caseSensitive = false,
-        [Description("Include non-public members (default: true)")] bool includeNonPublic = true,
-        [Description("Maximum source lines per page (default: 400, max: 5000)")] int maxLines = SourcePager.DefaultMaxLines,
-        [Description("Continuation token from a previous page")] string? continuationToken = null,
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description(ParameterDescriptions.DeclaringTypeName)] string typeName,
+        [Description("Member name (.ctor or .cctor for constructors)")] string memberName,
+        [Description(ParameterDescriptions.ParameterTypes)] string? parameterTypes = null,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.AdditionalDependencyAssemblies)] string[]? additionalAssemblies = null,
+        [Description(ParameterDescriptions.CaseSensitive)] bool caseSensitive = false,
+        [Description(ParameterDescriptions.IncludeNonPublicMembers)] bool includeNonPublic = true,
+        [Description(ParameterDescriptions.MaxLines)] int maxLines = SourcePager.DefaultMaxLines,
+        [Description(ParameterDescriptions.ContinuationToken)] string? continuationToken = null,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         RequestContext<CallToolRequestParams>? context = null,
         CancellationToken cancellationToken = default)
     {
@@ -103,20 +103,20 @@ public static class DecompilationTools
     }
 
     [McpServerTool(Title = "Decompile Type", ReadOnly = true, Destructive = false, OpenWorld = false)]
-    [Description("Decompiles a whole type to C# source. Output can be large, so it is paged by line: follow continuationToken while truncated is true. Prefer decompile_member when you only need one member's body.")]
+    [Description("Decompiles a whole type to C# source (paged by line). Prefer decompile_member when you only need one member.")]
     public static string DecompileType(
         IDecompilerService decompiler,
         IInspectionContextProvider contexts,
         ToolMiddleware middleware,
         IAssemblyHandleRegistry handles,
-        [Description("Type to decompile. Prefer the full name; use Outer+Inner for nested types.")] string typeName,
-        [Description("Path to the .NET assembly file (.dll or .exe). Omit when passing assemblyHandle.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Optional dependency assembly paths; their folders are searched when resolving referenced types (added to the handle's)")] string[]? additionalAssemblies = null,
-        [Description("Case sensitive type-name matching (default: false)")] bool caseSensitive = false,
-        [Description("Maximum source lines per page (default: 400, max: 5000)")] int maxLines = SourcePager.DefaultMaxLines,
-        [Description("Continuation token from a previous page")] string? continuationToken = null,
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description("Type to decompile (prefer Namespace.Type)")] string typeName,
+        [Description(ParameterDescriptions.AssemblyPath)] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description(ParameterDescriptions.AdditionalDependencyAssemblies)] string[]? additionalAssemblies = null,
+        [Description(ParameterDescriptions.CaseSensitive)] bool caseSensitive = false,
+        [Description(ParameterDescriptions.MaxLines)] int maxLines = SourcePager.DefaultMaxLines,
+        [Description(ParameterDescriptions.ContinuationToken)] string? continuationToken = null,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         RequestContext<CallToolRequestParams>? context = null,
         CancellationToken cancellationToken = default)
     {

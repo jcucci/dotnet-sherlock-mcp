@@ -18,21 +18,21 @@ public static class PackageGraphTools
     private const string Kind = "project.packageGraph";
 
     [McpServerTool(Title = "Get Package Graph", ReadOnly = true, Destructive = false, OpenWorld = false, Idempotent = true)]
-    [Description("Reads the restored NuGet graph from obj/project.assets.json: the exact package versions the project compiles against (direct and transitive), for one target framework and optional runtime identifier. Pass projectPath (a project file, its directory, or the assets file) or an assemblyPath/assemblyHandle from the project's bin output. Summary lists { id, version, type, direct, dependencyCount }; projection='full' adds each package's dependency ranges and resolved compile assemblies. Run 'dotnet restore' first if the assets file is missing; resolve_package_references only probes the NuGet cache for declared versions.")]
+    [Description("Reads the restored direct and transitive NuGet graph from obj/project.assets.json (accepts projectPath or a bin-output assembly). projection=full adds dependency ranges and compile assemblies. Prefer over resolve_package_references for exact restored versions (requires dotnet restore).")]
     public static string GetPackageGraph(
         ToolMiddleware middleware,
         RuntimeOptions runtimeOptions,
         IAssemblyHandleRegistry handles,
-        [Description("Project file (.csproj/.fsproj/.vbproj), its directory, or a project.assets.json. Omit when passing assemblyPath or assemblyHandle.")] string? projectPath = null,
-        [Description("Assembly in the project's build output; its project.assets.json is found next to the bin folder. Omit when passing projectPath.")] string? assemblyPath = null,
-        [Description("Handle returned by open_assembly; pass instead of assemblyPath")] string? assemblyHandle = null,
-        [Description("Target framework alias (e.g. 'net8.0'). Default: the assembly's target framework, the only one restored, or the client is asked to choose")] string? targetFramework = null,
-        [Description("Runtime identifier (e.g. 'linux-x64') when the project restores RID-specific graphs. Default: the RID-less graph")] string? runtimeIdentifier = null,
-        [Description("Only list packages whose id contains this text (case-insensitive)")] string? packageIdContains = null,
-        [Description("Response shape. 'summary' (default, token-lean): { id, version, type, direct, dependencyCount }. 'full': adds dependencies { id: range } and compileAssemblies (resolved paths).")] string projection = "summary",
-        [Description("Maximum packages per page")] int? maxItems = null,
-        [Description("Continuation token for paging")] string? continuationToken = null,
-        [Description("Bypass cache for this request")] bool noCache = false,
+        [Description("Project file, directory, or project.assets.json (omit with assemblyPath/assemblyHandle)")] string? projectPath = null,
+        [Description("Build-output assembly path (omit with projectPath)")] string? assemblyPath = null,
+        [Description(ParameterDescriptions.AssemblyHandle)] string? assemblyHandle = null,
+        [Description("Target framework alias (e.g. net8.0)")] string? targetFramework = null,
+        [Description("Runtime identifier (e.g. linux-x64) for RID-specific graphs")] string? runtimeIdentifier = null,
+        [Description("Package id substring filter (case-insensitive)")] string? packageIdContains = null,
+        [Description(ParameterDescriptions.Projection)] string projection = "summary",
+        [Description(ParameterDescriptions.MaxItems)] int? maxItems = null,
+        [Description(ParameterDescriptions.ContinuationToken)] string? continuationToken = null,
+        [Description(ParameterDescriptions.NoCache)] bool noCache = false,
         RequestContext<CallToolRequestParams>? context = null) =>
         GetPackageGraph(
             middleware, runtimeOptions, handles, projectPath, assemblyPath, assemblyHandle, targetFramework, runtimeIdentifier,
