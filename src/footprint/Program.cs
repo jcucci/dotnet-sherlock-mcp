@@ -16,8 +16,12 @@ static async Task<int> RunAsync(string[] args)
 
     var options = ParseOptions(args);
     using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
-    using var corpus = new CorpusLocator();
     var counter = new TokenCounter();
+
+    if (options.Check)
+        return await RunCheckAsync(options, counter, cts.Token).ConfigureAwait(false);
+
+    using var corpus = new CorpusLocator();
 
     Console.WriteLine("Measuring upfront MCP discovery & schema footprint...");
     var discoveryMeasurer = new DiscoveryFootprintMeasurer(counter);
@@ -84,6 +88,33 @@ static async Task<int> RunAsync(string[] args)
     return 0;
 }
 
+static async Task<int> RunCheckAsync(CliOptions options, TokenCounter counter, CancellationToken cancellationToken)
+{
+    var serverDllPath = CorpusLocator.ResolveServerDllPath();
+    var baselinePath = options.BaselinePath ?? CorpusLocator.TryFindDefaultBaselinePath();
+    var baseline = options.BaselinePath is not null
+        ? FootprintBudgetEvaluator.LoadBaseline(options.BaselinePath)
+        : baselinePath is not null
+            ? FootprintBudgetEvaluator.TryLoadBaseline(baselinePath)
+            : null;
+
+    var snapshot = await new DiscoveryFootprintMeasurer(counter)
+        .MeasureUpfrontAsync(serverDllPath, cancellationToken)
+        .ConfigureAwait(false);
+
+    var result = FootprintBudgetEvaluator.Evaluate(snapshot, FootprintBudget.Default, baseline, baselinePath);
+    Console.Write(FootprintBudgetEvaluator.FormatReport(result));
+
+    if (!result.Passed)
+    {
+        Console.Error.WriteLine();
+        Console.Error.WriteLine(FootprintBudgetEvaluator.FormatFailureMessage(result));
+        return 1;
+    }
+
+    return 0;
+}
+
 static CliOptions ParseOptions(string[] args)
 {
     string? outputDir = null;
@@ -91,8 +122,10 @@ static CliOptions ParseOptions(string[] args)
     string? markdownPath = null;
     string? benchmarksDir = null;
     string? nupkgPath = null;
+    string? baselinePath = null;
     var startupRuns = 5;
     var deterministic = false;
+    var check = false;
 
     for (var i = 0; i < args.Length; i++)
     {
@@ -113,6 +146,9 @@ static CliOptions ParseOptions(string[] args)
             case "--nupkg" when i + 1 < args.Length:
                 nupkgPath = args[++i];
                 break;
+            case "--baseline" when i + 1 < args.Length:
+                baselinePath = args[++i];
+                break;
             case "--startup-runs" when i + 1 < args.Length && int.TryParse(args[i + 1], out var parsedRuns):
                 startupRuns = Math.Max(1, parsedRuns);
                 i++;
@@ -120,12 +156,18 @@ static CliOptions ParseOptions(string[] args)
             case "--deterministic":
                 deterministic = true;
                 break;
+            case "--check":
+                check = true;
+                break;
             default:
                 throw new ArgumentException($"Unknown or incomplete option '{args[i]}'. Pass --help for usage.");
         }
     }
 
-    return new CliOptions(outputDir, jsonPath, markdownPath, benchmarksDir, nupkgPath, startupRuns, deterministic);
+    if (baselinePath is not null && !check)
+        throw new ArgumentException("--baseline can only be used together with --check. Pass --help for usage.");
+
+    return new CliOptions(outputDir, jsonPath, markdownPath, benchmarksDir, nupkgPath, baselinePath, startupRuns, deterministic, check);
 }
 
 static void PrintHelp()
@@ -137,6 +179,8 @@ static void PrintHelp()
           dotnet run -c Release --project src/footprint -f net10.0 -- [options]
 
         Options:
+          --check                  Verify upfront context-footprint budgets and diff tokens vs baseline (exits 1 on violation)
+          --baseline <path>        Baseline footprint JSON for --check (default: src/docs/context-footprint.json if present)
           --out <dir>              Output directory for footprint-report.json and .md (default: artifacts/footprint)
           --json <path>            Explicit path for JSON report
           --markdown <path>        Explicit path for Markdown report
@@ -154,5 +198,7 @@ file sealed record CliOptions(
     string? MarkdownPath,
     string? BenchmarksDir,
     string? NupkgPath,
+    string? BaselinePath,
     int StartupRuns,
-    bool Deterministic);
+    bool Deterministic,
+    bool Check);

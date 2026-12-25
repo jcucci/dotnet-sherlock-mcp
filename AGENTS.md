@@ -19,7 +19,7 @@ Sherlock MCP is a .NET Model Context Protocol (MCP) server providing deep metada
 - `dotnet test src/unit-tests/Sherlock.MCP.Tests.csproj`: Run unit tests (or `dotnet test` for the whole solution).
 - `dotnet test --collect:"XPlat Code Coverage"`: Run tests with coverage (coverlet).
 - `dotnet run -c Release --project src/benchmarks -f net10.0 -- --filter '*Search*'`: Run BenchmarkDotNet benchmarks (see `src/benchmarks/README.md`).
-- `dotnet run -c Release --project src/footprint -f net10.0`: Run the offline context-footprint & payload-efficiency measurement harness (see `src/footprint/README.md`).
+- `dotnet run -c Release --project src/footprint -f net10.0`: Run the offline context-footprint & payload-efficiency measurement harness (pass `-- --check` to verify upfront token/byte budgets and diff against `src/docs/context-footprint.json`; also enforced by `src/unit-tests/FootprintBudgetTests.cs`, see `src/footprint/README.md`).
 - `./tool-install.sh` / `./tool-uninstall.sh`: Pack and install/uninstall the global tool (`sherlock-mcp`).
 
 ## Coding Style & Naming Conventions
