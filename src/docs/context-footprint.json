@@ -7,18 +7,18 @@
   "discovery": {
     "initialize": {
       "totalWireResult": {
-        "utf8Bytes": 4087,
-        "chars": 4087,
+        "utf8Bytes": 2403,
+        "chars": 2403,
         "lines": 1,
-        "cl100kTokens": 922,
-        "o200kTokens": 936
+        "cl100kTokens": 562,
+        "o200kTokens": 568
       },
       "instructions": {
-        "utf8Bytes": 3692,
-        "chars": 3692,
-        "lines": 17,
-        "cl100kTokens": 772,
-        "o200kTokens": 783
+        "utf8Bytes": 2067,
+        "chars": 2067,
+        "lines": 13,
+        "cl100kTokens": 439,
+        "o200kTokens": 443
       },
       "serverInfo": {
         "utf8Bytes": 50,
@@ -58,18 +58,18 @@
       "profile": "full",
       "toolCount": 40,
       "toolsListWireResult": {
-        "utf8Bytes": 100102,
-        "chars": 100102,
+        "utf8Bytes": 68334,
+        "chars": 68334,
         "lines": 1,
-        "cl100kTokens": 22099,
-        "o200kTokens": 23026
+        "cl100kTokens": 14709,
+        "o200kTokens": 15453
       },
       "totalUpfrontWireResult": {
-        "utf8Bytes": 106887,
-        "chars": 106887,
+        "utf8Bytes": 73435,
+        "chars": 73435,
         "lines": 4,
-        "cl100kTokens": 23619,
-        "o200kTokens": 24578
+        "cl100kTokens": 15869,
+        "o200kTokens": 16637
       },
       "fieldTotals": {
         "name": {
@@ -80,25 +80,25 @@
           "o200kTokens": 231
         },
         "description": {
-          "utf8Bytes": 15415,
-          "chars": 15415,
+          "utf8Bytes": 8246,
+          "chars": 8246,
           "lines": 40,
-          "cl100kTokens": 3318,
-          "o200kTokens": 3346
+          "cl100kTokens": 1676,
+          "o200kTokens": 1695
         },
         "inputSchema": {
-          "utf8Bytes": 42792,
-          "chars": 42792,
+          "utf8Bytes": 30905,
+          "chars": 30905,
           "lines": 40,
-          "cl100kTokens": 9489,
-          "o200kTokens": 9888
+          "cl100kTokens": 6588,
+          "o200kTokens": 6939
         },
         "outputSchema": {
-          "utf8Bytes": 33356,
-          "chars": 33356,
+          "utf8Bytes": 20644,
+          "chars": 20644,
           "lines": 22,
-          "cl100kTokens": 7462,
-          "o200kTokens": 7997
+          "cl100kTokens": 4619,
+          "o200kTokens": 5027
         },
         "annotations": {
           "utf8Bytes": 3900,
@@ -118,12 +118,12 @@
           "utf8Bytes": 2923,
           "chars": 2923,
           "lines": -221,
-          "cl100kTokens": 407,
-          "o200kTokens": 334
+          "cl100kTokens": 403,
+          "o200kTokens": 331
         },
         "toolsWithOutputSchema": 22,
-        "outputSchemaShareOfToolsListCl100kPct": 33.8,
-        "outputSchemaShareOfToolsListO200kPct": 34.7
+        "outputSchemaShareOfToolsListCl100kPct": 31.4,
+        "outputSchemaShareOfToolsListO200kPct": 32.5
       },
       "tools": [
         {
@@ -132,11 +132,11 @@
           "isCore": false,
           "hasOutputSchema": false,
           "totalJson": {
-            "utf8Bytes": 1135,
-            "chars": 1135,
+            "utf8Bytes": 977,
+            "chars": 977,
             "lines": 1,
-            "cl100kTokens": 245,
-            "o200kTokens": 251
+            "cl100kTokens": 209,
+            "o200kTokens": 213
           },
           "nameField": {
             "utf8Bytes": 18,
@@ -153,11 +153,11 @@
             "o200kTokens": 44
           },
           "inputSchemaField": {
-            "utf8Bytes": 730,
-            "chars": 730,
+            "utf8Bytes": 572,
+            "chars": 572,
             "lines": 1,
-            "cl100kTokens": 159,
-            "o200kTokens": 166
+            "cl100kTokens": 123,
+            "o200kTokens": 128
           },
           "outputSchemaField": {
             "utf8Bytes": 0,
@@ -186,11 +186,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 3609,
-            "chars": 3609,
+            "utf8Bytes": 2472,
+            "chars": 2472,
             "lines": 1,
-            "cl100kTokens": 784,
-            "o200kTokens": 834
+            "cl100kTokens": 533,
+            "o200kTokens": 573
           },
           "nameField": {
             "utf8Bytes": 16,
@@ -207,18 +207,18 @@
             "o200kTokens": 53
           },
           "inputSchemaField": {
-            "utf8Bytes": 924,
-            "chars": 924,
+            "utf8Bytes": 673,
+            "chars": 673,
             "lines": 1,
-            "cl100kTokens": 195,
-            "o200kTokens": 207
+            "cl100kTokens": 135,
+            "o200kTokens": 145
           },
           "outputSchemaField": {
-            "utf8Bytes": 2215,
-            "chars": 2215,
+            "utf8Bytes": 1329,
+            "chars": 1329,
             "lines": 1,
-            "cl100kTokens": 492,
-            "o200kTokens": 532
+            "cl100kTokens": 301,
+            "o200kTokens": 333
           },
           "annotationsField": {
             "utf8Bytes": 92,
@@ -241,11 +241,11 @@
           "isCore": false,
           "hasOutputSchema": false,
           "totalJson": {
-            "utf8Bytes": 816,
-            "chars": 816,
+            "utf8Bytes": 668,
+            "chars": 668,
             "lines": 1,
-            "cl100kTokens": 173,
-            "o200kTokens": 175
+            "cl100kTokens": 150,
+            "o200kTokens": 150
           },
           "nameField": {
             "utf8Bytes": 17,
@@ -255,18 +255,18 @@
             "o200kTokens": 5
           },
           "descriptionField": {
-            "utf8Bytes": 395,
-            "chars": 395,
+            "utf8Bytes": 264,
+            "chars": 264,
             "lines": 1,
-            "cl100kTokens": 83,
-            "o200kTokens": 83
+            "cl100kTokens": 63,
+            "o200kTokens": 61
           },
           "inputSchemaField": {
-            "utf8Bytes": 231,
-            "chars": 231,
+            "utf8Bytes": 214,
+            "chars": 214,
             "lines": 1,
-            "cl100kTokens": 48,
-            "o200kTokens": 52
+            "cl100kTokens": 45,
+            "o200kTokens": 49
           },
           "outputSchemaField": {
             "utf8Bytes": 0,
@@ -296,11 +296,11 @@
           "isCore": false,
           "hasOutputSchema": false,
           "totalJson": {
-            "utf8Bytes": 583,
-            "chars": 583,
+            "utf8Bytes": 566,
+            "chars": 566,
             "lines": 1,
-            "cl100kTokens": 123,
-            "o200kTokens": 125
+            "cl100kTokens": 120,
+            "o200kTokens": 122
           },
           "nameField": {
             "utf8Bytes": 18,
@@ -317,11 +317,11 @@
             "o200kTokens": 31
           },
           "inputSchemaField": {
-            "utf8Bytes": 230,
-            "chars": 230,
+            "utf8Bytes": 213,
+            "chars": 213,
             "lines": 1,
-            "cl100kTokens": 50,
-            "o200kTokens": 54
+            "cl100kTokens": 47,
+            "o200kTokens": 51
           },
           "outputSchemaField": {
             "utf8Bytes": 0,
@@ -350,11 +350,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 5404,
-            "chars": 5404,
+            "utf8Bytes": 3233,
+            "chars": 3233,
             "lines": 1,
-            "cl100kTokens": 1209,
-            "o200kTokens": 1258
+            "cl100kTokens": 717,
+            "o200kTokens": 755
           },
           "nameField": {
             "utf8Bytes": 21,
@@ -364,25 +364,25 @@
             "o200kTokens": 5
           },
           "descriptionField": {
-            "utf8Bytes": 764,
-            "chars": 764,
+            "utf8Bytes": 267,
+            "chars": 267,
             "lines": 1,
-            "cl100kTokens": 165,
-            "o200kTokens": 166
+            "cl100kTokens": 54,
+            "o200kTokens": 55
           },
           "inputSchemaField": {
-            "utf8Bytes": 1430,
-            "chars": 1430,
+            "utf8Bytes": 1027,
+            "chars": 1027,
             "lines": 1,
-            "cl100kTokens": 339,
-            "o200kTokens": 350
+            "cl100kTokens": 230,
+            "o200kTokens": 239
           },
           "outputSchemaField": {
-            "utf8Bytes": 2970,
-            "chars": 2970,
+            "utf8Bytes": 1699,
+            "chars": 1699,
             "lines": 1,
-            "cl100kTokens": 652,
-            "o200kTokens": 691
+            "cl100kTokens": 380,
+            "o200kTokens": 410
           },
           "annotationsField": {
             "utf8Bytes": 119,
@@ -404,11 +404,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 3190,
-            "chars": 3190,
+            "utf8Bytes": 2246,
+            "chars": 2246,
             "lines": 1,
-            "cl100kTokens": 710,
-            "o200kTokens": 737
+            "cl100kTokens": 491,
+            "o200kTokens": 516
           },
           "nameField": {
             "utf8Bytes": 18,
@@ -418,25 +418,25 @@
             "o200kTokens": 5
           },
           "descriptionField": {
-            "utf8Bytes": 325,
-            "chars": 325,
+            "utf8Bytes": 187,
+            "chars": 187,
             "lines": 1,
-            "cl100kTokens": 72,
-            "o200kTokens": 72
+            "cl100kTokens": 46,
+            "o200kTokens": 46
           },
           "inputSchemaField": {
-            "utf8Bytes": 1734,
-            "chars": 1734,
+            "utf8Bytes": 1204,
+            "chars": 1204,
             "lines": 1,
-            "cl100kTokens": 380,
-            "o200kTokens": 392
+            "cl100kTokens": 252,
+            "o200kTokens": 265
           },
           "outputSchemaField": {
-            "utf8Bytes": 922,
-            "chars": 922,
+            "utf8Bytes": 646,
+            "chars": 646,
             "lines": 1,
-            "cl100kTokens": 211,
-            "o200kTokens": 229
+            "cl100kTokens": 146,
+            "o200kTokens": 161
           },
           "annotationsField": {
             "utf8Bytes": 94,
@@ -459,11 +459,11 @@
           "isCore": false,
           "hasOutputSchema": false,
           "totalJson": {
-            "utf8Bytes": 1543,
-            "chars": 1543,
+            "utf8Bytes": 1146,
+            "chars": 1146,
             "lines": 1,
-            "cl100kTokens": 341,
-            "o200kTokens": 349
+            "cl100kTokens": 250,
+            "o200kTokens": 257
           },
           "nameField": {
             "utf8Bytes": 16,
@@ -473,18 +473,18 @@
             "o200kTokens": 5
           },
           "descriptionField": {
-            "utf8Bytes": 201,
-            "chars": 201,
+            "utf8Bytes": 110,
+            "chars": 110,
             "lines": 1,
-            "cl100kTokens": 49,
-            "o200kTokens": 49
+            "cl100kTokens": 27,
+            "o200kTokens": 27
           },
           "inputSchemaField": {
-            "utf8Bytes": 1155,
-            "chars": 1155,
+            "utf8Bytes": 849,
+            "chars": 849,
             "lines": 1,
-            "cl100kTokens": 248,
-            "o200kTokens": 258
+            "cl100kTokens": 179,
+            "o200kTokens": 188
           },
           "outputSchemaField": {
             "utf8Bytes": 0,
@@ -513,11 +513,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 1622,
-            "chars": 1622,
+            "utf8Bytes": 1022,
+            "chars": 1022,
             "lines": 1,
-            "cl100kTokens": 359,
-            "o200kTokens": 378
+            "cl100kTokens": 221,
+            "o200kTokens": 234
           },
           "nameField": {
             "utf8Bytes": 29,
@@ -527,25 +527,25 @@
             "o200kTokens": 8
           },
           "descriptionField": {
-            "utf8Bytes": 378,
-            "chars": 378,
+            "utf8Bytes": 183,
+            "chars": 183,
             "lines": 1,
-            "cl100kTokens": 78,
-            "o200kTokens": 79
+            "cl100kTokens": 42,
+            "o200kTokens": 43
           },
           "inputSchemaField": {
-            "utf8Bytes": 368,
-            "chars": 368,
+            "utf8Bytes": 278,
+            "chars": 278,
             "lines": 1,
-            "cl100kTokens": 92,
-            "o200kTokens": 96
+            "cl100kTokens": 60,
+            "o200kTokens": 65
           },
           "outputSchemaField": {
-            "utf8Bytes": 656,
-            "chars": 656,
+            "utf8Bytes": 341,
+            "chars": 341,
             "lines": 1,
-            "cl100kTokens": 143,
-            "o200kTokens": 158
+            "cl100kTokens": 73,
+            "o200kTokens": 81
           },
           "annotationsField": {
             "utf8Bytes": 83,
@@ -567,11 +567,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 1558,
-            "chars": 1558,
+            "utf8Bytes": 999,
+            "chars": 999,
             "lines": 1,
-            "cl100kTokens": 336,
-            "o200kTokens": 353
+            "cl100kTokens": 215,
+            "o200kTokens": 226
           },
           "nameField": {
             "utf8Bytes": 28,
@@ -581,25 +581,25 @@
             "o200kTokens": 8
           },
           "descriptionField": {
-            "utf8Bytes": 342,
-            "chars": 342,
+            "utf8Bytes": 169,
+            "chars": 169,
             "lines": 1,
-            "cl100kTokens": 71,
-            "o200kTokens": 71
+            "cl100kTokens": 41,
+            "o200kTokens": 41
           },
           "inputSchemaField": {
-            "utf8Bytes": 343,
-            "chars": 343,
+            "utf8Bytes": 272,
+            "chars": 272,
             "lines": 1,
-            "cl100kTokens": 76,
-            "o200kTokens": 79
+            "cl100kTokens": 55,
+            "o200kTokens": 59
           },
           "outputSchemaField": {
-            "utf8Bytes": 656,
-            "chars": 656,
+            "utf8Bytes": 341,
+            "chars": 341,
             "lines": 1,
-            "cl100kTokens": 143,
-            "o200kTokens": 158
+            "cl100kTokens": 73,
+            "o200kTokens": 81
           },
           "annotationsField": {
             "utf8Bytes": 82,
@@ -621,11 +621,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 2149,
-            "chars": 2149,
+            "utf8Bytes": 1397,
+            "chars": 1397,
             "lines": 1,
-            "cl100kTokens": 506,
-            "o200kTokens": 516
+            "cl100kTokens": 330,
+            "o200kTokens": 337
           },
           "nameField": {
             "utf8Bytes": 32,
@@ -635,25 +635,25 @@
             "o200kTokens": 10
           },
           "descriptionField": {
-            "utf8Bytes": 418,
-            "chars": 418,
+            "utf8Bytes": 213,
+            "chars": 213,
             "lines": 1,
-            "cl100kTokens": 93,
-            "o200kTokens": 93
+            "cl100kTokens": 50,
+            "o200kTokens": 50
           },
           "inputSchemaField": {
-            "utf8Bytes": 586,
-            "chars": 586,
+            "utf8Bytes": 424,
+            "chars": 424,
             "lines": 1,
-            "cl100kTokens": 149,
-            "o200kTokens": 153
+            "cl100kTokens": 105,
+            "o200kTokens": 110
           },
           "outputSchemaField": {
-            "utf8Bytes": 916,
-            "chars": 916,
+            "utf8Bytes": 531,
+            "chars": 531,
             "lines": 1,
-            "cl100kTokens": 213,
-            "o200kTokens": 221
+            "cl100kTokens": 124,
+            "o200kTokens": 128
           },
           "annotationsField": {
             "utf8Bytes": 86,
@@ -676,11 +676,11 @@
           "isCore": false,
           "hasOutputSchema": false,
           "totalJson": {
-            "utf8Bytes": 716,
-            "chars": 716,
+            "utf8Bytes": 699,
+            "chars": 699,
             "lines": 1,
-            "cl100kTokens": 144,
-            "o200kTokens": 149
+            "cl100kTokens": 141,
+            "o200kTokens": 146
           },
           "nameField": {
             "utf8Bytes": 29,
@@ -697,11 +697,11 @@
             "o200kTokens": 25
           },
           "inputSchemaField": {
-            "utf8Bytes": 346,
-            "chars": 346,
+            "utf8Bytes": 329,
+            "chars": 329,
             "lines": 1,
-            "cl100kTokens": 73,
-            "o200kTokens": 78
+            "cl100kTokens": 70,
+            "o200kTokens": 75
           },
           "outputSchemaField": {
             "utf8Bytes": 0,
@@ -731,11 +731,11 @@
           "isCore": false,
           "hasOutputSchema": false,
           "totalJson": {
-            "utf8Bytes": 2197,
-            "chars": 2197,
+            "utf8Bytes": 1583,
+            "chars": 1583,
             "lines": 1,
-            "cl100kTokens": 474,
-            "o200kTokens": 497
+            "cl100kTokens": 330,
+            "o200kTokens": 346
           },
           "nameField": {
             "utf8Bytes": 18,
@@ -745,18 +745,18 @@
             "o200kTokens": 6
           },
           "descriptionField": {
-            "utf8Bytes": 330,
-            "chars": 330,
+            "utf8Bytes": 151,
+            "chars": 151,
             "lines": 1,
-            "cl100kTokens": 69,
-            "o200kTokens": 73
+            "cl100kTokens": 26,
+            "o200kTokens": 30
           },
           "inputSchemaField": {
-            "utf8Bytes": 1674,
-            "chars": 1674,
+            "utf8Bytes": 1239,
+            "chars": 1239,
             "lines": 1,
-            "cl100kTokens": 362,
-            "o200kTokens": 381
+            "cl100kTokens": 261,
+            "o200kTokens": 273
           },
           "outputSchemaField": {
             "utf8Bytes": 0,
@@ -786,11 +786,11 @@
           "isCore": false,
           "hasOutputSchema": false,
           "totalJson": {
-            "utf8Bytes": 2520,
-            "chars": 2520,
+            "utf8Bytes": 1562,
+            "chars": 1562,
             "lines": 1,
-            "cl100kTokens": 549,
-            "o200kTokens": 564
+            "cl100kTokens": 331,
+            "o200kTokens": 344
           },
           "nameField": {
             "utf8Bytes": 16,
@@ -800,18 +800,18 @@
             "o200kTokens": 5
           },
           "descriptionField": {
-            "utf8Bytes": 599,
-            "chars": 599,
+            "utf8Bytes": 210,
+            "chars": 210,
             "lines": 1,
-            "cl100kTokens": 133,
-            "o200kTokens": 135
+            "cl100kTokens": 42,
+            "o200kTokens": 44
           },
           "inputSchemaField": {
-            "utf8Bytes": 1734,
-            "chars": 1734,
+            "utf8Bytes": 1165,
+            "chars": 1165,
             "lines": 1,
-            "cl100kTokens": 373,
-            "o200kTokens": 387
+            "cl100kTokens": 246,
+            "o200kTokens": 258
           },
           "outputSchemaField": {
             "utf8Bytes": 0,
@@ -840,11 +840,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 3899,
-            "chars": 3899,
+            "utf8Bytes": 2489,
+            "chars": 2489,
             "lines": 1,
-            "cl100kTokens": 855,
-            "o200kTokens": 905
+            "cl100kTokens": 523,
+            "o200kTokens": 559
           },
           "nameField": {
             "utf8Bytes": 28,
@@ -854,25 +854,25 @@
             "o200kTokens": 6
           },
           "descriptionField": {
-            "utf8Bytes": 680,
-            "chars": 680,
+            "utf8Bytes": 206,
+            "chars": 206,
             "lines": 1,
-            "cl100kTokens": 155,
-            "o200kTokens": 160
+            "cl100kTokens": 39,
+            "o200kTokens": 41
           },
           "inputSchemaField": {
-            "utf8Bytes": 1637,
-            "chars": 1637,
+            "utf8Bytes": 1124,
+            "chars": 1124,
             "lines": 1,
-            "cl100kTokens": 359,
-            "o200kTokens": 377
+            "cl100kTokens": 237,
+            "o200kTokens": 249
           },
           "outputSchemaField": {
-            "utf8Bytes": 1343,
-            "chars": 1343,
+            "utf8Bytes": 920,
+            "chars": 920,
             "lines": 1,
-            "cl100kTokens": 291,
-            "o200kTokens": 320
+            "cl100kTokens": 198,
+            "o200kTokens": 222
           },
           "annotationsField": {
             "utf8Bytes": 104,
@@ -895,11 +895,11 @@
           "isCore": false,
           "hasOutputSchema": false,
           "totalJson": {
-            "utf8Bytes": 2561,
-            "chars": 2561,
+            "utf8Bytes": 1615,
+            "chars": 1615,
             "lines": 1,
-            "cl100kTokens": 611,
-            "o200kTokens": 628
+            "cl100kTokens": 338,
+            "o200kTokens": 351
           },
           "nameField": {
             "utf8Bytes": 15,
@@ -909,18 +909,18 @@
             "o200kTokens": 4
           },
           "descriptionField": {
-            "utf8Bytes": 594,
-            "chars": 594,
+            "utf8Bytes": 171,
+            "chars": 171,
             "lines": 1,
-            "cl100kTokens": 163,
-            "o200kTokens": 163
+            "cl100kTokens": 33,
+            "o200kTokens": 34
           },
           "inputSchemaField": {
-            "utf8Bytes": 1783,
-            "chars": 1783,
+            "utf8Bytes": 1260,
+            "chars": 1260,
             "lines": 1,
-            "cl100kTokens": 408,
-            "o200kTokens": 424
+            "cl100kTokens": 265,
+            "o200kTokens": 276
           },
           "outputSchemaField": {
             "utf8Bytes": 0,
@@ -949,11 +949,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 3688,
-            "chars": 3688,
+            "utf8Bytes": 2466,
+            "chars": 2466,
             "lines": 1,
-            "cl100kTokens": 839,
-            "o200kTokens": 889
+            "cl100kTokens": 524,
+            "o200kTokens": 557
           },
           "nameField": {
             "utf8Bytes": 25,
@@ -963,25 +963,25 @@
             "o200kTokens": 7
           },
           "descriptionField": {
-            "utf8Bytes": 434,
-            "chars": 434,
+            "utf8Bytes": 198,
+            "chars": 198,
             "lines": 1,
-            "cl100kTokens": 119,
-            "o200kTokens": 126
+            "cl100kTokens": 39,
+            "o200kTokens": 41
           },
           "inputSchemaField": {
-            "utf8Bytes": 1679,
-            "chars": 1679,
+            "utf8Bytes": 1127,
+            "chars": 1127,
             "lines": 1,
-            "cl100kTokens": 374,
-            "o200kTokens": 391
+            "cl100kTokens": 237,
+            "o200kTokens": 249
           },
           "outputSchemaField": {
-            "utf8Bytes": 1345,
-            "chars": 1345,
+            "utf8Bytes": 911,
+            "chars": 911,
             "lines": 1,
-            "cl100kTokens": 295,
-            "o200kTokens": 323
+            "cl100kTokens": 198,
+            "o200kTokens": 219
           },
           "annotationsField": {
             "utf8Bytes": 101,
@@ -1003,11 +1003,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 3531,
-            "chars": 3531,
+            "utf8Bytes": 2289,
+            "chars": 2289,
             "lines": 1,
-            "cl100kTokens": 772,
-            "o200kTokens": 821
+            "cl100kTokens": 480,
+            "o200kTokens": 514
           },
           "nameField": {
             "utf8Bytes": 24,
@@ -1017,25 +1017,25 @@
             "o200kTokens": 6
           },
           "descriptionField": {
-            "utf8Bytes": 372,
-            "chars": 372,
+            "utf8Bytes": 143,
+            "chars": 143,
             "lines": 1,
-            "cl100kTokens": 92,
-            "o200kTokens": 96
+            "cl100kTokens": 27,
+            "o200kTokens": 30
           },
           "inputSchemaField": {
-            "utf8Bytes": 1592,
-            "chars": 1592,
+            "utf8Bytes": 1124,
+            "chars": 1124,
             "lines": 1,
-            "cl100kTokens": 341,
-            "o200kTokens": 359
+            "cl100kTokens": 237,
+            "o200kTokens": 249
           },
           "outputSchemaField": {
-            "utf8Bytes": 1340,
-            "chars": 1340,
+            "utf8Bytes": 795,
+            "chars": 795,
             "lines": 1,
-            "cl100kTokens": 291,
-            "o200kTokens": 320
+            "cl100kTokens": 169,
+            "o200kTokens": 190
           },
           "annotationsField": {
             "utf8Bytes": 100,
@@ -1057,11 +1057,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 4258,
-            "chars": 4258,
+            "utf8Bytes": 2778,
+            "chars": 2778,
             "lines": 1,
-            "cl100kTokens": 947,
-            "o200kTokens": 994
+            "cl100kTokens": 594,
+            "o200kTokens": 635
           },
           "nameField": {
             "utf8Bytes": 20,
@@ -1071,25 +1071,25 @@
             "o200kTokens": 6
           },
           "descriptionField": {
-            "utf8Bytes": 583,
-            "chars": 583,
+            "utf8Bytes": 260,
+            "chars": 260,
             "lines": 1,
-            "cl100kTokens": 128,
-            "o200kTokens": 129
+            "cl100kTokens": 54,
+            "o200kTokens": 55
           },
           "inputSchemaField": {
-            "utf8Bytes": 1987,
-            "chars": 1987,
+            "utf8Bytes": 1292,
+            "chars": 1292,
             "lines": 1,
-            "cl100kTokens": 448,
-            "o200kTokens": 465
+            "cl100kTokens": 273,
+            "o200kTokens": 288
           },
           "outputSchemaField": {
-            "utf8Bytes": 1473,
-            "chars": 1473,
+            "utf8Bytes": 1011,
+            "chars": 1011,
             "lines": 1,
-            "cl100kTokens": 325,
-            "o200kTokens": 355
+            "cl100kTokens": 221,
+            "o200kTokens": 247
           },
           "annotationsField": {
             "utf8Bytes": 96,
@@ -1112,11 +1112,11 @@
           "isCore": false,
           "hasOutputSchema": false,
           "totalJson": {
-            "utf8Bytes": 2858,
-            "chars": 2858,
+            "utf8Bytes": 1799,
+            "chars": 1799,
             "lines": 1,
-            "cl100kTokens": 611,
-            "o200kTokens": 628
+            "cl100kTokens": 371,
+            "o200kTokens": 385
           },
           "nameField": {
             "utf8Bytes": 28,
@@ -1126,18 +1126,18 @@
             "o200kTokens": 7
           },
           "descriptionField": {
-            "utf8Bytes": 760,
-            "chars": 760,
+            "utf8Bytes": 293,
+            "chars": 293,
             "lines": 1,
-            "cl100kTokens": 149,
-            "o200kTokens": 149
+            "cl100kTokens": 56,
+            "o200kTokens": 57
           },
           "inputSchemaField": {
-            "utf8Bytes": 1875,
-            "chars": 1875,
+            "utf8Bytes": 1283,
+            "chars": 1283,
             "lines": 1,
-            "cl100kTokens": 415,
-            "o200kTokens": 433
+            "cl100kTokens": 268,
+            "o200kTokens": 282
           },
           "outputSchemaField": {
             "utf8Bytes": 0,
@@ -1166,11 +1166,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 2657,
-            "chars": 2657,
+            "utf8Bytes": 1723,
+            "chars": 1723,
             "lines": 1,
-            "cl100kTokens": 584,
-            "o200kTokens": 607
+            "cl100kTokens": 368,
+            "o200kTokens": 383
           },
           "nameField": {
             "utf8Bytes": 19,
@@ -1180,25 +1180,25 @@
             "o200kTokens": 6
           },
           "descriptionField": {
-            "utf8Bytes": 242,
-            "chars": 242,
+            "utf8Bytes": 166,
+            "chars": 166,
             "lines": 1,
-            "cl100kTokens": 47,
-            "o200kTokens": 47
+            "cl100kTokens": 27,
+            "o200kTokens": 27
           },
           "inputSchemaField": {
-            "utf8Bytes": 583,
-            "chars": 583,
+            "utf8Bytes": 398,
+            "chars": 398,
             "lines": 1,
-            "cl100kTokens": 133,
-            "o200kTokens": 138
+            "cl100kTokens": 85,
+            "o200kTokens": 89
           },
           "outputSchemaField": {
-            "utf8Bytes": 1620,
-            "chars": 1620,
+            "utf8Bytes": 947,
+            "chars": 947,
             "lines": 1,
-            "cl100kTokens": 358,
-            "o200kTokens": 377
+            "cl100kTokens": 210,
+            "o200kTokens": 222
           },
           "annotationsField": {
             "utf8Bytes": 95,
@@ -1221,11 +1221,11 @@
           "isCore": false,
           "hasOutputSchema": false,
           "totalJson": {
-            "utf8Bytes": 873,
-            "chars": 873,
+            "utf8Bytes": 752,
+            "chars": 752,
             "lines": 1,
-            "cl100kTokens": 183,
-            "o200kTokens": 189
+            "cl100kTokens": 155,
+            "o200kTokens": 162
           },
           "nameField": {
             "utf8Bytes": 23,
@@ -1242,11 +1242,11 @@
             "o200kTokens": 26
           },
           "inputSchemaField": {
-            "utf8Bytes": 523,
-            "chars": 523,
+            "utf8Bytes": 402,
+            "chars": 402,
             "lines": 1,
-            "cl100kTokens": 112,
-            "o200kTokens": 118
+            "cl100kTokens": 84,
+            "o200kTokens": 91
           },
           "outputSchemaField": {
             "utf8Bytes": 0,
@@ -1276,11 +1276,11 @@
           "isCore": false,
           "hasOutputSchema": false,
           "totalJson": {
-            "utf8Bytes": 1264,
-            "chars": 1264,
+            "utf8Bytes": 1071,
+            "chars": 1071,
             "lines": 1,
-            "cl100kTokens": 262,
-            "o200kTokens": 272
+            "cl100kTokens": 219,
+            "o200kTokens": 229
           },
           "nameField": {
             "utf8Bytes": 23,
@@ -1290,18 +1290,18 @@
             "o200kTokens": 5
           },
           "descriptionField": {
-            "utf8Bytes": 202,
-            "chars": 202,
+            "utf8Bytes": 166,
+            "chars": 166,
             "lines": 1,
-            "cl100kTokens": 38,
-            "o200kTokens": 38
+            "cl100kTokens": 32,
+            "o200kTokens": 32
           },
           "inputSchemaField": {
-            "utf8Bytes": 854,
-            "chars": 854,
+            "utf8Bytes": 697,
+            "chars": 697,
             "lines": 1,
-            "cl100kTokens": 182,
-            "o200kTokens": 192
+            "cl100kTokens": 145,
+            "o200kTokens": 155
           },
           "outputSchemaField": {
             "utf8Bytes": 0,
@@ -1330,11 +1330,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 3782,
-            "chars": 3782,
+            "utf8Bytes": 2457,
+            "chars": 2457,
             "lines": 1,
-            "cl100kTokens": 847,
-            "o200kTokens": 881
+            "cl100kTokens": 534,
+            "o200kTokens": 562
           },
           "nameField": {
             "utf8Bytes": 19,
@@ -1344,25 +1344,25 @@
             "o200kTokens": 5
           },
           "descriptionField": {
-            "utf8Bytes": 577,
-            "chars": 577,
+            "utf8Bytes": 282,
+            "chars": 282,
             "lines": 1,
-            "cl100kTokens": 130,
-            "o200kTokens": 130
+            "cl100kTokens": 63,
+            "o200kTokens": 63
           },
           "inputSchemaField": {
-            "utf8Bytes": 1734,
-            "chars": 1734,
+            "utf8Bytes": 1204,
+            "chars": 1204,
             "lines": 1,
-            "cl100kTokens": 380,
-            "o200kTokens": 392
+            "cl100kTokens": 252,
+            "o200kTokens": 265
           },
           "outputSchemaField": {
-            "utf8Bytes": 1260,
-            "chars": 1260,
+            "utf8Bytes": 760,
+            "chars": 760,
             "lines": 1,
-            "cl100kTokens": 292,
-            "o200kTokens": 315
+            "cl100kTokens": 174,
+            "o200kTokens": 190
           },
           "annotationsField": {
             "utf8Bytes": 94,
@@ -1384,11 +1384,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 3842,
-            "chars": 3842,
+            "utf8Bytes": 2202,
+            "chars": 2202,
             "lines": 1,
-            "cl100kTokens": 891,
-            "o200kTokens": 922
+            "cl100kTokens": 486,
+            "o200kTokens": 516
           },
           "nameField": {
             "utf8Bytes": 18,
@@ -1398,25 +1398,25 @@
             "o200kTokens": 5
           },
           "descriptionField": {
-            "utf8Bytes": 712,
-            "chars": 712,
+            "utf8Bytes": 264,
+            "chars": 264,
             "lines": 1,
-            "cl100kTokens": 165,
-            "o200kTokens": 164
+            "cl100kTokens": 58,
+            "o200kTokens": 58
           },
           "inputSchemaField": {
-            "utf8Bytes": 1947,
-            "chars": 1947,
+            "utf8Bytes": 1141,
+            "chars": 1141,
             "lines": 1,
-            "cl100kTokens": 448,
-            "o200kTokens": 463
+            "cl100kTokens": 246,
+            "o200kTokens": 262
           },
           "outputSchemaField": {
-            "utf8Bytes": 974,
-            "chars": 974,
+            "utf8Bytes": 588,
+            "chars": 588,
             "lines": 1,
-            "cl100kTokens": 232,
-            "o200kTokens": 250
+            "cl100kTokens": 137,
+            "o200kTokens": 152
           },
           "annotationsField": {
             "utf8Bytes": 94,
@@ -1439,11 +1439,11 @@
           "isCore": false,
           "hasOutputSchema": false,
           "totalJson": {
-            "utf8Bytes": 840,
-            "chars": 840,
+            "utf8Bytes": 719,
+            "chars": 719,
             "lines": 1,
-            "cl100kTokens": 180,
-            "o200kTokens": 186
+            "cl100kTokens": 152,
+            "o200kTokens": 159
           },
           "nameField": {
             "utf8Bytes": 18,
@@ -1460,11 +1460,11 @@
             "o200kTokens": 26
           },
           "inputSchemaField": {
-            "utf8Bytes": 523,
-            "chars": 523,
+            "utf8Bytes": 402,
+            "chars": 402,
             "lines": 1,
-            "cl100kTokens": 112,
-            "o200kTokens": 118
+            "cl100kTokens": 84,
+            "o200kTokens": 91
           },
           "outputSchemaField": {
             "utf8Bytes": 0,
@@ -1494,11 +1494,11 @@
           "isCore": false,
           "hasOutputSchema": false,
           "totalJson": {
-            "utf8Bytes": 2582,
-            "chars": 2582,
+            "utf8Bytes": 1665,
+            "chars": 1665,
             "lines": 1,
-            "cl100kTokens": 578,
-            "o200kTokens": 588
+            "cl100kTokens": 350,
+            "o200kTokens": 363
           },
           "nameField": {
             "utf8Bytes": 19,
@@ -1508,18 +1508,18 @@
             "o200kTokens": 5
           },
           "descriptionField": {
-            "utf8Bytes": 652,
-            "chars": 652,
+            "utf8Bytes": 288,
+            "chars": 288,
             "lines": 1,
-            "cl100kTokens": 140,
-            "o200kTokens": 140
+            "cl100kTokens": 53,
+            "o200kTokens": 53
           },
           "inputSchemaField": {
-            "utf8Bytes": 1712,
-            "chars": 1712,
+            "utf8Bytes": 1159,
+            "chars": 1159,
             "lines": 1,
-            "cl100kTokens": 389,
-            "o200kTokens": 399
+            "cl100kTokens": 247,
+            "o200kTokens": 260
           },
           "outputSchemaField": {
             "utf8Bytes": 0,
@@ -1549,11 +1549,11 @@
           "isCore": false,
           "hasOutputSchema": false,
           "totalJson": {
-            "utf8Bytes": 1186,
-            "chars": 1186,
+            "utf8Bytes": 983,
+            "chars": 983,
             "lines": 1,
-            "cl100kTokens": 238,
-            "o200kTokens": 251
+            "cl100kTokens": 196,
+            "o200kTokens": 208
           },
           "nameField": {
             "utf8Bytes": 26,
@@ -1563,18 +1563,18 @@
             "o200kTokens": 5
           },
           "descriptionField": {
-            "utf8Bytes": 167,
-            "chars": 167,
+            "utf8Bytes": 93,
+            "chars": 93,
             "lines": 1,
-            "cl100kTokens": 32,
-            "o200kTokens": 33
+            "cl100kTokens": 21,
+            "o200kTokens": 22
           },
           "inputSchemaField": {
-            "utf8Bytes": 802,
-            "chars": 802,
+            "utf8Bytes": 673,
+            "chars": 673,
             "lines": 1,
-            "cl100kTokens": 164,
-            "o200kTokens": 176
+            "cl100kTokens": 133,
+            "o200kTokens": 144
           },
           "outputSchemaField": {
             "utf8Bytes": 0,
@@ -1603,11 +1603,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 1653,
-            "chars": 1653,
+            "utf8Bytes": 1409,
+            "chars": 1409,
             "lines": 1,
-            "cl100kTokens": 347,
-            "o200kTokens": 363
+            "cl100kTokens": 294,
+            "o200kTokens": 307
           },
           "nameField": {
             "utf8Bytes": 26,
@@ -1624,18 +1624,18 @@
             "o200kTokens": 54
           },
           "inputSchemaField": {
-            "utf8Bytes": 357,
-            "chars": 357,
+            "utf8Bytes": 340,
+            "chars": 340,
             "lines": 1,
-            "cl100kTokens": 74,
-            "o200kTokens": 79
+            "cl100kTokens": 71,
+            "o200kTokens": 76
           },
           "outputSchemaField": {
-            "utf8Bytes": 765,
-            "chars": 765,
+            "utf8Bytes": 538,
+            "chars": 538,
             "lines": 1,
-            "cl100kTokens": 171,
-            "o200kTokens": 183
+            "cl100kTokens": 121,
+            "o200kTokens": 130
           },
           "annotationsField": {
             "utf8Bytes": 102,
@@ -1713,11 +1713,11 @@
           "isCore": false,
           "hasOutputSchema": false,
           "totalJson": {
-            "utf8Bytes": 862,
-            "chars": 862,
+            "utf8Bytes": 741,
+            "chars": 741,
             "lines": 1,
-            "cl100kTokens": 181,
-            "o200kTokens": 188
+            "cl100kTokens": 153,
+            "o200kTokens": 161
           },
           "nameField": {
             "utf8Bytes": 21,
@@ -1734,11 +1734,11 @@
             "o200kTokens": 28
           },
           "inputSchemaField": {
-            "utf8Bytes": 523,
-            "chars": 523,
+            "utf8Bytes": 402,
+            "chars": 402,
             "lines": 1,
-            "cl100kTokens": 112,
-            "o200kTokens": 118
+            "cl100kTokens": 84,
+            "o200kTokens": 91
           },
           "outputSchemaField": {
             "utf8Bytes": 0,
@@ -1767,11 +1767,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 4627,
-            "chars": 4627,
+            "utf8Bytes": 2902,
+            "chars": 2902,
             "lines": 1,
-            "cl100kTokens": 1027,
-            "o200kTokens": 1077
+            "cl100kTokens": 639,
+            "o200kTokens": 680
           },
           "nameField": {
             "utf8Bytes": 20,
@@ -1781,25 +1781,25 @@
             "o200kTokens": 6
           },
           "descriptionField": {
-            "utf8Bytes": 481,
-            "chars": 481,
+            "utf8Bytes": 233,
+            "chars": 233,
             "lines": 1,
-            "cl100kTokens": 98,
-            "o200kTokens": 97
+            "cl100kTokens": 52,
+            "o200kTokens": 52
           },
           "inputSchemaField": {
-            "utf8Bytes": 1146,
-            "chars": 1146,
+            "utf8Bytes": 742,
+            "chars": 742,
             "lines": 1,
-            "cl100kTokens": 259,
-            "o200kTokens": 269
+            "cl100kTokens": 161,
+            "o200kTokens": 171
           },
           "outputSchemaField": {
-            "utf8Bytes": 2785,
-            "chars": 2785,
+            "utf8Bytes": 1712,
+            "chars": 1712,
             "lines": 1,
-            "cl100kTokens": 623,
-            "o200kTokens": 664
+            "cl100kTokens": 379,
+            "o200kTokens": 410
           },
           "annotationsField": {
             "utf8Bytes": 96,
@@ -1821,11 +1821,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 3116,
-            "chars": 3116,
+            "utf8Bytes": 2232,
+            "chars": 2232,
             "lines": 1,
-            "cl100kTokens": 677,
-            "o200kTokens": 714
+            "cl100kTokens": 479,
+            "o200kTokens": 510
           },
           "nameField": {
             "utf8Bytes": 15,
@@ -1842,18 +1842,18 @@
             "o200kTokens": 50
           },
           "inputSchemaField": {
-            "utf8Bytes": 582,
-            "chars": 582,
+            "utf8Bytes": 402,
+            "chars": 402,
             "lines": 1,
-            "cl100kTokens": 130,
-            "o200kTokens": 137
+            "cl100kTokens": 84,
+            "o200kTokens": 91
           },
           "outputSchemaField": {
-            "utf8Bytes": 2064,
-            "chars": 2064,
+            "utf8Bytes": 1360,
+            "chars": 1360,
             "lines": 1,
-            "cl100kTokens": 452,
-            "o200kTokens": 483
+            "cl100kTokens": 300,
+            "o200kTokens": 325
           },
           "annotationsField": {
             "utf8Bytes": 91,
@@ -1875,11 +1875,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 7334,
-            "chars": 7334,
+            "utf8Bytes": 4822,
+            "chars": 4822,
             "lines": 1,
-            "cl100kTokens": 1617,
-            "o200kTokens": 1691
+            "cl100kTokens": 1050,
+            "o200kTokens": 1120
           },
           "nameField": {
             "utf8Bytes": 18,
@@ -1889,25 +1889,25 @@
             "o200kTokens": 5
           },
           "descriptionField": {
-            "utf8Bytes": 1136,
-            "chars": 1136,
+            "utf8Bytes": 395,
+            "chars": 395,
             "lines": 1,
-            "cl100kTokens": 238,
-            "o200kTokens": 238
+            "cl100kTokens": 81,
+            "o200kTokens": 81
           },
           "inputSchemaField": {
-            "utf8Bytes": 2503,
-            "chars": 2503,
+            "utf8Bytes": 1875,
+            "chars": 1875,
             "lines": 1,
-            "cl100kTokens": 541,
-            "o200kTokens": 570
+            "cl100kTokens": 389,
+            "o200kTokens": 409
           },
           "outputSchemaField": {
-            "utf8Bytes": 3486,
-            "chars": 3486,
+            "utf8Bytes": 2343,
+            "chars": 2343,
             "lines": 1,
-            "cl100kTokens": 793,
-            "o200kTokens": 839
+            "cl100kTokens": 535,
+            "o200kTokens": 585
           },
           "annotationsField": {
             "utf8Bytes": 94,
@@ -1929,11 +1929,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 4670,
-            "chars": 4670,
+            "utf8Bytes": 2818,
+            "chars": 2818,
             "lines": 1,
-            "cl100kTokens": 1032,
-            "o200kTokens": 1074
+            "cl100kTokens": 608,
+            "o200kTokens": 644
           },
           "nameField": {
             "utf8Bytes": 25,
@@ -1943,25 +1943,25 @@
             "o200kTokens": 7
           },
           "descriptionField": {
-            "utf8Bytes": 466,
-            "chars": 466,
+            "utf8Bytes": 251,
+            "chars": 251,
             "lines": 1,
-            "cl100kTokens": 100,
-            "o200kTokens": 101
+            "cl100kTokens": 51,
+            "o200kTokens": 53
           },
           "inputSchemaField": {
-            "utf8Bytes": 1559,
-            "chars": 1559,
+            "utf8Bytes": 827,
+            "chars": 827,
             "lines": 1,
-            "cl100kTokens": 344,
-            "o200kTokens": 354
+            "cl100kTokens": 176,
+            "o200kTokens": 183
           },
           "outputSchemaField": {
-            "utf8Bytes": 2415,
-            "chars": 2415,
+            "utf8Bytes": 1510,
+            "chars": 1510,
             "lines": 1,
-            "cl100kTokens": 539,
-            "o200kTokens": 571
+            "cl100kTokens": 332,
+            "o200kTokens": 360
           },
           "annotationsField": {
             "utf8Bytes": 101,
@@ -1983,11 +1983,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 2685,
-            "chars": 2685,
+            "utf8Bytes": 1864,
+            "chars": 1864,
             "lines": 1,
-            "cl100kTokens": 614,
-            "o200kTokens": 635
+            "cl100kTokens": 416,
+            "o200kTokens": 431
           },
           "nameField": {
             "utf8Bytes": 25,
@@ -2004,18 +2004,18 @@
             "o200kTokens": 41
           },
           "inputSchemaField": {
-            "utf8Bytes": 1111,
-            "chars": 1111,
+            "utf8Bytes": 780,
+            "chars": 780,
             "lines": 1,
-            "cl100kTokens": 254,
-            "o200kTokens": 262
+            "cl100kTokens": 165,
+            "o200kTokens": 175
           },
           "outputSchemaField": {
-            "utf8Bytes": 1142,
-            "chars": 1142,
+            "utf8Bytes": 652,
+            "chars": 652,
             "lines": 1,
-            "cl100kTokens": 268,
-            "o200kTokens": 282
+            "cl100kTokens": 159,
+            "o200kTokens": 165
           },
           "annotationsField": {
             "utf8Bytes": 101,
@@ -2037,11 +2037,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 2121,
-            "chars": 2121,
+            "utf8Bytes": 1513,
+            "chars": 1513,
             "lines": 1,
-            "cl100kTokens": 477,
-            "o200kTokens": 496
+            "cl100kTokens": 340,
+            "o200kTokens": 351
           },
           "nameField": {
             "utf8Bytes": 23,
@@ -2058,18 +2058,18 @@
             "o200kTokens": 35
           },
           "inputSchemaField": {
-            "utf8Bytes": 620,
-            "chars": 620,
+            "utf8Bytes": 493,
+            "chars": 493,
             "lines": 1,
-            "cl100kTokens": 131,
-            "o200kTokens": 138
+            "cl100kTokens": 101,
+            "o200kTokens": 108
           },
           "outputSchemaField": {
-            "utf8Bytes": 1106,
-            "chars": 1106,
+            "utf8Bytes": 625,
+            "chars": 625,
             "lines": 1,
-            "cl100kTokens": 260,
-            "o200kTokens": 273
+            "cl100kTokens": 153,
+            "o200kTokens": 158
           },
           "annotationsField": {
             "utf8Bytes": 99,
@@ -2091,11 +2091,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 1659,
-            "chars": 1659,
+            "utf8Bytes": 1096,
+            "chars": 1096,
             "lines": 1,
-            "cl100kTokens": 362,
-            "o200kTokens": 376
+            "cl100kTokens": 236,
+            "o200kTokens": 244
           },
           "nameField": {
             "utf8Bytes": 15,
@@ -2105,25 +2105,25 @@
             "o200kTokens": 5
           },
           "descriptionField": {
-            "utf8Bytes": 361,
-            "chars": 361,
+            "utf8Bytes": 201,
+            "chars": 201,
             "lines": 1,
-            "cl100kTokens": 77,
-            "o200kTokens": 78
+            "cl100kTokens": 40,
+            "o200kTokens": 41
           },
           "inputSchemaField": {
-            "utf8Bytes": 376,
-            "chars": 376,
+            "utf8Bytes": 283,
+            "chars": 283,
             "lines": 1,
-            "cl100kTokens": 77,
-            "o200kTokens": 81
+            "cl100kTokens": 58,
+            "o200kTokens": 61
           },
           "outputSchemaField": {
-            "utf8Bytes": 699,
-            "chars": 699,
+            "utf8Bytes": 389,
+            "chars": 389,
             "lines": 1,
-            "cl100kTokens": 158,
-            "o200kTokens": 168
+            "cl100kTokens": 88,
+            "o200kTokens": 93
           },
           "annotationsField": {
             "utf8Bytes": 114,
@@ -2146,11 +2146,11 @@
           "isCore": false,
           "hasOutputSchema": false,
           "totalJson": {
-            "utf8Bytes": 842,
-            "chars": 842,
+            "utf8Bytes": 660,
+            "chars": 660,
             "lines": 1,
-            "cl100kTokens": 160,
-            "o200kTokens": 168
+            "cl100kTokens": 132,
+            "o200kTokens": 138
           },
           "nameField": {
             "utf8Bytes": 28,
@@ -2160,11 +2160,11 @@
             "o200kTokens": 6
           },
           "descriptionField": {
-            "utf8Bytes": 375,
-            "chars": 375,
+            "utf8Bytes": 193,
+            "chars": 193,
             "lines": 1,
-            "cl100kTokens": 70,
-            "o200kTokens": 71
+            "cl100kTokens": 42,
+            "o200kTokens": 41
           },
           "inputSchemaField": {
             "utf8Bytes": 244,
@@ -2200,11 +2200,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 3097,
-            "chars": 3097,
+            "utf8Bytes": 2126,
+            "chars": 2126,
             "lines": 1,
-            "cl100kTokens": 669,
-            "o200kTokens": 703
+            "cl100kTokens": 449,
+            "o200kTokens": 471
           },
           "nameField": {
             "utf8Bytes": 16,
@@ -2214,25 +2214,25 @@
             "o200kTokens": 4
           },
           "descriptionField": {
-            "utf8Bytes": 399,
-            "chars": 399,
+            "utf8Bytes": 219,
+            "chars": 219,
             "lines": 1,
-            "cl100kTokens": 91,
-            "o200kTokens": 91
+            "cl100kTokens": 44,
+            "o200kTokens": 43
           },
           "inputSchemaField": {
-            "utf8Bytes": 1291,
-            "chars": 1291,
+            "utf8Bytes": 1008,
+            "chars": 1008,
             "lines": 1,
-            "cl100kTokens": 275,
-            "o200kTokens": 285
+            "cl100kTokens": 215,
+            "o200kTokens": 222
           },
           "outputSchemaField": {
-            "utf8Bytes": 1204,
-            "chars": 1204,
+            "utf8Bytes": 696,
+            "chars": 696,
             "lines": 1,
-            "cl100kTokens": 260,
-            "o200kTokens": 285
+            "cl100kTokens": 148,
+            "o200kTokens": 165
           },
           "annotationsField": {
             "utf8Bytes": 92,
@@ -2310,18 +2310,18 @@
       "profile": "core",
       "toolCount": 24,
       "toolsListWireResult": {
-        "utf8Bytes": 77545,
-        "chars": 77545,
+        "utf8Bytes": 49969,
+        "chars": 49969,
         "lines": 1,
-        "cl100kTokens": 17266,
-        "o200kTokens": 18055
+        "cl100kTokens": 10876,
+        "o200kTokens": 11481
       },
       "totalUpfrontWireResult": {
-        "utf8Bytes": 84330,
-        "chars": 84330,
+        "utf8Bytes": 55070,
+        "chars": 55070,
         "lines": 4,
-        "cl100kTokens": 18786,
-        "o200kTokens": 19607
+        "cl100kTokens": 12036,
+        "o200kTokens": 12665
       },
       "fieldTotals": {
         "name": {
@@ -2332,25 +2332,25 @@
           "o200kTokens": 142
         },
         "description": {
-          "utf8Bytes": 11002,
-          "chars": 11002,
+          "utf8Bytes": 5587,
+          "chars": 5587,
           "lines": 24,
-          "cl100kTokens": 2414,
-          "o200kTokens": 2433
+          "cl100kTokens": 1184,
+          "o200kTokens": 1197
         },
         "inputSchema": {
-          "utf8Bytes": 26647,
-          "chars": 26647,
+          "utf8Bytes": 18520,
+          "chars": 18520,
           "lines": 24,
-          "cl100kTokens": 5951,
-          "o200kTokens": 6196
+          "cl100kTokens": 3947,
+          "o200kTokens": 4159
         },
         "outputSchema": {
-          "utf8Bytes": 34646,
-          "chars": 34646,
-          "lines": 24,
-          "cl100kTokens": 7764,
-          "o200kTokens": 8320
+          "utf8Bytes": 20644,
+          "chars": 20644,
+          "lines": 22,
+          "cl100kTokens": 4619,
+          "o200kTokens": 5027
         },
         "annotations": {
           "utf8Bytes": 2309,
@@ -2367,15 +2367,15 @@
           "o200kTokens": 131
         },
         "structuralJsonOverhead": {
-          "utf8Bytes": 1931,
-          "chars": 1931,
-          "lines": -143,
-          "cl100kTokens": 278,
-          "o200kTokens": 225
+          "utf8Bytes": 1899,
+          "chars": 1899,
+          "lines": -141,
+          "cl100kTokens": 267,
+          "o200kTokens": 217
         },
-        "toolsWithOutputSchema": 24,
-        "outputSchemaShareOfToolsListCl100kPct": 45,
-        "outputSchemaShareOfToolsListO200kPct": 46.1
+        "toolsWithOutputSchema": 22,
+        "outputSchemaShareOfToolsListCl100kPct": 42.5,
+        "outputSchemaShareOfToolsListO200kPct": 43.8
       },
       "tools": [
         {
@@ -2383,11 +2383,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 3609,
-            "chars": 3609,
+            "utf8Bytes": 2472,
+            "chars": 2472,
             "lines": 1,
-            "cl100kTokens": 784,
-            "o200kTokens": 834
+            "cl100kTokens": 533,
+            "o200kTokens": 573
           },
           "nameField": {
             "utf8Bytes": 16,
@@ -2404,18 +2404,18 @@
             "o200kTokens": 53
           },
           "inputSchemaField": {
-            "utf8Bytes": 924,
-            "chars": 924,
+            "utf8Bytes": 673,
+            "chars": 673,
             "lines": 1,
-            "cl100kTokens": 195,
-            "o200kTokens": 207
+            "cl100kTokens": 135,
+            "o200kTokens": 145
           },
           "outputSchemaField": {
-            "utf8Bytes": 2215,
-            "chars": 2215,
+            "utf8Bytes": 1329,
+            "chars": 1329,
             "lines": 1,
-            "cl100kTokens": 492,
-            "o200kTokens": 532
+            "cl100kTokens": 301,
+            "o200kTokens": 333
           },
           "annotationsField": {
             "utf8Bytes": 92,
@@ -2437,11 +2437,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 5404,
-            "chars": 5404,
+            "utf8Bytes": 3233,
+            "chars": 3233,
             "lines": 1,
-            "cl100kTokens": 1209,
-            "o200kTokens": 1258
+            "cl100kTokens": 717,
+            "o200kTokens": 755
           },
           "nameField": {
             "utf8Bytes": 21,
@@ -2451,25 +2451,25 @@
             "o200kTokens": 5
           },
           "descriptionField": {
-            "utf8Bytes": 764,
-            "chars": 764,
+            "utf8Bytes": 267,
+            "chars": 267,
             "lines": 1,
-            "cl100kTokens": 165,
-            "o200kTokens": 166
+            "cl100kTokens": 54,
+            "o200kTokens": 55
           },
           "inputSchemaField": {
-            "utf8Bytes": 1430,
-            "chars": 1430,
+            "utf8Bytes": 1027,
+            "chars": 1027,
             "lines": 1,
-            "cl100kTokens": 339,
-            "o200kTokens": 350
+            "cl100kTokens": 230,
+            "o200kTokens": 239
           },
           "outputSchemaField": {
-            "utf8Bytes": 2970,
-            "chars": 2970,
+            "utf8Bytes": 1699,
+            "chars": 1699,
             "lines": 1,
-            "cl100kTokens": 652,
-            "o200kTokens": 691
+            "cl100kTokens": 380,
+            "o200kTokens": 410
           },
           "annotationsField": {
             "utf8Bytes": 119,
@@ -2491,11 +2491,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 3190,
-            "chars": 3190,
+            "utf8Bytes": 2246,
+            "chars": 2246,
             "lines": 1,
-            "cl100kTokens": 710,
-            "o200kTokens": 737
+            "cl100kTokens": 491,
+            "o200kTokens": 516
           },
           "nameField": {
             "utf8Bytes": 18,
@@ -2505,25 +2505,25 @@
             "o200kTokens": 5
           },
           "descriptionField": {
-            "utf8Bytes": 325,
-            "chars": 325,
+            "utf8Bytes": 187,
+            "chars": 187,
             "lines": 1,
-            "cl100kTokens": 72,
-            "o200kTokens": 72
+            "cl100kTokens": 46,
+            "o200kTokens": 46
           },
           "inputSchemaField": {
-            "utf8Bytes": 1734,
-            "chars": 1734,
+            "utf8Bytes": 1204,
+            "chars": 1204,
             "lines": 1,
-            "cl100kTokens": 380,
-            "o200kTokens": 392
+            "cl100kTokens": 252,
+            "o200kTokens": 265
           },
           "outputSchemaField": {
-            "utf8Bytes": 922,
-            "chars": 922,
+            "utf8Bytes": 646,
+            "chars": 646,
             "lines": 1,
-            "cl100kTokens": 211,
-            "o200kTokens": 229
+            "cl100kTokens": 146,
+            "o200kTokens": 161
           },
           "annotationsField": {
             "utf8Bytes": 94,
@@ -2545,11 +2545,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 1622,
-            "chars": 1622,
+            "utf8Bytes": 1022,
+            "chars": 1022,
             "lines": 1,
-            "cl100kTokens": 359,
-            "o200kTokens": 378
+            "cl100kTokens": 221,
+            "o200kTokens": 234
           },
           "nameField": {
             "utf8Bytes": 29,
@@ -2559,25 +2559,25 @@
             "o200kTokens": 8
           },
           "descriptionField": {
-            "utf8Bytes": 378,
-            "chars": 378,
+            "utf8Bytes": 183,
+            "chars": 183,
             "lines": 1,
-            "cl100kTokens": 78,
-            "o200kTokens": 79
+            "cl100kTokens": 42,
+            "o200kTokens": 43
           },
           "inputSchemaField": {
-            "utf8Bytes": 368,
-            "chars": 368,
+            "utf8Bytes": 278,
+            "chars": 278,
             "lines": 1,
-            "cl100kTokens": 92,
-            "o200kTokens": 96
+            "cl100kTokens": 60,
+            "o200kTokens": 65
           },
           "outputSchemaField": {
-            "utf8Bytes": 656,
-            "chars": 656,
+            "utf8Bytes": 341,
+            "chars": 341,
             "lines": 1,
-            "cl100kTokens": 143,
-            "o200kTokens": 158
+            "cl100kTokens": 73,
+            "o200kTokens": 81
           },
           "annotationsField": {
             "utf8Bytes": 83,
@@ -2599,11 +2599,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 1558,
-            "chars": 1558,
+            "utf8Bytes": 999,
+            "chars": 999,
             "lines": 1,
-            "cl100kTokens": 336,
-            "o200kTokens": 353
+            "cl100kTokens": 215,
+            "o200kTokens": 226
           },
           "nameField": {
             "utf8Bytes": 28,
@@ -2613,25 +2613,25 @@
             "o200kTokens": 8
           },
           "descriptionField": {
-            "utf8Bytes": 342,
-            "chars": 342,
+            "utf8Bytes": 169,
+            "chars": 169,
             "lines": 1,
-            "cl100kTokens": 71,
-            "o200kTokens": 71
+            "cl100kTokens": 41,
+            "o200kTokens": 41
           },
           "inputSchemaField": {
-            "utf8Bytes": 343,
-            "chars": 343,
+            "utf8Bytes": 272,
+            "chars": 272,
             "lines": 1,
-            "cl100kTokens": 76,
-            "o200kTokens": 79
+            "cl100kTokens": 55,
+            "o200kTokens": 59
           },
           "outputSchemaField": {
-            "utf8Bytes": 656,
-            "chars": 656,
+            "utf8Bytes": 341,
+            "chars": 341,
             "lines": 1,
-            "cl100kTokens": 143,
-            "o200kTokens": 158
+            "cl100kTokens": 73,
+            "o200kTokens": 81
           },
           "annotationsField": {
             "utf8Bytes": 82,
@@ -2653,11 +2653,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 2149,
-            "chars": 2149,
+            "utf8Bytes": 1397,
+            "chars": 1397,
             "lines": 1,
-            "cl100kTokens": 506,
-            "o200kTokens": 516
+            "cl100kTokens": 330,
+            "o200kTokens": 337
           },
           "nameField": {
             "utf8Bytes": 32,
@@ -2667,25 +2667,25 @@
             "o200kTokens": 10
           },
           "descriptionField": {
-            "utf8Bytes": 418,
-            "chars": 418,
+            "utf8Bytes": 213,
+            "chars": 213,
             "lines": 1,
-            "cl100kTokens": 93,
-            "o200kTokens": 93
+            "cl100kTokens": 50,
+            "o200kTokens": 50
           },
           "inputSchemaField": {
-            "utf8Bytes": 586,
-            "chars": 586,
+            "utf8Bytes": 424,
+            "chars": 424,
             "lines": 1,
-            "cl100kTokens": 149,
-            "o200kTokens": 153
+            "cl100kTokens": 105,
+            "o200kTokens": 110
           },
           "outputSchemaField": {
-            "utf8Bytes": 916,
-            "chars": 916,
+            "utf8Bytes": 531,
+            "chars": 531,
             "lines": 1,
-            "cl100kTokens": 213,
-            "o200kTokens": 221
+            "cl100kTokens": 124,
+            "o200kTokens": 128
           },
           "annotationsField": {
             "utf8Bytes": 86,
@@ -2707,11 +2707,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 3899,
-            "chars": 3899,
+            "utf8Bytes": 2489,
+            "chars": 2489,
             "lines": 1,
-            "cl100kTokens": 855,
-            "o200kTokens": 905
+            "cl100kTokens": 523,
+            "o200kTokens": 559
           },
           "nameField": {
             "utf8Bytes": 28,
@@ -2721,25 +2721,25 @@
             "o200kTokens": 6
           },
           "descriptionField": {
-            "utf8Bytes": 680,
-            "chars": 680,
+            "utf8Bytes": 206,
+            "chars": 206,
             "lines": 1,
-            "cl100kTokens": 155,
-            "o200kTokens": 160
+            "cl100kTokens": 39,
+            "o200kTokens": 41
           },
           "inputSchemaField": {
-            "utf8Bytes": 1637,
-            "chars": 1637,
+            "utf8Bytes": 1124,
+            "chars": 1124,
             "lines": 1,
-            "cl100kTokens": 359,
-            "o200kTokens": 377
+            "cl100kTokens": 237,
+            "o200kTokens": 249
           },
           "outputSchemaField": {
-            "utf8Bytes": 1343,
-            "chars": 1343,
+            "utf8Bytes": 920,
+            "chars": 920,
             "lines": 1,
-            "cl100kTokens": 291,
-            "o200kTokens": 320
+            "cl100kTokens": 198,
+            "o200kTokens": 222
           },
           "annotationsField": {
             "utf8Bytes": 104,
@@ -2761,11 +2761,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 3688,
-            "chars": 3688,
+            "utf8Bytes": 2466,
+            "chars": 2466,
             "lines": 1,
-            "cl100kTokens": 839,
-            "o200kTokens": 889
+            "cl100kTokens": 524,
+            "o200kTokens": 557
           },
           "nameField": {
             "utf8Bytes": 25,
@@ -2775,25 +2775,25 @@
             "o200kTokens": 7
           },
           "descriptionField": {
-            "utf8Bytes": 434,
-            "chars": 434,
+            "utf8Bytes": 198,
+            "chars": 198,
             "lines": 1,
-            "cl100kTokens": 119,
-            "o200kTokens": 126
+            "cl100kTokens": 39,
+            "o200kTokens": 41
           },
           "inputSchemaField": {
-            "utf8Bytes": 1679,
-            "chars": 1679,
+            "utf8Bytes": 1127,
+            "chars": 1127,
             "lines": 1,
-            "cl100kTokens": 374,
-            "o200kTokens": 391
+            "cl100kTokens": 237,
+            "o200kTokens": 249
           },
           "outputSchemaField": {
-            "utf8Bytes": 1345,
-            "chars": 1345,
+            "utf8Bytes": 911,
+            "chars": 911,
             "lines": 1,
-            "cl100kTokens": 295,
-            "o200kTokens": 323
+            "cl100kTokens": 198,
+            "o200kTokens": 219
           },
           "annotationsField": {
             "utf8Bytes": 101,
@@ -2815,11 +2815,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 3531,
-            "chars": 3531,
+            "utf8Bytes": 2289,
+            "chars": 2289,
             "lines": 1,
-            "cl100kTokens": 772,
-            "o200kTokens": 821
+            "cl100kTokens": 480,
+            "o200kTokens": 514
           },
           "nameField": {
             "utf8Bytes": 24,
@@ -2829,25 +2829,25 @@
             "o200kTokens": 6
           },
           "descriptionField": {
-            "utf8Bytes": 372,
-            "chars": 372,
+            "utf8Bytes": 143,
+            "chars": 143,
             "lines": 1,
-            "cl100kTokens": 92,
-            "o200kTokens": 96
+            "cl100kTokens": 27,
+            "o200kTokens": 30
           },
           "inputSchemaField": {
-            "utf8Bytes": 1592,
-            "chars": 1592,
+            "utf8Bytes": 1124,
+            "chars": 1124,
             "lines": 1,
-            "cl100kTokens": 341,
-            "o200kTokens": 359
+            "cl100kTokens": 237,
+            "o200kTokens": 249
           },
           "outputSchemaField": {
-            "utf8Bytes": 1340,
-            "chars": 1340,
+            "utf8Bytes": 795,
+            "chars": 795,
             "lines": 1,
-            "cl100kTokens": 291,
-            "o200kTokens": 320
+            "cl100kTokens": 169,
+            "o200kTokens": 190
           },
           "annotationsField": {
             "utf8Bytes": 100,
@@ -2869,11 +2869,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 4258,
-            "chars": 4258,
+            "utf8Bytes": 2778,
+            "chars": 2778,
             "lines": 1,
-            "cl100kTokens": 947,
-            "o200kTokens": 994
+            "cl100kTokens": 594,
+            "o200kTokens": 635
           },
           "nameField": {
             "utf8Bytes": 20,
@@ -2883,25 +2883,25 @@
             "o200kTokens": 6
           },
           "descriptionField": {
-            "utf8Bytes": 583,
-            "chars": 583,
+            "utf8Bytes": 260,
+            "chars": 260,
             "lines": 1,
-            "cl100kTokens": 128,
-            "o200kTokens": 129
+            "cl100kTokens": 54,
+            "o200kTokens": 55
           },
           "inputSchemaField": {
-            "utf8Bytes": 1987,
-            "chars": 1987,
+            "utf8Bytes": 1292,
+            "chars": 1292,
             "lines": 1,
-            "cl100kTokens": 448,
-            "o200kTokens": 465
+            "cl100kTokens": 273,
+            "o200kTokens": 288
           },
           "outputSchemaField": {
-            "utf8Bytes": 1473,
-            "chars": 1473,
+            "utf8Bytes": 1011,
+            "chars": 1011,
             "lines": 1,
-            "cl100kTokens": 325,
-            "o200kTokens": 355
+            "cl100kTokens": 221,
+            "o200kTokens": 247
           },
           "annotationsField": {
             "utf8Bytes": 96,
@@ -2923,11 +2923,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 2657,
-            "chars": 2657,
+            "utf8Bytes": 1723,
+            "chars": 1723,
             "lines": 1,
-            "cl100kTokens": 584,
-            "o200kTokens": 607
+            "cl100kTokens": 368,
+            "o200kTokens": 383
           },
           "nameField": {
             "utf8Bytes": 19,
@@ -2937,25 +2937,25 @@
             "o200kTokens": 6
           },
           "descriptionField": {
-            "utf8Bytes": 242,
-            "chars": 242,
+            "utf8Bytes": 166,
+            "chars": 166,
             "lines": 1,
-            "cl100kTokens": 47,
-            "o200kTokens": 47
+            "cl100kTokens": 27,
+            "o200kTokens": 27
           },
           "inputSchemaField": {
-            "utf8Bytes": 583,
-            "chars": 583,
+            "utf8Bytes": 398,
+            "chars": 398,
             "lines": 1,
-            "cl100kTokens": 133,
-            "o200kTokens": 138
+            "cl100kTokens": 85,
+            "o200kTokens": 89
           },
           "outputSchemaField": {
-            "utf8Bytes": 1620,
-            "chars": 1620,
+            "utf8Bytes": 947,
+            "chars": 947,
             "lines": 1,
-            "cl100kTokens": 358,
-            "o200kTokens": 377
+            "cl100kTokens": 210,
+            "o200kTokens": 222
           },
           "annotationsField": {
             "utf8Bytes": 95,
@@ -2977,11 +2977,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 3782,
-            "chars": 3782,
+            "utf8Bytes": 2457,
+            "chars": 2457,
             "lines": 1,
-            "cl100kTokens": 847,
-            "o200kTokens": 881
+            "cl100kTokens": 534,
+            "o200kTokens": 562
           },
           "nameField": {
             "utf8Bytes": 19,
@@ -2991,25 +2991,25 @@
             "o200kTokens": 5
           },
           "descriptionField": {
-            "utf8Bytes": 577,
-            "chars": 577,
+            "utf8Bytes": 282,
+            "chars": 282,
             "lines": 1,
-            "cl100kTokens": 130,
-            "o200kTokens": 130
+            "cl100kTokens": 63,
+            "o200kTokens": 63
           },
           "inputSchemaField": {
-            "utf8Bytes": 1734,
-            "chars": 1734,
+            "utf8Bytes": 1204,
+            "chars": 1204,
             "lines": 1,
-            "cl100kTokens": 380,
-            "o200kTokens": 392
+            "cl100kTokens": 252,
+            "o200kTokens": 265
           },
           "outputSchemaField": {
-            "utf8Bytes": 1260,
-            "chars": 1260,
+            "utf8Bytes": 760,
+            "chars": 760,
             "lines": 1,
-            "cl100kTokens": 292,
-            "o200kTokens": 315
+            "cl100kTokens": 174,
+            "o200kTokens": 190
           },
           "annotationsField": {
             "utf8Bytes": 94,
@@ -3031,11 +3031,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 3842,
-            "chars": 3842,
+            "utf8Bytes": 2202,
+            "chars": 2202,
             "lines": 1,
-            "cl100kTokens": 891,
-            "o200kTokens": 922
+            "cl100kTokens": 486,
+            "o200kTokens": 516
           },
           "nameField": {
             "utf8Bytes": 18,
@@ -3045,25 +3045,25 @@
             "o200kTokens": 5
           },
           "descriptionField": {
-            "utf8Bytes": 712,
-            "chars": 712,
+            "utf8Bytes": 264,
+            "chars": 264,
             "lines": 1,
-            "cl100kTokens": 165,
-            "o200kTokens": 164
+            "cl100kTokens": 58,
+            "o200kTokens": 58
           },
           "inputSchemaField": {
-            "utf8Bytes": 1947,
-            "chars": 1947,
+            "utf8Bytes": 1141,
+            "chars": 1141,
             "lines": 1,
-            "cl100kTokens": 448,
-            "o200kTokens": 463
+            "cl100kTokens": 246,
+            "o200kTokens": 262
           },
           "outputSchemaField": {
-            "utf8Bytes": 974,
-            "chars": 974,
+            "utf8Bytes": 588,
+            "chars": 588,
             "lines": 1,
-            "cl100kTokens": 232,
-            "o200kTokens": 250
+            "cl100kTokens": 137,
+            "o200kTokens": 152
           },
           "annotationsField": {
             "utf8Bytes": 94,
@@ -3085,11 +3085,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 1653,
-            "chars": 1653,
+            "utf8Bytes": 1409,
+            "chars": 1409,
             "lines": 1,
-            "cl100kTokens": 347,
-            "o200kTokens": 363
+            "cl100kTokens": 294,
+            "o200kTokens": 307
           },
           "nameField": {
             "utf8Bytes": 26,
@@ -3106,18 +3106,18 @@
             "o200kTokens": 54
           },
           "inputSchemaField": {
-            "utf8Bytes": 357,
-            "chars": 357,
+            "utf8Bytes": 340,
+            "chars": 340,
             "lines": 1,
-            "cl100kTokens": 74,
-            "o200kTokens": 79
+            "cl100kTokens": 71,
+            "o200kTokens": 76
           },
           "outputSchemaField": {
-            "utf8Bytes": 765,
-            "chars": 765,
+            "utf8Bytes": 538,
+            "chars": 538,
             "lines": 1,
-            "cl100kTokens": 171,
-            "o200kTokens": 183
+            "cl100kTokens": 121,
+            "o200kTokens": 130
           },
           "annotationsField": {
             "utf8Bytes": 102,
@@ -3139,11 +3139,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 4627,
-            "chars": 4627,
+            "utf8Bytes": 2902,
+            "chars": 2902,
             "lines": 1,
-            "cl100kTokens": 1027,
-            "o200kTokens": 1077
+            "cl100kTokens": 639,
+            "o200kTokens": 680
           },
           "nameField": {
             "utf8Bytes": 20,
@@ -3153,25 +3153,25 @@
             "o200kTokens": 6
           },
           "descriptionField": {
-            "utf8Bytes": 481,
-            "chars": 481,
+            "utf8Bytes": 233,
+            "chars": 233,
             "lines": 1,
-            "cl100kTokens": 98,
-            "o200kTokens": 97
+            "cl100kTokens": 52,
+            "o200kTokens": 52
           },
           "inputSchemaField": {
-            "utf8Bytes": 1146,
-            "chars": 1146,
+            "utf8Bytes": 742,
+            "chars": 742,
             "lines": 1,
-            "cl100kTokens": 259,
-            "o200kTokens": 269
+            "cl100kTokens": 161,
+            "o200kTokens": 171
           },
           "outputSchemaField": {
-            "utf8Bytes": 2785,
-            "chars": 2785,
+            "utf8Bytes": 1712,
+            "chars": 1712,
             "lines": 1,
-            "cl100kTokens": 623,
-            "o200kTokens": 664
+            "cl100kTokens": 379,
+            "o200kTokens": 410
           },
           "annotationsField": {
             "utf8Bytes": 96,
@@ -3193,11 +3193,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 3116,
-            "chars": 3116,
+            "utf8Bytes": 2232,
+            "chars": 2232,
             "lines": 1,
-            "cl100kTokens": 677,
-            "o200kTokens": 714
+            "cl100kTokens": 479,
+            "o200kTokens": 510
           },
           "nameField": {
             "utf8Bytes": 15,
@@ -3214,18 +3214,18 @@
             "o200kTokens": 50
           },
           "inputSchemaField": {
-            "utf8Bytes": 582,
-            "chars": 582,
+            "utf8Bytes": 402,
+            "chars": 402,
             "lines": 1,
-            "cl100kTokens": 130,
-            "o200kTokens": 137
+            "cl100kTokens": 84,
+            "o200kTokens": 91
           },
           "outputSchemaField": {
-            "utf8Bytes": 2064,
-            "chars": 2064,
+            "utf8Bytes": 1360,
+            "chars": 1360,
             "lines": 1,
-            "cl100kTokens": 452,
-            "o200kTokens": 483
+            "cl100kTokens": 300,
+            "o200kTokens": 325
           },
           "annotationsField": {
             "utf8Bytes": 91,
@@ -3247,11 +3247,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 7334,
-            "chars": 7334,
+            "utf8Bytes": 4822,
+            "chars": 4822,
             "lines": 1,
-            "cl100kTokens": 1617,
-            "o200kTokens": 1691
+            "cl100kTokens": 1050,
+            "o200kTokens": 1120
           },
           "nameField": {
             "utf8Bytes": 18,
@@ -3261,25 +3261,25 @@
             "o200kTokens": 5
           },
           "descriptionField": {
-            "utf8Bytes": 1136,
-            "chars": 1136,
+            "utf8Bytes": 395,
+            "chars": 395,
             "lines": 1,
-            "cl100kTokens": 238,
-            "o200kTokens": 238
+            "cl100kTokens": 81,
+            "o200kTokens": 81
           },
           "inputSchemaField": {
-            "utf8Bytes": 2503,
-            "chars": 2503,
+            "utf8Bytes": 1875,
+            "chars": 1875,
             "lines": 1,
-            "cl100kTokens": 541,
-            "o200kTokens": 570
+            "cl100kTokens": 389,
+            "o200kTokens": 409
           },
           "outputSchemaField": {
-            "utf8Bytes": 3486,
-            "chars": 3486,
+            "utf8Bytes": 2343,
+            "chars": 2343,
             "lines": 1,
-            "cl100kTokens": 793,
-            "o200kTokens": 839
+            "cl100kTokens": 535,
+            "o200kTokens": 585
           },
           "annotationsField": {
             "utf8Bytes": 94,
@@ -3301,11 +3301,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 4670,
-            "chars": 4670,
+            "utf8Bytes": 2818,
+            "chars": 2818,
             "lines": 1,
-            "cl100kTokens": 1032,
-            "o200kTokens": 1074
+            "cl100kTokens": 608,
+            "o200kTokens": 644
           },
           "nameField": {
             "utf8Bytes": 25,
@@ -3315,25 +3315,25 @@
             "o200kTokens": 7
           },
           "descriptionField": {
-            "utf8Bytes": 466,
-            "chars": 466,
+            "utf8Bytes": 251,
+            "chars": 251,
             "lines": 1,
-            "cl100kTokens": 100,
-            "o200kTokens": 101
+            "cl100kTokens": 51,
+            "o200kTokens": 53
           },
           "inputSchemaField": {
-            "utf8Bytes": 1559,
-            "chars": 1559,
+            "utf8Bytes": 827,
+            "chars": 827,
             "lines": 1,
-            "cl100kTokens": 344,
-            "o200kTokens": 354
+            "cl100kTokens": 176,
+            "o200kTokens": 183
           },
           "outputSchemaField": {
-            "utf8Bytes": 2415,
-            "chars": 2415,
+            "utf8Bytes": 1510,
+            "chars": 1510,
             "lines": 1,
-            "cl100kTokens": 539,
-            "o200kTokens": 571
+            "cl100kTokens": 332,
+            "o200kTokens": 360
           },
           "annotationsField": {
             "utf8Bytes": 101,
@@ -3355,11 +3355,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 2685,
-            "chars": 2685,
+            "utf8Bytes": 1864,
+            "chars": 1864,
             "lines": 1,
-            "cl100kTokens": 614,
-            "o200kTokens": 635
+            "cl100kTokens": 416,
+            "o200kTokens": 431
           },
           "nameField": {
             "utf8Bytes": 25,
@@ -3376,18 +3376,18 @@
             "o200kTokens": 41
           },
           "inputSchemaField": {
-            "utf8Bytes": 1111,
-            "chars": 1111,
+            "utf8Bytes": 780,
+            "chars": 780,
             "lines": 1,
-            "cl100kTokens": 254,
-            "o200kTokens": 262
+            "cl100kTokens": 165,
+            "o200kTokens": 175
           },
           "outputSchemaField": {
-            "utf8Bytes": 1142,
-            "chars": 1142,
+            "utf8Bytes": 652,
+            "chars": 652,
             "lines": 1,
-            "cl100kTokens": 268,
-            "o200kTokens": 282
+            "cl100kTokens": 159,
+            "o200kTokens": 165
           },
           "annotationsField": {
             "utf8Bytes": 101,
@@ -3409,11 +3409,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 2121,
-            "chars": 2121,
+            "utf8Bytes": 1513,
+            "chars": 1513,
             "lines": 1,
-            "cl100kTokens": 477,
-            "o200kTokens": 496
+            "cl100kTokens": 340,
+            "o200kTokens": 351
           },
           "nameField": {
             "utf8Bytes": 23,
@@ -3430,18 +3430,18 @@
             "o200kTokens": 35
           },
           "inputSchemaField": {
-            "utf8Bytes": 620,
-            "chars": 620,
+            "utf8Bytes": 493,
+            "chars": 493,
             "lines": 1,
-            "cl100kTokens": 131,
-            "o200kTokens": 138
+            "cl100kTokens": 101,
+            "o200kTokens": 108
           },
           "outputSchemaField": {
-            "utf8Bytes": 1106,
-            "chars": 1106,
+            "utf8Bytes": 625,
+            "chars": 625,
             "lines": 1,
-            "cl100kTokens": 260,
-            "o200kTokens": 273
+            "cl100kTokens": 153,
+            "o200kTokens": 158
           },
           "annotationsField": {
             "utf8Bytes": 99,
@@ -3461,13 +3461,13 @@
         {
           "name": "invoke_tool",
           "isCore": true,
-          "hasOutputSchema": true,
+          "hasOutputSchema": false,
           "totalJson": {
-            "utf8Bytes": 1205,
-            "chars": 1205,
+            "utf8Bytes": 646,
+            "chars": 646,
             "lines": 1,
-            "cl100kTokens": 300,
-            "o200kTokens": 309
+            "cl100kTokens": 150,
+            "o200kTokens": 153
           },
           "nameField": {
             "utf8Bytes": 13,
@@ -3477,25 +3477,25 @@
             "o200kTokens": 4
           },
           "descriptionField": {
-            "utf8Bytes": 365,
-            "chars": 365,
+            "utf8Bytes": 191,
+            "chars": 191,
             "lines": 1,
-            "cl100kTokens": 89,
-            "o200kTokens": 89
+            "cl100kTokens": 37,
+            "o200kTokens": 37
           },
           "inputSchemaField": {
-            "utf8Bytes": 342,
-            "chars": 342,
+            "utf8Bytes": 298,
+            "chars": 298,
             "lines": 1,
-            "cl100kTokens": 97,
-            "o200kTokens": 101
+            "cl100kTokens": 79,
+            "o200kTokens": 83
           },
           "outputSchemaField": {
-            "utf8Bytes": 325,
-            "chars": 325,
-            "lines": 1,
-            "cl100kTokens": 77,
-            "o200kTokens": 84
+            "utf8Bytes": 0,
+            "chars": 0,
+            "lines": 0,
+            "cl100kTokens": 0,
+            "o200kTokens": 0
           },
           "annotationsField": {
             "utf8Bytes": 68,
@@ -3515,13 +3515,13 @@
         {
           "name": "load_tools",
           "isCore": true,
-          "hasOutputSchema": true,
+          "hasOutputSchema": false,
           "totalJson": {
-            "utf8Bytes": 2154,
-            "chars": 2154,
+            "utf8Bytes": 733,
+            "chars": 733,
             "lines": 1,
-            "cl100kTokens": 502,
-            "o200kTokens": 518
+            "cl100kTokens": 196,
+            "o200kTokens": 199
           },
           "nameField": {
             "utf8Bytes": 12,
@@ -3531,25 +3531,25 @@
             "o200kTokens": 4
           },
           "descriptionField": {
-            "utf8Bytes": 759,
-            "chars": 759,
+            "utf8Bytes": 351,
+            "chars": 351,
             "lines": 1,
-            "cl100kTokens": 173,
-            "o200kTokens": 173
+            "cl100kTokens": 106,
+            "o200kTokens": 107
           },
           "inputSchemaField": {
-            "utf8Bytes": 216,
-            "chars": 216,
+            "utf8Bytes": 184,
+            "chars": 184,
             "lines": 1,
-            "cl100kTokens": 55,
-            "o200kTokens": 58
+            "cl100kTokens": 44,
+            "o200kTokens": 46
           },
           "outputSchemaField": {
-            "utf8Bytes": 965,
-            "chars": 965,
-            "lines": 1,
-            "cl100kTokens": 225,
-            "o200kTokens": 239
+            "utf8Bytes": 0,
+            "chars": 0,
+            "lines": 0,
+            "cl100kTokens": 0,
+            "o200kTokens": 0
           },
           "annotationsField": {
             "utf8Bytes": 111,
@@ -3571,11 +3571,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 1659,
-            "chars": 1659,
+            "utf8Bytes": 1096,
+            "chars": 1096,
             "lines": 1,
-            "cl100kTokens": 362,
-            "o200kTokens": 376
+            "cl100kTokens": 236,
+            "o200kTokens": 244
           },
           "nameField": {
             "utf8Bytes": 15,
@@ -3585,25 +3585,25 @@
             "o200kTokens": 5
           },
           "descriptionField": {
-            "utf8Bytes": 361,
-            "chars": 361,
+            "utf8Bytes": 201,
+            "chars": 201,
             "lines": 1,
-            "cl100kTokens": 77,
-            "o200kTokens": 78
+            "cl100kTokens": 40,
+            "o200kTokens": 41
           },
           "inputSchemaField": {
-            "utf8Bytes": 376,
-            "chars": 376,
+            "utf8Bytes": 283,
+            "chars": 283,
             "lines": 1,
-            "cl100kTokens": 77,
-            "o200kTokens": 81
+            "cl100kTokens": 58,
+            "o200kTokens": 61
           },
           "outputSchemaField": {
-            "utf8Bytes": 699,
-            "chars": 699,
+            "utf8Bytes": 389,
+            "chars": 389,
             "lines": 1,
-            "cl100kTokens": 158,
-            "o200kTokens": 168
+            "cl100kTokens": 88,
+            "o200kTokens": 93
           },
           "annotationsField": {
             "utf8Bytes": 114,
@@ -3625,11 +3625,11 @@
           "isCore": true,
           "hasOutputSchema": true,
           "totalJson": {
-            "utf8Bytes": 3097,
-            "chars": 3097,
+            "utf8Bytes": 2126,
+            "chars": 2126,
             "lines": 1,
-            "cl100kTokens": 669,
-            "o200kTokens": 703
+            "cl100kTokens": 449,
+            "o200kTokens": 471
           },
           "nameField": {
             "utf8Bytes": 16,
@@ -3639,25 +3639,25 @@
             "o200kTokens": 4
           },
           "descriptionField": {
-            "utf8Bytes": 399,
-            "chars": 399,
+            "utf8Bytes": 219,
+            "chars": 219,
             "lines": 1,
-            "cl100kTokens": 91,
-            "o200kTokens": 91
+            "cl100kTokens": 44,
+            "o200kTokens": 43
           },
           "inputSchemaField": {
-            "utf8Bytes": 1291,
-            "chars": 1291,
+            "utf8Bytes": 1008,
+            "chars": 1008,
             "lines": 1,
-            "cl100kTokens": 275,
-            "o200kTokens": 285
+            "cl100kTokens": 215,
+            "o200kTokens": 222
           },
           "outputSchemaField": {
-            "utf8Bytes": 1204,
-            "chars": 1204,
+            "utf8Bytes": 696,
+            "chars": 696,
             "lines": 1,
-            "cl100kTokens": 260,
-            "o200kTokens": 285
+            "cl100kTokens": 148,
+            "o200kTokens": 165
           },
           "annotationsField": {
             "utf8Bytes": 92,
@@ -3677,14 +3677,14 @@
       ]
     },
     "coreVsFullSavings": {
-      "utf8Bytes": 22557,
-      "chars": 22557,
+      "utf8Bytes": 18365,
+      "chars": 18365,
       "lines": 0,
-      "cl100kTokens": 4833,
-      "o200kTokens": 4971
+      "cl100kTokens": 3833,
+      "o200kTokens": 3972
     },
-    "coreVsFullCl100kReductionPct": 21.9,
-    "coreVsFullO200kReductionPct": 21.6,
+    "coreVsFullCl100kReductionPct": 26.1,
+    "coreVsFullO200kReductionPct": 25.7,
     "onDemandGroups": [
       {
         "group": "frameworks",
@@ -3697,32 +3697,32 @@
           "find_handlers"
         ],
         "loadToolsResponseText": {
-          "utf8Bytes": 9862,
-          "chars": 9862,
+          "utf8Bytes": 6285,
+          "chars": 6285,
           "lines": 1,
-          "cl100kTokens": 2182,
-          "o200kTokens": 2252
+          "cl100kTokens": 1307,
+          "o200kTokens": 1361
         },
         "loadToolsWireResult": {
-          "utf8Bytes": 23614,
-          "chars": 23614,
+          "utf8Bytes": 10084,
+          "chars": 10084,
           "lines": 1,
-          "cl100kTokens": 6855,
-          "o200kTokens": 6936
+          "cl100kTokens": 3721,
+          "o200kTokens": 3730
         },
         "toolsListAfterLoad": {
-          "utf8Bytes": 87685,
-          "chars": 87685,
+          "utf8Bytes": 56532,
+          "chars": 56532,
           "lines": 1,
-          "cl100kTokens": 19511,
-          "o200kTokens": 20372
+          "cl100kTokens": 12246,
+          "o200kTokens": 12907
         },
         "toolsListDelta": {
-          "utf8Bytes": 10140,
-          "chars": 10140,
+          "utf8Bytes": 6563,
+          "chars": 6563,
           "lines": 0,
-          "cl100kTokens": 2245,
-          "o200kTokens": 2317
+          "cl100kTokens": 1370,
+          "o200kTokens": 1426
         },
         "listChangedNotificationReceived": true
       },
@@ -3738,32 +3738,32 @@
           "find_deps_json_dependencies"
         ],
         "loadToolsResponseText": {
-          "utf8Bytes": 5076,
-          "chars": 5076,
+          "utf8Bytes": 3795,
+          "chars": 3795,
           "lines": 1,
-          "cl100kTokens": 1074,
-          "o200kTokens": 1105
+          "cl100kTokens": 789,
+          "o200kTokens": 819
         },
         "loadToolsWireResult": {
-          "utf8Bytes": 12011,
-          "chars": 12011,
+          "utf8Bytes": 5616,
+          "chars": 5616,
           "lines": 1,
-          "cl100kTokens": 3309,
-          "o200kTokens": 3353
+          "cl100kTokens": 1936,
+          "o200kTokens": 1944
         },
         "toolsListAfterLoad": {
-          "utf8Bytes": 83089,
-          "chars": 83089,
+          "utf8Bytes": 54232,
+          "chars": 54232,
           "lines": 1,
-          "cl100kTokens": 18444,
-          "o200kTokens": 19260
+          "cl100kTokens": 11769,
+          "o200kTokens": 12400
         },
         "toolsListDelta": {
-          "utf8Bytes": 5544,
-          "chars": 5544,
+          "utf8Bytes": 4263,
+          "chars": 4263,
           "lines": 0,
-          "cl100kTokens": 1178,
-          "o200kTokens": 1205
+          "cl100kTokens": 893,
+          "o200kTokens": 919
         },
         "listChangedNotificationReceived": true
       },
@@ -3780,32 +3780,32 @@
           "get_parameter_attributes"
         ],
         "loadToolsResponseText": {
-          "utf8Bytes": 5584,
-          "chars": 5584,
+          "utf8Bytes": 4667,
+          "chars": 4667,
           "lines": 1,
-          "cl100kTokens": 1160,
-          "o200kTokens": 1210
+          "cl100kTokens": 955,
+          "o200kTokens": 1005
         },
         "loadToolsWireResult": {
-          "utf8Bytes": 13919,
-          "chars": 13919,
+          "utf8Bytes": 7397,
+          "chars": 7397,
           "lines": 1,
-          "cl100kTokens": 4056,
-          "o200kTokens": 4123
+          "cl100kTokens": 2682,
+          "o200kTokens": 2698
         },
         "toolsListAfterLoad": {
-          "utf8Bytes": 83711,
-          "chars": 83711,
+          "utf8Bytes": 55218,
+          "chars": 55218,
           "lines": 1,
-          "cl100kTokens": 18555,
-          "o200kTokens": 19392
+          "cl100kTokens": 11960,
+          "o200kTokens": 12613
         },
         "toolsListDelta": {
-          "utf8Bytes": 6166,
-          "chars": 6166,
+          "utf8Bytes": 5249,
+          "chars": 5249,
           "lines": 0,
-          "cl100kTokens": 1289,
-          "o200kTokens": 1337
+          "cl100kTokens": 1084,
+          "o200kTokens": 1132
         },
         "listChangedNotificationReceived": true
       },
@@ -3817,32 +3817,32 @@
           "decompile_type"
         ],
         "loadToolsResponseText": {
-          "utf8Bytes": 1688,
-          "chars": 1688,
+          "utf8Bytes": 1291,
+          "chars": 1291,
           "lines": 1,
-          "cl100kTokens": 372,
-          "o200kTokens": 382
+          "cl100kTokens": 281,
+          "o200kTokens": 290
         },
         "loadToolsWireResult": {
-          "utf8Bytes": 4179,
-          "chars": 4179,
+          "utf8Bytes": 2070,
+          "chars": 2070,
           "lines": 1,
-          "cl100kTokens": 1235,
-          "o200kTokens": 1248
+          "cl100kTokens": 764,
+          "o200kTokens": 766
         },
         "toolsListAfterLoad": {
-          "utf8Bytes": 79089,
-          "chars": 79089,
+          "utf8Bytes": 51116,
+          "chars": 51116,
           "lines": 1,
-          "cl100kTokens": 17607,
-          "o200kTokens": 18404
+          "cl100kTokens": 11126,
+          "o200kTokens": 11738
         },
         "toolsListDelta": {
-          "utf8Bytes": 1544,
-          "chars": 1544,
+          "utf8Bytes": 1147,
+          "chars": 1147,
           "lines": 0,
-          "cl100kTokens": 341,
-          "o200kTokens": 349
+          "cl100kTokens": 250,
+          "o200kTokens": 257
         },
         "listChangedNotificationReceived": true
       },
@@ -3862,18 +3862,18 @@
           "o200kTokens": 589
         },
         "loadToolsWireResult": {
-          "utf8Bytes": 6121,
-          "chars": 6121,
+          "utf8Bytes": 3592,
+          "chars": 3592,
           "lines": 1,
-          "cl100kTokens": 1843,
-          "o200kTokens": 1849
+          "cl100kTokens": 1260,
+          "o200kTokens": 1257
         },
         "toolsListAfterLoad": {
-          "utf8Bytes": 80069,
-          "chars": 80069,
+          "utf8Bytes": 52493,
+          "chars": 52493,
           "lines": 1,
-          "cl100kTokens": 17848,
-          "o200kTokens": 18645
+          "cl100kTokens": 11458,
+          "o200kTokens": 12071
         },
         "toolsListDelta": {
           "utf8Bytes": 2524,
@@ -3887,142 +3887,105 @@
     ],
     "topDescriptionOutliers": [
       {
-        "toolName": "get_type_members",
-        "isCore": true,
-        "metrics": {
-          "utf8Bytes": 1136,
-          "chars": 1136,
-          "lines": 1,
-          "cl100kTokens": 238,
-          "o200kTokens": 238
-        },
-        "shareOfFieldTotalCl100kPct": 6.6
-      },
-      {
         "toolName": "load_tools",
         "isCore": true,
         "metrics": {
-          "utf8Bytes": 759,
-          "chars": 759,
+          "utf8Bytes": 351,
+          "chars": 351,
           "lines": 1,
-          "cl100kTokens": 173,
-          "o200kTokens": 173
+          "cl100kTokens": 106,
+          "o200kTokens": 107
         },
-        "shareOfFieldTotalCl100kPct": 4.8
+        "shareOfFieldTotalCl100kPct": 5.8
       },
       {
-        "toolName": "compare_api_surface",
+        "toolName": "get_type_members",
         "isCore": true,
         "metrics": {
-          "utf8Bytes": 764,
-          "chars": 764,
+          "utf8Bytes": 395,
+          "chars": 395,
           "lines": 1,
-          "cl100kTokens": 165,
-          "o200kTokens": 166
+          "cl100kTokens": 81,
+          "o200kTokens": 81
         },
-        "shareOfFieldTotalCl100kPct": 4.6
+        "shareOfFieldTotalCl100kPct": 4.5
+      },
+      {
+        "toolName": "analyze_project",
+        "isCore": false,
+        "group": "project",
+        "metrics": {
+          "utf8Bytes": 264,
+          "chars": 264,
+          "lines": 1,
+          "cl100kTokens": 63,
+          "o200kTokens": 61
+        },
+        "shareOfFieldTotalCl100kPct": 3.5
+      },
+      {
+        "toolName": "get_member_source",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 282,
+          "chars": 282,
+          "lines": 1,
+          "cl100kTokens": 63,
+          "o200kTokens": 63
+        },
+        "shareOfFieldTotalCl100kPct": 3.5
       },
       {
         "toolName": "get_method_calls",
         "isCore": true,
         "metrics": {
-          "utf8Bytes": 712,
-          "chars": 712,
+          "utf8Bytes": 264,
+          "chars": 264,
           "lines": 1,
-          "cl100kTokens": 165,
-          "o200kTokens": 164
+          "cl100kTokens": 58,
+          "o200kTokens": 58
         },
-        "shareOfFieldTotalCl100kPct": 4.6
-      },
-      {
-        "toolName": "find_handlers",
-        "isCore": false,
-        "group": "frameworks",
-        "metrics": {
-          "utf8Bytes": 594,
-          "chars": 594,
-          "lines": 1,
-          "cl100kTokens": 163,
-          "o200kTokens": 163
-        },
-        "shareOfFieldTotalCl100kPct": 4.6
-      },
-      {
-        "toolName": "find_extension_methods_for",
-        "isCore": true,
-        "metrics": {
-          "utf8Bytes": 680,
-          "chars": 680,
-          "lines": 1,
-          "cl100kTokens": 155,
-          "o200kTokens": 160
-        },
-        "shareOfFieldTotalCl100kPct": 4.3
+        "shareOfFieldTotalCl100kPct": 3.2
       },
       {
         "toolName": "find_service_registrations",
         "isCore": false,
         "group": "frameworks",
         "metrics": {
-          "utf8Bytes": 760,
-          "chars": 760,
+          "utf8Bytes": 293,
+          "chars": 293,
           "lines": 1,
-          "cl100kTokens": 149,
-          "o200kTokens": 149
+          "cl100kTokens": 56,
+          "o200kTokens": 57
         },
-        "shareOfFieldTotalCl100kPct": 4.2
+        "shareOfFieldTotalCl100kPct": 3.1
       },
       {
-        "toolName": "get_package_graph",
-        "isCore": false,
-        "group": "project",
-        "metrics": {
-          "utf8Bytes": 652,
-          "chars": 652,
-          "lines": 1,
-          "cl100kTokens": 140,
-          "o200kTokens": 140
-        },
-        "shareOfFieldTotalCl100kPct": 3.9
-      }
-    ],
-    "topInputSchemaOutliers": [
-      {
-        "toolName": "get_type_members",
+        "toolName": "compare_api_surface",
         "isCore": true,
         "metrics": {
-          "utf8Bytes": 2503,
-          "chars": 2503,
+          "utf8Bytes": 267,
+          "chars": 267,
           "lines": 1,
-          "cl100kTokens": 541,
-          "o200kTokens": 570
+          "cl100kTokens": 54,
+          "o200kTokens": 55
         },
-        "shareOfFieldTotalCl100kPct": 5.6
+        "shareOfFieldTotalCl100kPct": 3
       },
       {
         "toolName": "find_references_to",
         "isCore": true,
         "metrics": {
-          "utf8Bytes": 1987,
-          "chars": 1987,
+          "utf8Bytes": 260,
+          "chars": 260,
           "lines": 1,
-          "cl100kTokens": 448,
-          "o200kTokens": 465
+          "cl100kTokens": 54,
+          "o200kTokens": 55
         },
-        "shareOfFieldTotalCl100kPct": 4.6
-      },
-      {
-        "toolName": "get_method_calls",
-        "isCore": true,
-        "metrics": {
-          "utf8Bytes": 1947,
-          "chars": 1947,
-          "lines": 1,
-          "cl100kTokens": 448,
-          "o200kTokens": 463
-        },
-        "shareOfFieldTotalCl100kPct": 4.6
-      },
+        "shareOfFieldTotalCl100kPct": 3
+      }
+    ],
+    "topInputSchemaOutliers": [
       {
         "toolName": "update_runtime_options",
         "isCore": false,
@@ -4034,58 +3997,94 @@
           "cl100kTokens": 426,
           "o200kTokens": 434
         },
-        "shareOfFieldTotalCl100kPct": 4.4
+        "shareOfFieldTotalCl100kPct": 6.3
+      },
+      {
+        "toolName": "get_type_members",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 1875,
+          "chars": 1875,
+          "lines": 1,
+          "cl100kTokens": 389,
+          "o200kTokens": 409
+        },
+        "shareOfFieldTotalCl100kPct": 5.8
+      },
+      {
+        "toolName": "find_references_to",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 1292,
+          "chars": 1292,
+          "lines": 1,
+          "cl100kTokens": 273,
+          "o200kTokens": 288
+        },
+        "shareOfFieldTotalCl100kPct": 4.1
       },
       {
         "toolName": "find_service_registrations",
         "isCore": false,
         "group": "frameworks",
         "metrics": {
-          "utf8Bytes": 1875,
-          "chars": 1875,
+          "utf8Bytes": 1283,
+          "chars": 1283,
           "lines": 1,
-          "cl100kTokens": 415,
-          "o200kTokens": 433
+          "cl100kTokens": 268,
+          "o200kTokens": 282
         },
-        "shareOfFieldTotalCl100kPct": 4.3
+        "shareOfFieldTotalCl100kPct": 4
       },
       {
         "toolName": "find_handlers",
         "isCore": false,
         "group": "frameworks",
         "metrics": {
-          "utf8Bytes": 1783,
-          "chars": 1783,
+          "utf8Bytes": 1260,
+          "chars": 1260,
           "lines": 1,
-          "cl100kTokens": 408,
-          "o200kTokens": 424
+          "cl100kTokens": 265,
+          "o200kTokens": 276
         },
-        "shareOfFieldTotalCl100kPct": 4.2
+        "shareOfFieldTotalCl100kPct": 3.9
       },
       {
-        "toolName": "get_package_graph",
+        "toolName": "find_ef_entities",
         "isCore": false,
-        "group": "project",
+        "group": "frameworks",
         "metrics": {
-          "utf8Bytes": 1712,
-          "chars": 1712,
+          "utf8Bytes": 1239,
+          "chars": 1239,
           "lines": 1,
-          "cl100kTokens": 389,
-          "o200kTokens": 399
+          "cl100kTokens": 261,
+          "o200kTokens": 273
         },
-        "shareOfFieldTotalCl100kPct": 4
+        "shareOfFieldTotalCl100kPct": 3.9
       },
       {
         "toolName": "decompile_member",
         "isCore": true,
         "metrics": {
-          "utf8Bytes": 1734,
-          "chars": 1734,
+          "utf8Bytes": 1204,
+          "chars": 1204,
           "lines": 1,
-          "cl100kTokens": 380,
-          "o200kTokens": 392
+          "cl100kTokens": 252,
+          "o200kTokens": 265
         },
-        "shareOfFieldTotalCl100kPct": 3.9
+        "shareOfFieldTotalCl100kPct": 3.8
+      },
+      {
+        "toolName": "get_member_source",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 1204,
+          "chars": 1204,
+          "lines": 1,
+          "cl100kTokens": 252,
+          "o200kTokens": 265
+        },
+        "shareOfFieldTotalCl100kPct": 3.8
       }
     ],
     "topOutputSchemaOutliers": [
@@ -4093,97 +4092,97 @@
         "toolName": "get_type_members",
         "isCore": true,
         "metrics": {
-          "utf8Bytes": 3486,
-          "chars": 3486,
+          "utf8Bytes": 2343,
+          "chars": 2343,
           "lines": 1,
-          "cl100kTokens": 793,
-          "o200kTokens": 839
+          "cl100kTokens": 535,
+          "o200kTokens": 585
         },
-        "shareOfFieldTotalCl100kPct": 10.2
+        "shareOfFieldTotalCl100kPct": 11.6
       },
       {
         "toolName": "compare_api_surface",
         "isCore": true,
         "metrics": {
-          "utf8Bytes": 2970,
-          "chars": 2970,
+          "utf8Bytes": 1699,
+          "chars": 1699,
           "lines": 1,
-          "cl100kTokens": 652,
-          "o200kTokens": 691
+          "cl100kTokens": 380,
+          "o200kTokens": 410
         },
-        "shareOfFieldTotalCl100kPct": 8.4
+        "shareOfFieldTotalCl100kPct": 8.2
       },
       {
         "toolName": "get_type_hierarchy",
         "isCore": true,
         "metrics": {
-          "utf8Bytes": 2785,
-          "chars": 2785,
+          "utf8Bytes": 1712,
+          "chars": 1712,
           "lines": 1,
-          "cl100kTokens": 623,
-          "o200kTokens": 664
+          "cl100kTokens": 379,
+          "o200kTokens": 410
         },
-        "shareOfFieldTotalCl100kPct": 8
+        "shareOfFieldTotalCl100kPct": 8.2
       },
       {
         "toolName": "get_types_from_assembly",
         "isCore": true,
         "metrics": {
-          "utf8Bytes": 2415,
-          "chars": 2415,
+          "utf8Bytes": 1510,
+          "chars": 1510,
           "lines": 1,
-          "cl100kTokens": 539,
-          "o200kTokens": 571
+          "cl100kTokens": 332,
+          "o200kTokens": 360
         },
-        "shareOfFieldTotalCl100kPct": 6.9
+        "shareOfFieldTotalCl100kPct": 7.2
       },
       {
         "toolName": "analyze_method",
         "isCore": true,
         "metrics": {
-          "utf8Bytes": 2215,
-          "chars": 2215,
+          "utf8Bytes": 1329,
+          "chars": 1329,
           "lines": 1,
-          "cl100kTokens": 492,
-          "o200kTokens": 532
+          "cl100kTokens": 301,
+          "o200kTokens": 333
         },
-        "shareOfFieldTotalCl100kPct": 6.3
+        "shareOfFieldTotalCl100kPct": 6.5
       },
       {
         "toolName": "get_type_info",
         "isCore": true,
         "metrics": {
-          "utf8Bytes": 2064,
-          "chars": 2064,
+          "utf8Bytes": 1360,
+          "chars": 1360,
           "lines": 1,
-          "cl100kTokens": 452,
-          "o200kTokens": 483
+          "cl100kTokens": 300,
+          "o200kTokens": 325
         },
-        "shareOfFieldTotalCl100kPct": 5.8
-      },
-      {
-        "toolName": "get_assembly_info",
-        "isCore": true,
-        "metrics": {
-          "utf8Bytes": 1620,
-          "chars": 1620,
-          "lines": 1,
-          "cl100kTokens": 358,
-          "o200kTokens": 377
-        },
-        "shareOfFieldTotalCl100kPct": 4.6
+        "shareOfFieldTotalCl100kPct": 6.5
       },
       {
         "toolName": "find_references_to",
         "isCore": true,
         "metrics": {
-          "utf8Bytes": 1473,
-          "chars": 1473,
+          "utf8Bytes": 1011,
+          "chars": 1011,
           "lines": 1,
-          "cl100kTokens": 325,
-          "o200kTokens": 355
+          "cl100kTokens": 221,
+          "o200kTokens": 247
         },
-        "shareOfFieldTotalCl100kPct": 4.2
+        "shareOfFieldTotalCl100kPct": 4.8
+      },
+      {
+        "toolName": "get_assembly_info",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 947,
+          "chars": 947,
+          "lines": 1,
+          "cl100kTokens": 210,
+          "o200kTokens": 222
+        },
+        "shareOfFieldTotalCl100kPct": 4.5
       }
     ],
     "equivalence": {
@@ -4198,10 +4197,10 @@
       },
       "tokensPerCSharpLineCl100k": 9.22,
       "tokensPerCSharpLineO200k": 9.51,
-      "fullUpfrontEquivalentCSharpLinesCl100k": 2561,
-      "coreUpfrontEquivalentCSharpLinesCl100k": 2037,
-      "fullUpfrontEquivalentCSharpLinesO200k": 2586,
-      "coreUpfrontEquivalentCSharpLinesO200k": 2063,
+      "fullUpfrontEquivalentCSharpLinesCl100k": 1721,
+      "coreUpfrontEquivalentCSharpLinesCl100k": 1305,
+      "fullUpfrontEquivalentCSharpLinesO200k": 1750,
+      "coreUpfrontEquivalentCSharpLinesO200k": 1332,
       "decompiledReferenceType": "Sherlock.MCP.Runtime.MemberAnalysisService",
       "decompiledReferenceLines": 1131,
       "decompiledReferenceMetrics": {
@@ -4211,8 +4210,8 @@
         "cl100kTokens": 9196,
         "o200kTokens": 9445
       },
-      "fullUpfrontDecompiledClassMultipleCl100k": 2.57,
-      "coreUpfrontDecompiledClassMultipleCl100k": 2.04
+      "fullUpfrontDecompiledClassMultipleCl100k": 1.73,
+      "coreUpfrontDecompiledClassMultipleCl100k": 1.31
     }
   },
   "payloadEfficiency": {
@@ -4274,14 +4273,14 @@
           "utf8Bytes": 6034,
           "chars": 6034,
           "lines": 1,
-          "cl100kTokens": 1352,
+          "cl100kTokens": 1350,
           "o200kTokens": 1401
         },
         "optimizedWireResult": {
           "utf8Bytes": 34144,
           "chars": 34144,
           "lines": 1,
-          "cl100kTokens": 10445,
+          "cl100kTokens": 10391,
           "o200kTokens": 10693
         },
         "baselineLabel": "projection=\u0027full\u0027",
@@ -4289,19 +4288,19 @@
           "utf8Bytes": 38163,
           "chars": 38163,
           "lines": 1,
-          "cl100kTokens": 8237,
+          "cl100kTokens": 8235,
           "o200kTokens": 8427
         },
         "baselineWireResult": {
           "utf8Bytes": 112784,
           "chars": 112784,
           "lines": 1,
-          "cl100kTokens": 32805,
+          "cl100kTokens": 32751,
           "o200kTokens": 33315
         },
         "cl100kSavingsPct": 83.6,
         "o200kSavingsPct": 83.4,
-        "cl100kCompressionRatio": 6.09,
+        "cl100kCompressionRatio": 6.1,
         "o200kCompressionRatio": 6.01
       },
       {
@@ -4547,14 +4546,14 @@
           "utf8Bytes": 1880,
           "chars": 1880,
           "lines": 1,
-          "cl100kTokens": 422,
+          "cl100kTokens": 421,
           "o200kTokens": 437
         },
         "optimizedWireResult": {
           "utf8Bytes": 7144,
           "chars": 7144,
           "lines": 1,
-          "cl100kTokens": 2148,
+          "cl100kTokens": 2140,
           "o200kTokens": 2196
         },
         "baselineLabel": "projection=\u0027full\u0027",
@@ -4562,19 +4561,19 @@
           "utf8Bytes": 6211,
           "chars": 6211,
           "lines": 1,
-          "cl100kTokens": 1407,
+          "cl100kTokens": 1397,
           "o200kTokens": 1460
         },
         "baselineWireResult": {
           "utf8Bytes": 16350,
           "chars": 16350,
           "lines": 1,
-          "cl100kTokens": 4455,
+          "cl100kTokens": 4429,
           "o200kTokens": 4561
         },
-        "cl100kSavingsPct": 70,
+        "cl100kSavingsPct": 69.9,
         "o200kSavingsPct": 70.1,
-        "cl100kCompressionRatio": 3.33,
+        "cl100kCompressionRatio": 3.32,
         "o200kCompressionRatio": 3.34
       },
       {
@@ -4627,14 +4626,14 @@
           "utf8Bytes": 1305,
           "chars": 1305,
           "lines": 1,
-          "cl100kTokens": 317,
+          "cl100kTokens": 316,
           "o200kTokens": 330
         },
         "optimizedWireResult": {
           "utf8Bytes": 2995,
           "chars": 2995,
           "lines": 1,
-          "cl100kTokens": 846,
+          "cl100kTokens": 844,
           "o200kTokens": 871
         },
         "baselineLabel": "Full MemberAnalysisService.cs",
@@ -4647,7 +4646,7 @@
         },
         "cl100kSavingsPct": 95.9,
         "o200kSavingsPct": 95.9,
-        "cl100kCompressionRatio": 24.56,
+        "cl100kCompressionRatio": 24.63,
         "o200kCompressionRatio": 24.31,
         "notes": "Zero-dependency CSharpMemberScanner slice from 844-line file"
       },
@@ -4660,14 +4659,14 @@
           "utf8Bytes": 823,
           "chars": 823,
           "lines": 1,
-          "cl100kTokens": 227,
+          "cl100kTokens": 226,
           "o200kTokens": 232
         },
         "optimizedWireResult": {
           "utf8Bytes": 2030,
           "chars": 2030,
           "lines": 1,
-          "cl100kTokens": 665,
+          "cl100kTokens": 663,
           "o200kTokens": 674
         },
         "baselineLabel": "Full CSharpMemberScanner.cs",
@@ -4680,7 +4679,7 @@
         },
         "cl100kSavingsPct": 97.4,
         "o200kSavingsPct": 97.3,
-        "cl100kCompressionRatio": 38.48,
+        "cl100kCompressionRatio": 38.65,
         "o200kCompressionRatio": 37.62,
         "notes": "Zero-dependency CSharpMemberScanner slice from 1304-line file"
       },
@@ -4862,7 +4861,7 @@
       }
     ],
     "handleSavings": {
-      "sampleHandle": "asm_e36d5441b7b9",
+      "sampleHandle": "asm_a86dc32583c6",
       "sampleAssemblyPath": "/workspace/contoso-platform/src/Contoso.Orders.Api/bin/Release/net10.0/Contoso.Orders.Api.dll",
       "additionalAssemblyCount": 3,
       "openAssemblyCallArguments": {
@@ -4876,8 +4875,8 @@
         "utf8Bytes": 645,
         "chars": 645,
         "lines": 1,
-        "cl100kTokens": 171,
-        "o200kTokens": 183
+        "cl100kTokens": 169,
+        "o200kTokens": 181
       },
       "perCallRawPathArguments": {
         "utf8Bytes": 531,
@@ -4890,8 +4889,8 @@
         "utf8Bytes": 97,
         "chars": 97,
         "lines": 1,
-        "cl100kTokens": 28,
-        "o200kTokens": 30
+        "cl100kTokens": 26,
+        "o200kTokens": 28
       },
       "breakEvenCallsCl100k": 3,
       "breakEvenCallsO200k": 3,
@@ -4909,20 +4908,20 @@
             "utf8Bytes": 485,
             "chars": 485,
             "lines": 5,
-            "cl100kTokens": 140,
-            "o200kTokens": 150
+            "cl100kTokens": 130,
+            "o200kTokens": 140
           },
           "handleCumulativeIncludingOpenResponse": {
             "utf8Bytes": 1601,
             "chars": 1601,
             "lines": 7,
-            "cl100kTokens": 422,
-            "o200kTokens": 456
+            "cl100kTokens": 410,
+            "o200kTokens": 444
           },
-          "argumentOnlyCl100kSavingsPct": 77.4,
-          "argumentOnlyO200kSavingsPct": 78.3,
-          "netIncludingOpenCl100kSavingsPct": 31.9,
-          "netIncludingOpenO200kSavingsPct": 33.9
+          "argumentOnlyCl100kSavingsPct": 79,
+          "argumentOnlyO200kSavingsPct": 79.7,
+          "netIncludingOpenCl100kSavingsPct": 33.9,
+          "netIncludingOpenO200kSavingsPct": 35.7
         },
         {
           "callCount": 10,
@@ -4937,20 +4936,20 @@
             "utf8Bytes": 970,
             "chars": 970,
             "lines": 10,
-            "cl100kTokens": 280,
-            "o200kTokens": 300
+            "cl100kTokens": 260,
+            "o200kTokens": 280
           },
           "handleCumulativeIncludingOpenResponse": {
             "utf8Bytes": 2086,
             "chars": 2086,
             "lines": 12,
-            "cl100kTokens": 562,
-            "o200kTokens": 606
+            "cl100kTokens": 540,
+            "o200kTokens": 584
           },
-          "argumentOnlyCl100kSavingsPct": 77.4,
-          "argumentOnlyO200kSavingsPct": 78.3,
-          "netIncludingOpenCl100kSavingsPct": 54.7,
-          "netIncludingOpenO200kSavingsPct": 56.1
+          "argumentOnlyCl100kSavingsPct": 79,
+          "argumentOnlyO200kSavingsPct": 79.7,
+          "netIncludingOpenCl100kSavingsPct": 56.5,
+          "netIncludingOpenO200kSavingsPct": 57.7
         },
         {
           "callCount": 20,
@@ -4965,20 +4964,20 @@
             "utf8Bytes": 1940,
             "chars": 1940,
             "lines": 20,
-            "cl100kTokens": 560,
-            "o200kTokens": 600
+            "cl100kTokens": 520,
+            "o200kTokens": 560
           },
           "handleCumulativeIncludingOpenResponse": {
             "utf8Bytes": 3056,
             "chars": 3056,
             "lines": 22,
-            "cl100kTokens": 842,
-            "o200kTokens": 906
+            "cl100kTokens": 800,
+            "o200kTokens": 864
           },
-          "argumentOnlyCl100kSavingsPct": 77.4,
-          "argumentOnlyO200kSavingsPct": 78.3,
-          "netIncludingOpenCl100kSavingsPct": 66,
-          "netIncludingOpenO200kSavingsPct": 67.2
+          "argumentOnlyCl100kSavingsPct": 79,
+          "argumentOnlyO200kSavingsPct": 79.7,
+          "netIncludingOpenCl100kSavingsPct": 67.7,
+          "netIncludingOpenO200kSavingsPct": 68.7
         }
       ]
     },
@@ -5149,40 +5148,40 @@
     "fullProfileStartup": {
       "profile": "full",
       "runs": 5,
-      "minMs": 326.3,
-      "medianMs": 327.9,
-      "p95Ms": 330.5,
-      "maxMs": 330.9,
+      "minMs": 331,
+      "medianMs": 333.9,
+      "p95Ms": 338.5,
+      "maxMs": 339.5,
       "samplesMs": [
-        330.9,
-        328.9,
-        326.3,
-        327.9,
-        327.9
+        339.5,
+        331,
+        333.9,
+        334.7,
+        332.5
       ]
     },
     "coreProfileStartup": {
       "profile": "core",
       "runs": 5,
-      "minMs": 325,
-      "medianMs": 326.7,
-      "p95Ms": 327.9,
-      "maxMs": 328,
+      "minMs": 332.7,
+      "medianMs": 334.6,
+      "p95Ms": 334.9,
+      "maxMs": 335,
       "samplesMs": [
-        325,
-        327.7,
-        326.6,
-        326.7,
-        328
+        333.4,
+        334.7,
+        332.7,
+        334.6,
+        335
       ]
     },
     "binaryFootprint": {
       "serverOutputDirectory": "src/server/bin/Release/net10.0",
       "outputAssemblyCount": 42,
-      "serverDllBytes": 664064,
+      "serverDllBytes": 647168,
       "runtimeDllBytes": 910848,
-      "totalOutputDllBytes": 10190320,
-      "nupkgBytes": 8010367,
+      "totalOutputDllBytes": 10173424,
+      "nupkgBytes": 8006864,
       "nupkgFileName": "Sherlock.MCP.Server.linux-x64.4.0.1.nupkg",
       "roslynReferencedByServer": false,
       "roslynReferencedByRuntime": false,
@@ -5201,304 +5200,289 @@
         "typeName": "DecompilationBenchmarks",
         "method": "CachedTypeSystem",
         "parameters": "Corpus=nuget",
-        "meanNanoseconds": 531900.51,
-        "medianNanoseconds": 530761.35,
-        "stdDevNanoseconds": 29896.32,
+        "meanNanoseconds": 531817.38,
+        "medianNanoseconds": 531416.52,
+        "stdDevNanoseconds": 25204.04,
         "allocatedBytes": 360840
       },
       {
         "typeName": "DecompilationBenchmarks",
         "method": "CachedTypeSystem",
         "parameters": "Corpus=small",
-        "meanNanoseconds": 994303.88,
-        "medianNanoseconds": 1001103.29,
-        "stdDevNanoseconds": 53180.85,
-        "allocatedBytes": 525487
+        "meanNanoseconds": 2057930.7,
+        "medianNanoseconds": 1632212.55,
+        "stdDevNanoseconds": 996004.72,
+        "allocatedBytes": 521480
       },
       {
         "typeName": "DecompilationColdBenchmarks",
         "method": "UncachedTypeSystem",
         "parameters": "Corpus=nuget",
-        "meanNanoseconds": 57884379.33,
-        "medianNanoseconds": 60165179,
-        "stdDevNanoseconds": 8901159.86,
+        "meanNanoseconds": 56482029.67,
+        "medianNanoseconds": 57646782,
+        "stdDevNanoseconds": 5271900.14,
         "allocatedBytes": 17951264
       },
       {
         "typeName": "DecompilationColdBenchmarks",
         "method": "UncachedTypeSystem",
         "parameters": "Corpus=small",
-        "meanNanoseconds": 16066409.33,
-        "medianNanoseconds": 13306347,
-        "stdDevNanoseconds": 5104319.42,
-        "allocatedBytes": 4610560
+        "meanNanoseconds": 16185946,
+        "medianNanoseconds": 13208763,
+        "stdDevNanoseconds": 5570340.12,
+        "allocatedBytes": 4611832
       },
       {
         "typeName": "ReverseLookupBenchmarks",
         "method": "FindImplementations",
         "parameters": "",
-        "meanNanoseconds": 120914.9,
-        "medianNanoseconds": 121239.15,
-        "stdDevNanoseconds": 1709.15,
+        "meanNanoseconds": 120025.87,
+        "medianNanoseconds": 120805.27,
+        "stdDevNanoseconds": 1433.4,
         "allocatedBytes": 210293
       },
       {
         "typeName": "ReverseLookupBenchmarks",
         "method": "FindInboundCallers",
         "parameters": "",
-        "meanNanoseconds": 1598581.46,
-        "medianNanoseconds": 1597425.94,
-        "stdDevNanoseconds": 2944.02,
+        "meanNanoseconds": 1700063.68,
+        "medianNanoseconds": 1697140.99,
+        "stdDevNanoseconds": 8279.06,
         "allocatedBytes": 3321448
       },
       {
         "typeName": "ReverseLookupBenchmarks",
         "method": "FindReferences",
         "parameters": "",
-        "meanNanoseconds": 1031721.42,
-        "medianNanoseconds": 1027887.21,
-        "stdDevNanoseconds": 10386.76,
-        "allocatedBytes": 5025715
+        "meanNanoseconds": 1084237.18,
+        "medianNanoseconds": 1081464.4,
+        "stdDevNanoseconds": 14721.41,
+        "allocatedBytes": 5025826
       },
       {
         "typeName": "ReverseLookupColdBenchmarks",
         "method": "FindImplementations",
         "parameters": "",
-        "meanNanoseconds": 14769935.33,
-        "medianNanoseconds": 14584805,
-        "stdDevNanoseconds": 5331364.77,
-        "allocatedBytes": 22198688
+        "meanNanoseconds": 15001316.67,
+        "medianNanoseconds": 14439623,
+        "stdDevNanoseconds": 5093035.96,
+        "allocatedBytes": 22212272
       },
       {
         "typeName": "ReverseLookupColdBenchmarks",
         "method": "FindInboundCallers",
         "parameters": "",
-        "meanNanoseconds": 13103833.33,
-        "medianNanoseconds": 13029888,
-        "stdDevNanoseconds": 461463.01,
+        "meanNanoseconds": 13287514.33,
+        "medianNanoseconds": 13165402,
+        "stdDevNanoseconds": 421094.9,
         "allocatedBytes": 9542768
       },
       {
         "typeName": "ReverseLookupColdBenchmarks",
         "method": "FindReferences",
         "parameters": "",
-        "meanNanoseconds": 64914747.67,
-        "medianNanoseconds": 65540902,
-        "stdDevNanoseconds": 2763922.17,
-        "allocatedBytes": 80613520
+        "meanNanoseconds": 69436579,
+        "medianNanoseconds": 69302691,
+        "stdDevNanoseconds": 2036453.64,
+        "allocatedBytes": 80562328
       },
       {
         "typeName": "SearchMembersBenchmarks",
         "method": "Warm",
         "parameters": "Corpus=large",
-        "meanNanoseconds": 178652.13,
-        "medianNanoseconds": 178694.07,
-        "stdDevNanoseconds": 754.17,
+        "meanNanoseconds": 177258.11,
+        "medianNanoseconds": 176889.01,
+        "stdDevNanoseconds": 768.05,
         "allocatedBytes": 223968
       },
       {
         "typeName": "SearchMembersBenchmarks",
         "method": "Warm",
         "parameters": "Corpus=nuget",
-        "meanNanoseconds": 254579.95,
-        "medianNanoseconds": 253651.69,
-        "stdDevNanoseconds": 1989.47,
+        "meanNanoseconds": 239427.49,
+        "medianNanoseconds": 239420.6,
+        "stdDevNanoseconds": 1861.06,
         "allocatedBytes": 219616
       },
       {
         "typeName": "SearchMembersBenchmarks",
         "method": "Warm",
         "parameters": "Corpus=small",
-        "meanNanoseconds": 78293.22,
-        "medianNanoseconds": 78060.52,
-        "stdDevNanoseconds": 504.42,
+        "meanNanoseconds": 78021.86,
+        "medianNanoseconds": 77599.66,
+        "stdDevNanoseconds": 962.54,
         "allocatedBytes": 74816
       },
       {
         "typeName": "SearchMembersColdBenchmarks",
         "method": "Cold",
         "parameters": "Corpus=large",
-        "meanNanoseconds": 20108642,
-        "medianNanoseconds": 20084303,
-        "stdDevNanoseconds": 682145.23,
+        "meanNanoseconds": 20573367.17,
+        "medianNanoseconds": 20497728.5,
+        "stdDevNanoseconds": 844139.42,
         "allocatedBytes": 29605400
       },
       {
         "typeName": "SearchMembersColdBenchmarks",
         "method": "Cold",
         "parameters": "Corpus=nuget",
-        "meanNanoseconds": 39283808.67,
-        "medianNanoseconds": 38336428,
-        "stdDevNanoseconds": 2138573.38,
+        "meanNanoseconds": 41460241.5,
+        "medianNanoseconds": 39358180.5,
+        "stdDevNanoseconds": 4695304.74,
         "allocatedBytes": 71054896
       },
       {
         "typeName": "SearchMembersColdBenchmarks",
         "method": "Cold",
         "parameters": "Corpus=small",
-        "meanNanoseconds": 7165955.33,
-        "medianNanoseconds": 7149615,
-        "stdDevNanoseconds": 111395.01,
+        "meanNanoseconds": 7168025.17,
+        "medianNanoseconds": 7173608.5,
+        "stdDevNanoseconds": 101754.95,
         "allocatedBytes": 11479944
       },
       {
         "typeName": "SourceSlicerBenchmarks",
         "method": "ParseAndSlice",
         "parameters": "FileSize=large",
-        "meanNanoseconds": 103134.84,
-        "medianNanoseconds": 103124.4,
-        "stdDevNanoseconds": 130.13,
+        "meanNanoseconds": 103096.76,
+        "medianNanoseconds": 103121,
+        "stdDevNanoseconds": 650.04,
         "allocatedBytes": 48056
       },
       {
         "typeName": "SourceSlicerBenchmarks",
         "method": "ParseAndSlice",
         "parameters": "FileSize=medium",
-        "meanNanoseconds": 90462.16,
-        "medianNanoseconds": 90450.24,
-        "stdDevNanoseconds": 174.93,
+        "meanNanoseconds": 90266.17,
+        "medianNanoseconds": 90365,
+        "stdDevNanoseconds": 333.81,
         "allocatedBytes": 32144
       },
       {
         "typeName": "SourceSlicerBenchmarks",
         "method": "ParseAndSlice",
         "parameters": "FileSize=small",
-        "meanNanoseconds": 3199.05,
-        "medianNanoseconds": 3196.73,
-        "stdDevNanoseconds": 4.5,
+        "meanNanoseconds": 3175.1,
+        "medianNanoseconds": 3181.33,
+        "stdDevNanoseconds": 12.37,
         "allocatedBytes": 5696
       },
       {
         "typeName": "SourceSlicerBenchmarks",
         "method": "SlicePreparsed",
         "parameters": "FileSize=large",
-        "meanNanoseconds": 420.94,
-        "medianNanoseconds": 421.03,
-        "stdDevNanoseconds": 0.63,
+        "meanNanoseconds": 419.21,
+        "medianNanoseconds": 420.43,
+        "stdDevNanoseconds": 2.36,
         "allocatedBytes": 3288
       },
       {
         "typeName": "SourceSlicerBenchmarks",
         "method": "SlicePreparsed",
         "parameters": "FileSize=medium",
-        "meanNanoseconds": 519.44,
-        "medianNanoseconds": 520.9,
-        "stdDevNanoseconds": 6.08,
+        "meanNanoseconds": 506.82,
+        "medianNanoseconds": 506.97,
+        "stdDevNanoseconds": 4.96,
         "allocatedBytes": 6416
       },
       {
         "typeName": "SourceSlicerBenchmarks",
         "method": "SlicePreparsed",
         "parameters": "FileSize=small",
-        "meanNanoseconds": 506.01,
-        "medianNanoseconds": 504.11,
-        "stdDevNanoseconds": 5.25,
+        "meanNanoseconds": 506.46,
+        "medianNanoseconds": 506.7,
+        "stdDevNanoseconds": 2.13,
         "allocatedBytes": 4576
       },
       {
         "typeName": "TypeMembersBenchmarks",
         "method": "ResponseCacheHit",
         "parameters": "Corpus=large",
-        "meanNanoseconds": 37489.22,
-        "medianNanoseconds": 37368.81,
-        "stdDevNanoseconds": 455.6,
+        "meanNanoseconds": 37003.61,
+        "medianNanoseconds": 37018.41,
+        "stdDevNanoseconds": 50.53,
         "allocatedBytes": 35049
       },
       {
         "typeName": "TypeMembersBenchmarks",
         "method": "ResponseCacheHit",
         "parameters": "Corpus=small",
-        "meanNanoseconds": 36958.87,
-        "medianNanoseconds": 36942.96,
-        "stdDevNanoseconds": 184.96,
+        "meanNanoseconds": 36271.96,
+        "medianNanoseconds": 36305.55,
+        "stdDevNanoseconds": 228.72,
         "allocatedBytes": 34769
       },
       {
         "typeName": "TypeMembersBenchmarks",
         "method": "WarmContexts",
         "parameters": "Corpus=large",
-        "meanNanoseconds": 139273.83,
-        "medianNanoseconds": 139382.47,
-        "stdDevNanoseconds": 1334.28,
-        "allocatedBytes": 227079
+        "meanNanoseconds": 138449.48,
+        "medianNanoseconds": 140271.34,
+        "stdDevNanoseconds": 3681.25,
+        "allocatedBytes": 227175
       },
       {
         "typeName": "TypeMembersBenchmarks",
         "method": "WarmContexts",
         "parameters": "Corpus=small",
-        "meanNanoseconds": 110918.94,
-        "medianNanoseconds": 110385.86,
-        "stdDevNanoseconds": 1263.1,
+        "meanNanoseconds": 109486.37,
+        "medianNanoseconds": 109139.88,
+        "stdDevNanoseconds": 802.49,
         "allocatedBytes": 183278
       },
       {
         "typeName": "TypeMembersColdBenchmarks",
         "method": "Cold",
         "parameters": "Corpus=large",
-        "meanNanoseconds": 8115382.67,
-        "medianNanoseconds": 7940358,
-        "stdDevNanoseconds": 405570.43,
+        "meanNanoseconds": 8169902.67,
+        "medianNanoseconds": 8082966,
+        "stdDevNanoseconds": 318818.36,
         "allocatedBytes": 13123024
       },
       {
         "typeName": "TypeMembersColdBenchmarks",
         "method": "Cold",
         "parameters": "Corpus=small",
-        "meanNanoseconds": 3653194.67,
-        "medianNanoseconds": 3701325,
-        "stdDevNanoseconds": 176328.9,
+        "meanNanoseconds": 3549489.5,
+        "medianNanoseconds": 3580717.5,
+        "stdDevNanoseconds": 120724.17,
         "allocatedBytes": 3302584
       }
     ]
   },
   "recommendation": {
     "recommendedDefaultProfile": "full",
-    "headline": "Keep \u0027full\u0027 as the default for now and trim outputSchema/description overhead first: \u0027core\u0027 currently saves only 4,833 cl100k tokens (21.9% of tools/list) because all 24 core tools carry outputSchema (7,764 cl100k tokens, 45.0% of core tools/list).",
+    "headline": "Keep \u0027full\u0027 as the default: upfront discovery is already compact (15,869 cl100k / 16,637 o200k tokens, ~1,721 lines of C#), so saving 3,833 cl100k tokens (26.1% of tools/list, 24.2% of total upfront) with \u0027core\u0027 does not justify hiding 18 tools or adding load_tools/invoke_tool friction on clients without tools/list_changed refresh. Keep \u0027core\u0027 opt-in (--profile core / SHERLOCK_TOOL_PROFILE=core) and as the Claude Code plugin default.",
     "rationale": [
-      "Full profile (40 tools) costs 23,619 cl100k (24,578 o200k) upfront wire tokens across initialize \u002B tools/list \u002B prompts/list \u002B resources/templates/list (~2,561 lines of C#).",
-      "Core profile (24 tools, including load_tools and invoke_tool) costs 18,786 cl100k (19,607 o200k) upfront wire tokens (~2,037 lines of C#), saving 4,833 cl100k (21.9%) and 4,971 o200k (21.6%) on tools/list.",
-      "outputSchema is the single largest token driver in core: across 24 core tools it consumes 7,764 cl100k tokens (45.0% of core tools/list, vs 7,462 cl100k / 33.8% in full, where load_tools and invoke_tool are omitted).",
-      "Loading an on-demand group in core adds ~1,127 cl100k tokens on average to tools/list (all 5 groups combined add 5,635 cl100k tokens) plus a one-time load_tools call response.",
-      "Targeted schema trimming across outputSchema, repeated parameter descriptions, and verbose tool descriptions can recover an estimated ~5,351 cl100k tokens in both profiles without removing any tools."
+      "Full profile (40 tools) costs 15,869 cl100k (16,637 o200k) upfront wire tokens across initialize \u002B tools/list \u002B prompts/list \u002B resources/templates/list (~1,721 lines of C#), under the 18,000 cl100k budget threshold.",
+      "Core profile (24 tools, including load_tools and invoke_tool) costs 12,036 cl100k (12,665 o200k) upfront wire tokens (~1,305 lines of C#), saving 3,833 cl100k (26.1% of tools/list, 24.2% of total upfront) and 3,972 o200k (25.7% of tools/list).",
+      "outputSchema across the 22 structured core tools consumes 4,619 cl100k tokens (42.5% of core tools/list, 31.4% of full tools/list); load_tools \u002B invoke_tool add 346 cl100k tokens (0 outputSchema tokens) in core.",
+      "Loading an on-demand group in core adds ~836 cl100k tokens to tools/list plus ~783 cl100k tokens in the load_tools response (all 5 groups combined add 4,179 cl100k to tools/list), so loading 2-3 groups erases the upfront savings of core.",
+      "Remaining low/medium-risk schema trimming opportunities total ~97 cl100k tokens in both profiles without hiding any tools."
     ],
     "schemaTrimOpportunities": [
       {
-        "area": "outputSchema verbosity (24 core tools)",
-        "finding": "outputSchema consumes 7,764 cl100k / 8,320 o200k tokens (45.0% of core tools/list). Top 3: get_type_members (793), compare_api_surface (652), get_type_hierarchy (623).",
-        "estimatedCl100kTokenSavings": 2717,
-        "estimatedO200kTokenSavings": 2912,
-        "riskLevel": "Medium",
-        "suggestedAction": "Deduplicate shared sub-schemas (ToolHintItem, PaginationInfo, member records) via $defs/$ref or emit concise schemas without repeating full envelope/nullable boilerplate on every core tool."
-      },
-      {
-        "area": "Repeated parameter descriptions across inputSchema",
-        "finding": "Common parameters repeat across tools totaling 2,983 cl100k / 3,010 o200k tokens in description text alone (projection \u00D714 (716 cl100k), assemblyPath \u00D729 (625 cl100k), assemblyHandle \u00D728 (527 cl100k), additionalAssemblies \u00D714 (253 cl100k)).",
-        "estimatedCl100kTokenSavings": 1492,
-        "estimatedO200kTokenSavings": 1505,
-        "riskLevel": "Low",
-        "suggestedAction": "Tighten boilerplate descriptions on universal parameters (assemblyPath, assemblyHandle, additionalAssemblies, noCache, caseSensitive, continuationToken, maxItems) to 3-6 words; ServerInstructions already explains handle/paging/caching semantics once."
+        "area": "outputSchema footprint (22 core tools, post-compaction)",
+        "finding": "Compacted outputSchema (#172) consumes 4,619 cl100k / 5,027 o200k tokens (42.5% of core tools/list, 31.4% of full). Top 3: get_type_members (535), compare_api_surface (380), get_type_hierarchy (379).",
+        "estimatedCl100kTokenSavings": 1155,
+        "estimatedO200kTokenSavings": 1257,
+        "riskLevel": "High",
+        "suggestedAction": "Boilerplate stripping and $defs/$ref hoisting are already applied; further reduction would require omitting outputSchema on lower-value tools or dropping optional projection=\u0027full\u0027 fields (trades away structured-output schema fidelity)."
       },
       {
         "area": "Long outlier tool descriptions",
-        "finding": "8 tool descriptions exceed 65 cl100k tokens (top: get_type_members (238), load_tools (173), compare_api_surface (165), get_method_calls (165)).",
-        "estimatedCl100kTokenSavings": 988,
-        "estimatedO200kTokenSavings": 993,
+        "finding": "2 tool descriptions exceed 65 cl100k tokens (top: load_tools (106), get_type_members (81)).",
+        "estimatedCl100kTokenSavings": 97,
+        "estimatedO200kTokenSavings": 98,
         "riskLevel": "Low",
         "suggestedAction": "Trim redundant clauses that restate parameter descriptions or ServerInstructions while keeping key differentiators and \u0027prefer X over Y\u0027 guidance."
-      },
-      {
-        "area": "initialize ServerInstructions",
-        "finding": "ServerInstructions is 772 cl100k / 783 o200k tokens (3,692 UTF-8 bytes).",
-        "estimatedCl100kTokenSavings": 154,
-        "estimatedO200kTokenSavings": 157,
-        "riskLevel": "Low",
-        "suggestedAction": "Keep instructions tight and avoid repeating tool-group prose that already appears in load_tools\u0027s description."
       }
     ],
     "openTradeoffs": [
-      "Not all MCP clients automatically refresh tools/list on notifications/tools/list_changed; Sherlock mitigates this via invoke_tool, but that still adds one extra round trip when a non-core tool is needed.",
-      "In \u0027core\u0027, load_tools \u002B invoke_tool themselves add upfront schema overhead (both carry outputSchema and detailed descriptions), partially offsetting the removal of 18 non-core tools.",
-      "If outputSchema is kept on all 24 core tools, compacting nullable/union JSON Schema boilerplate or moving verbose schema definitions to concise descriptions yields bigger savings than hiding non-core tools alone."
+      "Real-world MCP client support for dynamic notifications/tools/list_changed refresh is uneven (and under MCP 2026-07-28 requires client opt-in via subscriptions/listen); Sherlock\u0027s invoke_tool fallback avoids hard failure but adds an extra round trip and untyped JSON arguments.",
+      "Under \u0027core\u0027, tools/list must advertise cacheScope=\u0027private\u0027 rather than \u0027public\u0027 because the tool list grows per session when groups are loaded.",
+      "Modern MCP hosts with tight tool-list budgets (such as Claude Code Tool Search and lazy-loading clients) increasingly defer schemas client-side, while users who want a smaller surface upfront can opt in with --profile core / SHERLOCK_TOOL_PROFILE=core (already the default in the Claude Code plugin).",
+      "Keeping \u0027full\u0027 as the zero-config default avoids a breaking change for existing sherlock-mcp installations and prompts that expect all 40 tools without calling load_tools first."
     ]
   }
 }

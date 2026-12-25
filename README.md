@@ -165,7 +165,7 @@ Large tool lists cost agents context and discoverability (Claude Code switches t
 | `full` (default) | 40 | Every analysis tool (no `load_tools` / `invoke_tool`) |
 | `core` | 24 | `load_tools` and `invoke_tool` (see [Tool groups](#tool-groups)), discovery (`find_assembly_by_class_name`, `find_assembly_by_file_name`, `find_assembly_by_nuget_package`, `get_project_output_paths`, `open_assembly`), orientation (`get_assembly_info`, `get_types_from_assembly`, `get_type_info`, `get_type_hierarchy`), members and docs (`get_type_members`, `search_members`, `analyze_method`, `get_xml_docs_for_type`, `get_xml_docs_for_member`) and relationships (`find_implementations_of`, `find_methods_returning`, `find_extension_methods_for`, `find_references_to`, `get_method_calls`), source (`get_member_source`, `decompile_member`) and API diffs (`compare_api_surface`) |
 
-Select a profile with the `--profile` argument or the `SHERLOCK_TOOL_PROFILE` environment variable (the argument wins). An unknown profile name stops the server with an error.
+Select a profile with the `--profile` argument or the `SHERLOCK_TOOL_PROFILE` environment variable (the argument wins). An unknown profile name stops the server with an error. `full` stays the zero-config default (~14.7k `cl100k` tokens for `tools/list` after schema compaction — see [`src/docs/context-footprint.md`](src/docs/context-footprint.md)) so every tool is directly callable without `load_tools`/`invoke_tool` round trips; opt into `core` (~10.9k tokens, `-26.1%`) when context budget is tight (the Claude Code plugin enables `core` by default).
 
 ```jsonc
 {
@@ -442,7 +442,7 @@ All tools return a stable JSON envelope:
 { "kind": "type.list|member.members|...", "version": "2.0.0", "data": { /* result */ }, "hints": [ /* optional */ ] }
 ```
 
-The envelope is serialized as compact (unindented) JSON in the tool's text content block. All 24 `core` tools also advertise an MCP `outputSchema` (covering both default `summary` and optional `projection='full'` fields) and return the same envelope as `structuredContent`, so clients can validate and consume results without parsing text. Error results never carry `structuredContent`.
+The envelope is serialized as compact (unindented) JSON in the tool's text content block. All 22 non-loader `core` tools also advertise a compacted MCP `outputSchema` (covering both default `summary` and optional `projection='full'` fields) and return the same envelope as `structuredContent`, so clients can validate and consume results without parsing text (`load_tools` and `invoke_tool` omit `outputSchema`, though `invoke_tool` still populates `structuredContent` using the inner tool's schema). Error results never carry `structuredContent`.
 
 Error results are flagged with MCP's `isError: true`, so clients can tell a failure from a result without parsing the text. Errors use a consistent shape. Every error carries `kind`, `version`, `code`, and `message`; some add `details`, and guided errors add a `suggestion`, `alternativeTools`, or `recommendedParams` to point the agent at a next step:
 

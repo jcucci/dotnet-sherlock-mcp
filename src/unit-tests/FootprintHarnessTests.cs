@@ -182,7 +182,7 @@ public class FootprintHarnessTests
         Assert.All(discovery.OnDemandGroups, g => Assert.True(g.ToolsListDelta.Cl100kTokens > 0));
 
         var recommendation = new ProfileRecommendationAnalyzer(Counter).Analyze(discovery, fullRaw1);
-        Assert.Contains(recommendation.RecommendedDefaultProfile, new[] { "full", "core" });
+        Assert.Equal("full", recommendation.RecommendedDefaultProfile);
         Assert.NotEmpty(recommendation.SchemaTrimOpportunities);
 
         var payload = await new PayloadEfficiencyMeasurer(Counter).MeasureAsync(corpus, cts.Token);
@@ -215,5 +215,92 @@ public class FootprintHarnessTests
         Assert.Contains("### Assembly Handles", markdown);
         Assert.Contains("### API Surface Diff", markdown);
         Assert.Contains("## 4. Default Profile Recommendation", markdown);
+    }
+
+    [Theory]
+    [InlineData(14_709, 10_876, 15_869, 12_036, "full")] // Compact full (< 18k upfront): keep full despite >= 25% core reduction
+    [InlineData(22_099, 17_266, 23_619, 18_786, "full")] // Heavy full (>= 18k) but < 25% reduction: keep full and trim first
+    [InlineData(20_000, 14_000, 21_200, 15_200, "core")] // Heavy full (>= 18k) and >= 25% & >= 3k reduction: switch to core
+    public void ProfileRecommendationAnalyzer_AppliesUpfrontBudgetAndSavingsRule(
+        int fullToolsCl100k,
+        int coreToolsCl100k,
+        int fullUpfrontCl100k,
+        int coreUpfrontCl100k,
+        string expectedProfile)
+    {
+        var discovery = CreateSyntheticDiscovery(fullToolsCl100k, coreToolsCl100k, fullUpfrontCl100k, coreUpfrontCl100k);
+        const string compactedToolsJson = """
+            {"tools":[{"name":"get_type_info","inputSchema":{"type":"object","properties":{"assemblyPath":{"type":"string","description":"Assembly file path"}}},"outputSchema":{"type":"object","properties":{"kind":{"type":"string"},"version":{"type":"string"},"data":{"type":"object","properties":{"fullName":{"type":"string"}}}},"required":["kind","version","data"]}}]}
+            """;
+
+        var recommendation = new ProfileRecommendationAnalyzer(Counter).Analyze(discovery, compactedToolsJson);
+
+        Assert.Equal(expectedProfile, recommendation.RecommendedDefaultProfile);
+        Assert.DoesNotContain("~0 additional", recommendation.Headline);
+        Assert.Contains(recommendation.SchemaTrimOpportunities, o => o.RiskLevel == "High" && o.Area.Contains("post-compaction", StringComparison.Ordinal));
+        Assert.NotEmpty(recommendation.Rationale);
+        Assert.NotEmpty(recommendation.OpenTradeoffs);
+    }
+
+    [Fact]
+    public void ProfileRecommendationAnalyzer_DetectsUncompactedOutputSchemaEvenWhenDefsPresent()
+    {
+        var discovery = CreateSyntheticDiscovery(22_099, 17_266, 23_619, 18_786);
+        const string uncompactedWithDefsJson = """
+            {"tools":[{"name":"get_type_info","inputSchema":{"type":"object","properties":{}},"outputSchema":{"type":"object","$defs":{"TypeRef":{"type":"object"}},"properties":{"kind":{"type":"string"},"version":{"type":"string"},"data":{"type":"object","properties":{"fullName":{"type":"string"}},"required":["fullName"]}},"required":["kind","version","data"]}}]}
+            """;
+
+        var recommendation = new ProfileRecommendationAnalyzer(Counter).Analyze(discovery, uncompactedWithDefsJson);
+
+        Assert.Contains(recommendation.SchemaTrimOpportunities, o => o.RiskLevel == "Medium" && o.Area.Contains("outputSchema verbosity", StringComparison.Ordinal));
+    }
+
+    private static DiscoveryFootprintReport CreateSyntheticDiscovery(
+        int fullToolsCl100k,
+        int coreToolsCl100k,
+        int fullUpfrontCl100k,
+        int coreUpfrontCl100k)
+    {
+        static TokenMetrics M(int cl100k) => new(cl100k * 4, cl100k * 4, 1, cl100k, cl100k);
+
+        var outputMetrics = M(4_600);
+        var fullFieldTotals = new DiscoveryFootprintReport.ToolFieldTotals(
+            M(200), M(1_600), M(6_500), outputMetrics, M(900), M(200), M(400),
+            ToolsWithOutputSchema: 22,
+            OutputSchemaShareOfToolsListCl100kPct: Math.Round(outputMetrics.Cl100kTokens * 100.0 / fullToolsCl100k, 1),
+            OutputSchemaShareOfToolsListO200kPct: Math.Round(outputMetrics.O200kTokens * 100.0 / fullToolsCl100k, 1));
+        var coreFieldTotals = new DiscoveryFootprintReport.ToolFieldTotals(
+            M(130), M(1_100), M(3_900), outputMetrics, M(580), M(130), M(260),
+            ToolsWithOutputSchema: 22,
+            OutputSchemaShareOfToolsListCl100kPct: Math.Round(outputMetrics.Cl100kTokens * 100.0 / coreToolsCl100k, 1),
+            OutputSchemaShareOfToolsListO200kPct: Math.Round(outputMetrics.O200kTokens * 100.0 / coreToolsCl100k, 1));
+
+        var loaderTools = new[]
+        {
+            new DiscoveryFootprintReport.ToolEntryMetrics("load_tools", null, true, false, M(196), M(4), M(106), M(44), TokenMetrics.Zero, M(24), M(4)),
+            new DiscoveryFootprintReport.ToolEntryMetrics("invoke_tool", null, true, false, M(150), M(4), M(37), M(79), TokenMetrics.Zero, M(24), M(4))
+        };
+
+        var fullProfile = new DiscoveryFootprintReport.ProfileDiscoveryMetrics("full", 40, M(fullToolsCl100k), M(fullUpfrontCl100k), fullFieldTotals, []);
+        var coreProfile = new DiscoveryFootprintReport.ProfileDiscoveryMetrics("core", 24, M(coreToolsCl100k), M(coreUpfrontCl100k), coreFieldTotals, loaderTools);
+        var savings = M(fullToolsCl100k - coreToolsCl100k);
+        var reductionPct = Math.Round((fullToolsCl100k - coreToolsCl100k) * 100.0 / fullToolsCl100k, 1);
+
+        return new DiscoveryFootprintReport(
+            Initialize: new DiscoveryFootprintReport.InitializeBreakdown(M(560), M(440), M(20), M(30), "2026-07-28", "Sherlock", "4.0.1"),
+            PromptsList: M(340),
+            PromptCount: 3,
+            ResourceTemplatesList: M(260),
+            ResourceTemplateCount: 3,
+            FullProfile: fullProfile,
+            CoreProfile: coreProfile,
+            CoreVsFullSavings: savings,
+            CoreVsFullCl100kReductionPct: reductionPct,
+            CoreVsFullO200kReductionPct: reductionPct,
+            OnDemandGroups: [new DiscoveryFootprintReport.GroupLoadDelta("frameworks", "Framework patterns", 4, ["find_endpoints"], M(1_300), M(1_350), M(coreToolsCl100k + 1_370), M(1_370), true)],
+            TopDescriptionOutliers: [],
+            TopInputSchemaOutliers: [],
+            TopOutputSchemaOutliers: [new DiscoveryFootprintReport.FieldOutlier("get_type_members", true, null, M(535), 11.6)],
+            Equivalence: new DiscoveryFootprintReport.RelatableEquivalence("src/runtime/MemberAnalysisService.cs", 844, M(7_784), 9.22, 9.51, fullUpfrontCl100k / 9, coreUpfrontCl100k / 9, fullUpfrontCl100k / 9, coreUpfrontCl100k / 9, "MemberAnalysisService", 1_131, M(9_196), 1.7, 1.3));
     }
 }
