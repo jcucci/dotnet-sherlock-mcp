@@ -52,7 +52,7 @@ public sealed record ApiDiffChangeItem
     [JsonPropertyName("reason")] public required string? Reason { get; init; }
     [JsonPropertyName("leftSignature")] public string? LeftSignature { get; init; }
     [JsonPropertyName("rightSignature")] public string? RightSignature { get; init; }
-    [JsonPropertyName("reasons")] public IReadOnlyList<ApiDiffReasonItem>? Reasons { get; init; }
+    [JsonPropertyName("reasons")] public IReadOnlyList<ApiDiffReasonItem> Reasons { get; init; } = [];
 }
 
 public sealed record ApiDiffReasonItem

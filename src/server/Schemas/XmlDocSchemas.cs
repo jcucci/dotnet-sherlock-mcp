@@ -21,9 +21,9 @@ public sealed record XmlDocInfoData
     [JsonPropertyName("remarks")] public required string? Remarks { get; init; }
     [JsonPropertyName("returns")] public required string? Returns { get; init; }
     [JsonPropertyName("params")] public required IReadOnlyList<XmlParamInfoData> Params { get; init; }
-    [JsonPropertyName("typeParams")] public IReadOnlyList<XmlParamInfoData>? TypeParams { get; init; }
-    [JsonPropertyName("exceptions")] public IReadOnlyList<XmlExceptionInfoData>? Exceptions { get; init; }
-    [JsonPropertyName("examples")] public IReadOnlyList<string>? Examples { get; init; }
+    [JsonPropertyName("typeParams")] public IReadOnlyList<XmlParamInfoData> TypeParams { get; init; } = [];
+    [JsonPropertyName("exceptions")] public IReadOnlyList<XmlExceptionInfoData> Exceptions { get; init; } = [];
+    [JsonPropertyName("examples")] public IReadOnlyList<string> Examples { get; init; } = [];
 }
 
 public sealed record XmlParamInfoData

@@ -49,9 +49,7 @@ public class StructuredOutputTests
         nameof(ReverseLookupTools.FindExtensionMethodsFor),
         nameof(ReverseLookupTools.FindReferencesTo),
         nameof(HandleTools.OpenAssembly),
-        nameof(ApiDiffTools.CompareApiSurface),
-        nameof(ToolGroupTools.LoadTools),
-        nameof(ToolGroupTools.InvokeTool)
+        nameof(ApiDiffTools.CompareApiSurface)
     ];
 
     private static readonly IReadOnlyDictionary<string, McpServerTool> ToolsByMethodName = ToolCatalog.ByMethodName;
@@ -91,14 +89,11 @@ public class StructuredOutputTests
         { nameof(ReverseLookupTools.FindReferencesTo), "full" },
         { nameof(HandleTools.OpenAssembly), "summary" },
         { nameof(ApiDiffTools.CompareApiSurface), "summary" },
-        { nameof(ApiDiffTools.CompareApiSurface), "full" },
-        { nameof(ToolGroupTools.LoadTools), "summary" },
-        { nameof(ToolGroupTools.LoadTools), "load" },
-        { nameof(ToolGroupTools.InvokeTool), "summary" }
+        { nameof(ApiDiffTools.CompareApiSurface), "full" }
     };
 
     [Fact]
-    public void EveryCoreToolAndOnlyCoreToolsPublishAnOutputSchema()
+    public void EveryNonLoaderCoreToolAndOnlyThosePublishAnOutputSchema()
     {
         var withSchema = ToolsByMethodName
             .Where(pair => pair.Value.ProtocolTool.OutputSchema is not null)
@@ -112,18 +107,63 @@ public class StructuredOutputTests
             .Select(t => t.ProtocolTool.Name)
             .Order(StringComparer.Ordinal);
 
-        Assert.Equal(ToolProfile.CoreToolNames.Order(StringComparer.Ordinal), wireNamesWithSchema);
+        var expectedWireNames = ToolProfile.CoreToolNames
+            .Except(ToolProfile.LoaderToolNames, StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(expectedWireNames, wireNamesWithSchema);
     }
 
     [Theory]
     [MemberData(nameof(StructuredToolNames))]
-    public void OutputSchema_DescribesTheEnvelope(string methodName)
+    public void OutputSchema_IsCompactedAndDescribesTheEnvelope(string methodName)
+    {
+        var schema = ToolsByMethodName[methodName].ProtocolTool.OutputSchema!.Value;
+        var raw = schema.GetRawText();
+
+        Assert.Equal("object", schema.GetProperty("type").GetString());
+        Assert.Equal("object", schema.GetProperty("properties").GetProperty("data").GetProperty("type").GetString());
+        var required = schema.GetProperty("required").EnumerateArray().Select(e => e.GetString()!).ToArray();
+        Assert.Equal<string>(["kind", "version", "data"], required);
+        Assert.DoesNotContain("#/properties/", raw, StringComparison.Ordinal);
+        Assert.False(HasNestedRequired(schema, isRoot: true), $"{methodName} outputSchema still contains nested required arrays.");
+    }
+
+    [Theory]
+    [InlineData(nameof(ApiDiffTools.CompareApiSurface))]
+    [InlineData(nameof(MemberAnalysisTools.GetTypeMembers))]
+    [InlineData(nameof(ReflectionTools.AnalyzeMethod))]
+    [InlineData(nameof(XmlDocTools.GetXmlDocsForType))]
+    [InlineData(nameof(XmlDocTools.GetXmlDocsForMember))]
+    public void OutputSchema_HoistsRepeatedSubSchemasIntoDefs(string methodName)
     {
         var schema = ToolsByMethodName[methodName].ProtocolTool.OutputSchema!.Value;
 
-        Assert.Equal("object", schema.GetProperty("type").GetString());
-        var required = schema.GetProperty("required").EnumerateArray().Select(e => e.GetString()!).ToArray();
-        Assert.Equal<string>(["kind", "version", "data"], required);
+        Assert.True(schema.TryGetProperty("$defs", out var defs), $"{methodName} should hoist repeated sub-schemas into $defs.");
+        Assert.True(defs.EnumerateObject().Any());
+        Assert.Contains("#/$defs/", schema.GetRawText(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OutputSchema_OnlyHintedToolsDeclareHints()
+    {
+        string[] hintedTools =
+        [
+            nameof(TypeAnalysisTools.GetTypeInfo),
+            nameof(ReverseLookupTools.FindImplementationsOf),
+            nameof(ReverseLookupTools.FindExtensionMethodsFor),
+            nameof(ReverseLookupTools.FindReferencesTo),
+            nameof(ProjectAnalysisTools.GetProjectOutputPaths),
+            nameof(DecompilationTools.DecompileMember)
+        ];
+
+        var actualHinted = StructuredTools
+            .Where(name => ToolsByMethodName[name].ProtocolTool.OutputSchema!.Value
+                .GetProperty("properties")
+                .TryGetProperty("hints", out _))
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(hintedTools.Order(StringComparer.Ordinal), actualHinted);
     }
 
     public static TheoryData<string> StructuredToolNames() => new(StructuredTools);
@@ -172,6 +212,36 @@ public class StructuredOutputTests
             tool);
 
         Assert.Null(result.StructuredContent);
+    }
+
+    [Fact]
+    public void LoaderTools_OmitOutputSchema_AndStructuredOutputFollowsInnerTool()
+    {
+        var loadTools = ToolsByMethodName[nameof(ToolGroupTools.LoadTools)];
+        var invokeTool = ToolsByMethodName[nameof(ToolGroupTools.InvokeTool)];
+        Assert.Null(loadTools.ProtocolTool.OutputSchema);
+        Assert.Null(invokeTool.ProtocolTool.OutputSchema);
+
+        var structuredInner = ToolsByMethodName[nameof(TypeAnalysisTools.GetTypeInfo)];
+        var structuredResult = StructuredOutput.Apply(
+            ToolErrorFlag.Apply(Invoke(nameof(TypeAnalysisTools.GetTypeInfo), "summary")),
+            structuredInner);
+        Assert.NotNull(structuredResult.StructuredContent);
+        // Passing through the outer invoke_tool filter preserves inner StructuredContent
+        var afterOuterFilter = StructuredOutput.Apply(structuredResult, invokeTool);
+        Assert.NotNull(afterOuterFilter.StructuredContent);
+
+        var unstructuredInner = ToolsByMethodName[nameof(TypeAnalysisTools.GetNestedTypes)];
+        var unstructuredResult = StructuredOutput.Apply(
+            ToolErrorFlag.Apply(ToolResponse.Result(TypeAnalysisTools.GetNestedTypes(new TypeAnalysisService(), Contexts, TestMiddleware.Fresh, TestHandles.Registry, assemblyPath: TestAssemblyPath, typeName: typeof(Outer).FullName!))),
+            unstructuredInner);
+        Assert.Null(unstructuredResult.StructuredContent);
+
+        var errorResult = StructuredOutput.Apply(
+            ToolErrorFlag.Apply(ToolResponse.Result(JsonHelpers.Error("ToolNotLoaded", "not loaded"))),
+            structuredInner);
+        Assert.True(errorResult.IsError);
+        Assert.Null(errorResult.StructuredContent);
     }
 
     private static CallToolResult Invoke(string methodName, string projection) => methodName switch
@@ -225,10 +295,6 @@ public class StructuredOutputTests
             HandleTools.OpenAssembly(TestHandles.Registry, Contexts, TestAssemblyPath),
         nameof(ApiDiffTools.CompareApiSurface) =>
             ApiDiffTools.CompareApiSurface(new ApiDiffService(Contexts), new ProjectAnalysisService(), Middleware, Options, TestHandles.Registry, ApiDiffPair.LeftPath, ApiDiffPair.RightPath, projection: projection, noCache: true).GetAwaiter().GetResult(),
-        nameof(ToolGroupTools.LoadTools) =>
-            InvokeLoadTools(projection),
-        nameof(ToolGroupTools.InvokeTool) =>
-            ToolResponse.Result(TypeAnalysisTools.GetNestedTypes(new TypeAnalysisService(), Contexts, TestMiddleware.Fresh, TestHandles.Registry, assemblyPath: TestAssemblyPath, typeName: typeof(Outer).FullName!)),
         _ => throw new ArgumentOutOfRangeException(nameof(methodName), methodName, null)
     };
 
@@ -252,15 +318,13 @@ public class StructuredOutputTests
         Assert.Equal("none", doc.RootElement.GetProperty("namedNone").GetString());
     }
 
-    private static CallToolResult InvokeLoadTools(string projection)
+    private static bool HasNestedRequired(JsonElement element, bool isRoot) => element.ValueKind switch
     {
-        var tools = ToolCatalog.NewCollection();
-        var registry = new ToolGroupRegistry(ToolProfile.Core);
-        registry.Detach(tools);
-        return projection == "load"
-            ? ToolResponse.Result(ToolGroupTools.Load(registry, ["frameworks"], tools))
-            : ToolGroupTools.LoadTools(registry);
-    }
+        JsonValueKind.Object => element.EnumerateObject().Any(prop =>
+            (!isRoot && prop.Name == "required") || HasNestedRequired(prop.Value, isRoot: false)),
+        JsonValueKind.Array => element.EnumerateArray().Any(item => HasNestedRequired(item, isRoot: false)),
+        _ => false
+    };
 
     private static CallToolResult InvokeFindNugetPackage()
     {

@@ -1,6 +1,6 @@
 ﻿{
   "isError": false,
-  "hasStructuredContent": true,
+  "hasStructuredContent": false,
   "resourceLinks": [],
   "payload": {
     "kind": "toolgroups.list",

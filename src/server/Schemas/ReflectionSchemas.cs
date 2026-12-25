@@ -12,7 +12,7 @@ public sealed record AssemblyInfoData
     [JsonPropertyName("targetFramework")] public required string? TargetFramework { get; init; }
     [JsonPropertyName("frameworkResolution")] public required FrameworkResolutionData FrameworkResolution { get; init; }
     [JsonPropertyName("referencedAssemblies")] public required IReadOnlyList<string> ReferencedAssemblies { get; init; }
-    [JsonPropertyName("attributes")] public IReadOnlyList<AttributeInfoData>? Attributes { get; init; }
+    [JsonPropertyName("attributes")] public IReadOnlyList<AttributeInfoData> Attributes { get; init; } = [];
 }
 
 public sealed record FrameworkResolutionData
@@ -73,7 +73,7 @@ public sealed record AnalyzeMethodData
 public sealed record AnalyzedMethodOverloadData
 {
     [JsonPropertyName("signature")] public required string Signature { get; init; }
-    [JsonPropertyName("receiver")] public string? Receiver { get; init; }
+    [JsonPropertyName("receiver")] public string Receiver { get; init; } = "";
     [JsonPropertyName("accessModifier")] public required string AccessModifier { get; init; }
     [JsonPropertyName("isStatic")] public required bool IsStatic { get; init; }
     [JsonPropertyName("isAbstract")] public required bool IsAbstract { get; init; }

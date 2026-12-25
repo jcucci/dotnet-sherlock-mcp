@@ -61,7 +61,7 @@ public static class ProjectAnalysisTools
         }
     }
 
-    [McpServerTool(Title = "Get Project Output Paths", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<ProjectOutputPathsData>))]
+    [McpServerTool(Title = "Get Project Output Paths", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(HintedToolEnvelope<ProjectOutputPathsData>))]
     [Description("Gets compiled assembly output directories for a project by configuration and target framework, evaluated with MSBuild (custom OutputPath, artifacts layout, Directory.Build.props) or parsed from XML when no SDK is available. Use to find DLL paths for assembly analysis tools. Lightweight response.")]
     public static async Task<CallToolResult> GetProjectOutputPaths(
         IProjectAnalysisService projectAnalysis,

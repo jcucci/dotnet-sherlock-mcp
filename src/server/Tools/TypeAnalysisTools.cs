@@ -127,7 +127,7 @@ public static class TypeAnalysisTools
         }
     }
 
-    [McpServerTool(Title = "Get Type Info", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(ToolEnvelope<TypeInfoData>))]
+    [McpServerTool(Title = "Get Type Info", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(HintedToolEnvelope<TypeInfoData>))]
     [Description("Gets detailed metadata for a single type including accessibility, inheritance, interfaces, and member counts. C# 15 unions add unionCases and closed types add closedDerivedTypes. Lightweight response - use as entry point before exploring members with get_type_members.")]
     public static CallToolResult GetTypeInfo(
         ITypeAnalysisService typeAnalysis,

@@ -16,7 +16,7 @@ internal static class ToolCatalog
         .Where(t => t.GetCustomAttribute<McpServerToolTypeAttribute>() != null)
         .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static))
         .Where(m => m.GetCustomAttribute<McpServerToolAttribute>() != null)
-        .ToDictionary(m => m.Name, m => McpServerTool.Create(m));
+        .ToDictionary(m => m.Name, m => CreateTool(m));
 
     private static readonly IServiceProvider ToolServices = BuildToolServices();
 
@@ -24,8 +24,15 @@ internal static class ToolCatalog
     {
         var tools = new McpServerPrimitiveCollection<McpServerTool>();
         foreach (var method in ToolMethods())
-            tools.Add(McpServerTool.Create(method, options: new McpServerToolCreateOptions { Services = ToolServices }));
+            tools.Add(CreateTool(method, new McpServerToolCreateOptions { Services = ToolServices }));
         return tools;
+    }
+
+    private static McpServerTool CreateTool(MethodInfo method, McpServerToolCreateOptions? options = null)
+    {
+        var tool = McpServerTool.Create(method, options: options);
+        OutputSchemaCompactor.Compact(tool);
+        return tool;
     }
 
     private static IEnumerable<MethodInfo> ToolMethods() => typeof(ConfigTools).Assembly.GetTypes()
