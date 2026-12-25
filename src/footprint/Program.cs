@@ -1,0 +1,158 @@
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+using Sherlock.MCP.Footprint;
+using Sherlock.MCP.Footprint.Models;
+
+return await RunAsync(args).ConfigureAwait(false);
+
+static async Task<int> RunAsync(string[] args)
+{
+    if (args.Contains("--help", StringComparer.OrdinalIgnoreCase) || args.Contains("-h", StringComparer.OrdinalIgnoreCase))
+    {
+        PrintHelp();
+        return 0;
+    }
+
+    var options = ParseOptions(args);
+    using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+    using var corpus = new CorpusLocator();
+    var counter = new TokenCounter();
+
+    Console.WriteLine("Measuring upfront MCP discovery & schema footprint...");
+    var discoveryMeasurer = new DiscoveryFootprintMeasurer(counter);
+    var discovery = await discoveryMeasurer.MeasureAsync(corpus, cts.Token).ConfigureAwait(false);
+
+    string fullToolsListRawJson;
+    await using (var fullSession = await StdioMcpSession.StartAsync(corpus.ServerDllPath, ["--profile", "full"], cts.Token).ConfigureAwait(false))
+    {
+        fullToolsListRawJson = await fullSession.ListToolsRawAsync(cts.Token).ConfigureAwait(false);
+    }
+
+    Console.WriteLine("Measuring per-call payload efficiency comparisons...");
+    var payloadMeasurer = new PayloadEfficiencyMeasurer(counter);
+    var payloadEfficiency = await payloadMeasurer.MeasureAsync(corpus, cts.Token).ConfigureAwait(false);
+
+    Console.WriteLine($"Measuring startup latency ({options.StartupRuns} runs/profile) and architectural baselines...");
+    var defaultBenchmarksDir = Path.Combine(corpus.RepoRoot, "BenchmarkDotNet.Artifacts", "results");
+    var benchmarksDir = options.BenchmarksDir ?? (Directory.Exists(defaultBenchmarksDir) ? defaultBenchmarksDir : null);
+    var architecture = await ArchitectureBaselineMeasurer.MeasureAsync(
+        corpus,
+        options.StartupRuns,
+        options.NupkgPath,
+        benchmarksDir,
+        cts.Token).ConfigureAwait(false);
+
+    Console.WriteLine("Analyzing default profile recommendation & schema-trimming opportunities...");
+    var recommendation = new ProfileRecommendationAnalyzer(counter).Analyze(discovery, fullToolsListRawJson);
+
+    var serverAssembly = typeof(Sherlock.MCP.Server.Shared.ToolProfile).Assembly;
+    var serverVersion = serverAssembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+        ?? serverAssembly.GetName().Version?.ToString()
+        ?? "unknown";
+    var tfm = Assembly.GetExecutingAssembly().GetCustomAttribute<TargetFrameworkAttribute>()?.FrameworkName ?? "unknown";
+
+    var report = new FootprintReport(
+        SchemaVersion: "1.0.0",
+        ServerVersion: serverVersion,
+        TargetFramework: tfm,
+        RuntimeVersion: RuntimeInformation.FrameworkDescription,
+        OsPlatform: RuntimeInformation.OSDescription,
+        GeneratedAtUtc: options.Deterministic ? null : DateTimeOffset.UtcNow.ToString("O"),
+        Discovery: discovery,
+        PayloadEfficiency: payloadEfficiency,
+        Architecture: architecture,
+        Recommendation: recommendation);
+
+    var outputDir = options.OutputDir ?? Path.Combine(corpus.RepoRoot, "artifacts", "footprint");
+    var jsonPath = options.JsonPath ?? Path.Combine(outputDir, "footprint-report.json");
+    var mdPath = options.MarkdownPath ?? Path.Combine(outputDir, "footprint-report.md");
+
+    Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(jsonPath))!);
+    Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(mdPath))!);
+
+    await File.WriteAllTextAsync(jsonPath, ReportWriter.ToJson(report), cts.Token).ConfigureAwait(false);
+    await File.WriteAllTextAsync(mdPath, ReportWriter.ToMarkdown(report), cts.Token).ConfigureAwait(false);
+
+    Console.WriteLine();
+    Console.WriteLine($"JSON report:     {jsonPath}");
+    Console.WriteLine($"Markdown report: {mdPath}");
+    Console.WriteLine();
+    Console.WriteLine($"Full tools/list: {discovery.FullProfile.ToolsListWireResult.Cl100kTokens:N0} cl100k / {discovery.FullProfile.ToolsListWireResult.O200kTokens:N0} o200k ({discovery.FullProfile.ToolCount} tools)");
+    Console.WriteLine($"Core tools/list: {discovery.CoreProfile.ToolsListWireResult.Cl100kTokens:N0} cl100k / {discovery.CoreProfile.ToolsListWireResult.O200kTokens:N0} o200k ({discovery.CoreProfile.ToolCount} tools, -{discovery.CoreVsFullCl100kReductionPct:F1}% cl100k)");
+    Console.WriteLine($"Recommendation:  default='{recommendation.RecommendedDefaultProfile}' — {recommendation.Headline}");
+    return 0;
+}
+
+static CliOptions ParseOptions(string[] args)
+{
+    string? outputDir = null;
+    string? jsonPath = null;
+    string? markdownPath = null;
+    string? benchmarksDir = null;
+    string? nupkgPath = null;
+    var startupRuns = 5;
+    var deterministic = false;
+
+    for (var i = 0; i < args.Length; i++)
+    {
+        switch (args[i])
+        {
+            case "--out" when i + 1 < args.Length:
+                outputDir = args[++i];
+                break;
+            case "--json" when i + 1 < args.Length:
+                jsonPath = args[++i];
+                break;
+            case "--markdown" when i + 1 < args.Length:
+                markdownPath = args[++i];
+                break;
+            case "--benchmarks-dir" when i + 1 < args.Length:
+                benchmarksDir = args[++i];
+                break;
+            case "--nupkg" when i + 1 < args.Length:
+                nupkgPath = args[++i];
+                break;
+            case "--startup-runs" when i + 1 < args.Length && int.TryParse(args[i + 1], out var parsedRuns):
+                startupRuns = Math.Max(1, parsedRuns);
+                i++;
+                break;
+            case "--deterministic":
+                deterministic = true;
+                break;
+            default:
+                throw new ArgumentException($"Unknown or incomplete option '{args[i]}'. Pass --help for usage.");
+        }
+    }
+
+    return new CliOptions(outputDir, jsonPath, markdownPath, benchmarksDir, nupkgPath, startupRuns, deterministic);
+}
+
+static void PrintHelp()
+{
+    Console.WriteLine("""
+        Sherlock MCP Context-Footprint & Payload-Efficiency Harness
+
+        Usage:
+          dotnet run -c Release --project src/footprint -f net10.0 -- [options]
+
+        Options:
+          --out <dir>              Output directory for footprint-report.json and .md (default: artifacts/footprint)
+          --json <path>            Explicit path for JSON report
+          --markdown <path>        Explicit path for Markdown report
+          --benchmarks-dir <dir>   BenchmarkDotNet results directory to import (default: BenchmarkDotNet.Artifacts/results)
+          --nupkg <path>           Path to Sherlock.MCP.Server.*.nupkg (default: auto-detected under artifacts/)
+          --startup-runs <n>       Number of server startup timing runs per profile (default: 5)
+          --deterministic          Omit wall-clock timestamp from JSON/Markdown output
+          -h, --help               Show this help text
+        """);
+}
+
+file sealed record CliOptions(
+    string? OutputDir,
+    string? JsonPath,
+    string? MarkdownPath,
+    string? BenchmarksDir,
+    string? NupkgPath,
+    int StartupRuns,
+    bool Deterministic);

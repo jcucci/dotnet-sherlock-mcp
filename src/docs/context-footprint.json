@@ -1,0 +1,5504 @@
+{
+  "schemaVersion": "1.0.0",
+  "serverVersion": "4.0.1",
+  "targetFramework": ".NETCoreApp,Version=v10.0",
+  "runtimeVersion": ".NET 10.0.15",
+  "osPlatform": "Omarchy",
+  "discovery": {
+    "initialize": {
+      "totalWireResult": {
+        "utf8Bytes": 4087,
+        "chars": 4087,
+        "lines": 1,
+        "cl100kTokens": 922,
+        "o200kTokens": 936
+      },
+      "instructions": {
+        "utf8Bytes": 3692,
+        "chars": 3692,
+        "lines": 17,
+        "cl100kTokens": 772,
+        "o200kTokens": 783
+      },
+      "serverInfo": {
+        "utf8Bytes": 50,
+        "chars": 50,
+        "lines": 1,
+        "cl100kTokens": 19,
+        "o200kTokens": 19
+      },
+      "capabilities": {
+        "utf8Bytes": 124,
+        "chars": 124,
+        "lines": 1,
+        "cl100kTokens": 33,
+        "o200kTokens": 33
+      },
+      "protocolVersion": "2025-11-25",
+      "serverName": "Sherlock.MCP.Server",
+      "serverVersion": "4.0.1.0"
+    },
+    "promptsList": {
+      "utf8Bytes": 1547,
+      "chars": 1547,
+      "lines": 1,
+      "cl100kTokens": 341,
+      "o200kTokens": 348
+    },
+    "promptCount": 3,
+    "resourceTemplatesList": {
+      "utf8Bytes": 1151,
+      "chars": 1151,
+      "lines": 1,
+      "cl100kTokens": 257,
+      "o200kTokens": 268
+    },
+    "resourceTemplateCount": 3,
+    "fullProfile": {
+      "profile": "full",
+      "toolCount": 40,
+      "toolsListWireResult": {
+        "utf8Bytes": 100102,
+        "chars": 100102,
+        "lines": 1,
+        "cl100kTokens": 22099,
+        "o200kTokens": 23026
+      },
+      "totalUpfrontWireResult": {
+        "utf8Bytes": 106887,
+        "chars": 106887,
+        "lines": 4,
+        "cl100kTokens": 23619,
+        "o200kTokens": 24578
+      },
+      "fieldTotals": {
+        "name": {
+          "utf8Bytes": 858,
+          "chars": 858,
+          "lines": 40,
+          "cl100kTokens": 222,
+          "o200kTokens": 231
+        },
+        "description": {
+          "utf8Bytes": 15415,
+          "chars": 15415,
+          "lines": 40,
+          "cl100kTokens": 3318,
+          "o200kTokens": 3346
+        },
+        "inputSchema": {
+          "utf8Bytes": 42792,
+          "chars": 42792,
+          "lines": 40,
+          "cl100kTokens": 9489,
+          "o200kTokens": 9888
+        },
+        "outputSchema": {
+          "utf8Bytes": 33356,
+          "chars": 33356,
+          "lines": 22,
+          "cl100kTokens": 7462,
+          "o200kTokens": 7997
+        },
+        "annotations": {
+          "utf8Bytes": 3900,
+          "chars": 3900,
+          "lines": 40,
+          "cl100kTokens": 983,
+          "o200kTokens": 1017
+        },
+        "titleAndMeta": {
+          "utf8Bytes": 858,
+          "chars": 858,
+          "lines": 40,
+          "cl100kTokens": 218,
+          "o200kTokens": 213
+        },
+        "structuralJsonOverhead": {
+          "utf8Bytes": 2923,
+          "chars": 2923,
+          "lines": -221,
+          "cl100kTokens": 407,
+          "o200kTokens": 334
+        },
+        "toolsWithOutputSchema": 22,
+        "outputSchemaShareOfToolsListCl100kPct": 33.8,
+        "outputSchemaShareOfToolsListO200kPct": 34.7
+      },
+      "tools": [
+        {
+          "name": "analyze_assembly",
+          "group": "metadata",
+          "isCore": false,
+          "hasOutputSchema": false,
+          "totalJson": {
+            "utf8Bytes": 1135,
+            "chars": 1135,
+            "lines": 1,
+            "cl100kTokens": 245,
+            "o200kTokens": 251
+          },
+          "nameField": {
+            "utf8Bytes": 18,
+            "chars": 18,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 6
+          },
+          "descriptionField": {
+            "utf8Bytes": 212,
+            "chars": 212,
+            "lines": 1,
+            "cl100kTokens": 44,
+            "o200kTokens": 44
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 730,
+            "chars": 730,
+            "lines": 1,
+            "cl100kTokens": 159,
+            "o200kTokens": 166
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 0,
+            "chars": 0,
+            "lines": 0,
+            "cl100kTokens": 0,
+            "o200kTokens": 0
+          },
+          "annotationsField": {
+            "utf8Bytes": 94,
+            "chars": 94,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 24
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 18,
+            "chars": 18,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 4
+          }
+        },
+        {
+          "name": "analyze_method",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 3609,
+            "chars": 3609,
+            "lines": 1,
+            "cl100kTokens": 784,
+            "o200kTokens": 834
+          },
+          "nameField": {
+            "utf8Bytes": 16,
+            "chars": 16,
+            "lines": 1,
+            "cl100kTokens": 4,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 267,
+            "chars": 267,
+            "lines": 1,
+            "cl100kTokens": 53,
+            "o200kTokens": 53
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 924,
+            "chars": 924,
+            "lines": 1,
+            "cl100kTokens": 195,
+            "o200kTokens": 207
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 2215,
+            "chars": 2215,
+            "lines": 1,
+            "cl100kTokens": 492,
+            "o200kTokens": 532
+          },
+          "annotationsField": {
+            "utf8Bytes": 92,
+            "chars": 92,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 24
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 16,
+            "chars": 16,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 4
+          }
+        },
+        {
+          "name": "analyze_project",
+          "group": "project",
+          "isCore": false,
+          "hasOutputSchema": false,
+          "totalJson": {
+            "utf8Bytes": 816,
+            "chars": 816,
+            "lines": 1,
+            "cl100kTokens": 173,
+            "o200kTokens": 175
+          },
+          "nameField": {
+            "utf8Bytes": 17,
+            "chars": 17,
+            "lines": 1,
+            "cl100kTokens": 4,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 395,
+            "chars": 395,
+            "lines": 1,
+            "cl100kTokens": 83,
+            "o200kTokens": 83
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 231,
+            "chars": 231,
+            "lines": 1,
+            "cl100kTokens": 48,
+            "o200kTokens": 52
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 0,
+            "chars": 0,
+            "lines": 0,
+            "cl100kTokens": 0,
+            "o200kTokens": 0
+          },
+          "annotationsField": {
+            "utf8Bytes": 93,
+            "chars": 93,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 24
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 17,
+            "chars": 17,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 4
+          }
+        },
+        {
+          "name": "analyze_solution",
+          "group": "project",
+          "isCore": false,
+          "hasOutputSchema": false,
+          "totalJson": {
+            "utf8Bytes": 583,
+            "chars": 583,
+            "lines": 1,
+            "cl100kTokens": 123,
+            "o200kTokens": 125
+          },
+          "nameField": {
+            "utf8Bytes": 18,
+            "chars": 18,
+            "lines": 1,
+            "cl100kTokens": 4,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 160,
+            "chars": 160,
+            "lines": 1,
+            "cl100kTokens": 31,
+            "o200kTokens": 31
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 230,
+            "chars": 230,
+            "lines": 1,
+            "cl100kTokens": 50,
+            "o200kTokens": 54
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 0,
+            "chars": 0,
+            "lines": 0,
+            "cl100kTokens": 0,
+            "o200kTokens": 0
+          },
+          "annotationsField": {
+            "utf8Bytes": 94,
+            "chars": 94,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 24
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 18,
+            "chars": 18,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 4
+          }
+        },
+        {
+          "name": "compare_api_surface",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 5404,
+            "chars": 5404,
+            "lines": 1,
+            "cl100kTokens": 1209,
+            "o200kTokens": 1258
+          },
+          "nameField": {
+            "utf8Bytes": 21,
+            "chars": 21,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 764,
+            "chars": 764,
+            "lines": 1,
+            "cl100kTokens": 165,
+            "o200kTokens": 166
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1430,
+            "chars": 1430,
+            "lines": 1,
+            "cl100kTokens": 339,
+            "o200kTokens": 350
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 2970,
+            "chars": 2970,
+            "lines": 1,
+            "cl100kTokens": 652,
+            "o200kTokens": 691
+          },
+          "annotationsField": {
+            "utf8Bytes": 119,
+            "chars": 119,
+            "lines": 1,
+            "cl100kTokens": 31,
+            "o200kTokens": 32
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 21,
+            "chars": 21,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "decompile_member",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 3190,
+            "chars": 3190,
+            "lines": 1,
+            "cl100kTokens": 710,
+            "o200kTokens": 737
+          },
+          "nameField": {
+            "utf8Bytes": 18,
+            "chars": 18,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 325,
+            "chars": 325,
+            "lines": 1,
+            "cl100kTokens": 72,
+            "o200kTokens": 72
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1734,
+            "chars": 1734,
+            "lines": 1,
+            "cl100kTokens": 380,
+            "o200kTokens": 392
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 922,
+            "chars": 922,
+            "lines": 1,
+            "cl100kTokens": 211,
+            "o200kTokens": 229
+          },
+          "annotationsField": {
+            "utf8Bytes": 94,
+            "chars": 94,
+            "lines": 1,
+            "cl100kTokens": 25,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 18,
+            "chars": 18,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "decompile_type",
+          "group": "decompile",
+          "isCore": false,
+          "hasOutputSchema": false,
+          "totalJson": {
+            "utf8Bytes": 1543,
+            "chars": 1543,
+            "lines": 1,
+            "cl100kTokens": 341,
+            "o200kTokens": 349
+          },
+          "nameField": {
+            "utf8Bytes": 16,
+            "chars": 16,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 201,
+            "chars": 201,
+            "lines": 1,
+            "cl100kTokens": 49,
+            "o200kTokens": 49
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1155,
+            "chars": 1155,
+            "lines": 1,
+            "cl100kTokens": 248,
+            "o200kTokens": 258
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 0,
+            "chars": 0,
+            "lines": 0,
+            "cl100kTokens": 0,
+            "o200kTokens": 0
+          },
+          "annotationsField": {
+            "utf8Bytes": 92,
+            "chars": 92,
+            "lines": 1,
+            "cl100kTokens": 25,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 16,
+            "chars": 16,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "find_assembly_by_class_name",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 1622,
+            "chars": 1622,
+            "lines": 1,
+            "cl100kTokens": 359,
+            "o200kTokens": 378
+          },
+          "nameField": {
+            "utf8Bytes": 29,
+            "chars": 29,
+            "lines": 1,
+            "cl100kTokens": 8,
+            "o200kTokens": 8
+          },
+          "descriptionField": {
+            "utf8Bytes": 378,
+            "chars": 378,
+            "lines": 1,
+            "cl100kTokens": 78,
+            "o200kTokens": 79
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 368,
+            "chars": 368,
+            "lines": 1,
+            "cl100kTokens": 92,
+            "o200kTokens": 96
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 656,
+            "chars": 656,
+            "lines": 1,
+            "cl100kTokens": 143,
+            "o200kTokens": 158
+          },
+          "annotationsField": {
+            "utf8Bytes": 83,
+            "chars": 83,
+            "lines": 1,
+            "cl100kTokens": 20,
+            "o200kTokens": 21
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 29,
+            "chars": 29,
+            "lines": 1,
+            "cl100kTokens": 7,
+            "o200kTokens": 7
+          }
+        },
+        {
+          "name": "find_assembly_by_file_name",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 1558,
+            "chars": 1558,
+            "lines": 1,
+            "cl100kTokens": 336,
+            "o200kTokens": 353
+          },
+          "nameField": {
+            "utf8Bytes": 28,
+            "chars": 28,
+            "lines": 1,
+            "cl100kTokens": 8,
+            "o200kTokens": 8
+          },
+          "descriptionField": {
+            "utf8Bytes": 342,
+            "chars": 342,
+            "lines": 1,
+            "cl100kTokens": 71,
+            "o200kTokens": 71
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 343,
+            "chars": 343,
+            "lines": 1,
+            "cl100kTokens": 76,
+            "o200kTokens": 79
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 656,
+            "chars": 656,
+            "lines": 1,
+            "cl100kTokens": 143,
+            "o200kTokens": 158
+          },
+          "annotationsField": {
+            "utf8Bytes": 82,
+            "chars": 82,
+            "lines": 1,
+            "cl100kTokens": 20,
+            "o200kTokens": 21
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 28,
+            "chars": 28,
+            "lines": 1,
+            "cl100kTokens": 7,
+            "o200kTokens": 7
+          }
+        },
+        {
+          "name": "find_assembly_by_nuget_package",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 2149,
+            "chars": 2149,
+            "lines": 1,
+            "cl100kTokens": 506,
+            "o200kTokens": 516
+          },
+          "nameField": {
+            "utf8Bytes": 32,
+            "chars": 32,
+            "lines": 1,
+            "cl100kTokens": 10,
+            "o200kTokens": 10
+          },
+          "descriptionField": {
+            "utf8Bytes": 418,
+            "chars": 418,
+            "lines": 1,
+            "cl100kTokens": 93,
+            "o200kTokens": 93
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 586,
+            "chars": 586,
+            "lines": 1,
+            "cl100kTokens": 149,
+            "o200kTokens": 153
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 916,
+            "chars": 916,
+            "lines": 1,
+            "cl100kTokens": 213,
+            "o200kTokens": 221
+          },
+          "annotationsField": {
+            "utf8Bytes": 86,
+            "chars": 86,
+            "lines": 1,
+            "cl100kTokens": 21,
+            "o200kTokens": 22
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 32,
+            "chars": 32,
+            "lines": 1,
+            "cl100kTokens": 8,
+            "o200kTokens": 8
+          }
+        },
+        {
+          "name": "find_deps_json_dependencies",
+          "group": "project",
+          "isCore": false,
+          "hasOutputSchema": false,
+          "totalJson": {
+            "utf8Bytes": 716,
+            "chars": 716,
+            "lines": 1,
+            "cl100kTokens": 144,
+            "o200kTokens": 149
+          },
+          "nameField": {
+            "utf8Bytes": 29,
+            "chars": 29,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 7
+          },
+          "descriptionField": {
+            "utf8Bytes": 144,
+            "chars": 144,
+            "lines": 1,
+            "cl100kTokens": 25,
+            "o200kTokens": 25
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 346,
+            "chars": 346,
+            "lines": 1,
+            "cl100kTokens": 73,
+            "o200kTokens": 78
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 0,
+            "chars": 0,
+            "lines": 0,
+            "cl100kTokens": 0,
+            "o200kTokens": 0
+          },
+          "annotationsField": {
+            "utf8Bytes": 105,
+            "chars": 105,
+            "lines": 1,
+            "cl100kTokens": 25,
+            "o200kTokens": 26
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 29,
+            "chars": 29,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          }
+        },
+        {
+          "name": "find_ef_entities",
+          "group": "frameworks",
+          "isCore": false,
+          "hasOutputSchema": false,
+          "totalJson": {
+            "utf8Bytes": 2197,
+            "chars": 2197,
+            "lines": 1,
+            "cl100kTokens": 474,
+            "o200kTokens": 497
+          },
+          "nameField": {
+            "utf8Bytes": 18,
+            "chars": 18,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 6
+          },
+          "descriptionField": {
+            "utf8Bytes": 330,
+            "chars": 330,
+            "lines": 1,
+            "cl100kTokens": 69,
+            "o200kTokens": 73
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1674,
+            "chars": 1674,
+            "lines": 1,
+            "cl100kTokens": 362,
+            "o200kTokens": 381
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 0,
+            "chars": 0,
+            "lines": 0,
+            "cl100kTokens": 0,
+            "o200kTokens": 0
+          },
+          "annotationsField": {
+            "utf8Bytes": 94,
+            "chars": 94,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 18,
+            "chars": 18,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "find_endpoints",
+          "group": "frameworks",
+          "isCore": false,
+          "hasOutputSchema": false,
+          "totalJson": {
+            "utf8Bytes": 2520,
+            "chars": 2520,
+            "lines": 1,
+            "cl100kTokens": 549,
+            "o200kTokens": 564
+          },
+          "nameField": {
+            "utf8Bytes": 16,
+            "chars": 16,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 599,
+            "chars": 599,
+            "lines": 1,
+            "cl100kTokens": 133,
+            "o200kTokens": 135
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1734,
+            "chars": 1734,
+            "lines": 1,
+            "cl100kTokens": 373,
+            "o200kTokens": 387
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 0,
+            "chars": 0,
+            "lines": 0,
+            "cl100kTokens": 0,
+            "o200kTokens": 0
+          },
+          "annotationsField": {
+            "utf8Bytes": 92,
+            "chars": 92,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 16,
+            "chars": 16,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "find_extension_methods_for",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 3899,
+            "chars": 3899,
+            "lines": 1,
+            "cl100kTokens": 855,
+            "o200kTokens": 905
+          },
+          "nameField": {
+            "utf8Bytes": 28,
+            "chars": 28,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          },
+          "descriptionField": {
+            "utf8Bytes": 680,
+            "chars": 680,
+            "lines": 1,
+            "cl100kTokens": 155,
+            "o200kTokens": 160
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1637,
+            "chars": 1637,
+            "lines": 1,
+            "cl100kTokens": 359,
+            "o200kTokens": 377
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 1343,
+            "chars": 1343,
+            "lines": 1,
+            "cl100kTokens": 291,
+            "o200kTokens": 320
+          },
+          "annotationsField": {
+            "utf8Bytes": 104,
+            "chars": 104,
+            "lines": 1,
+            "cl100kTokens": 25,
+            "o200kTokens": 26
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 28,
+            "chars": 28,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          }
+        },
+        {
+          "name": "find_handlers",
+          "group": "frameworks",
+          "isCore": false,
+          "hasOutputSchema": false,
+          "totalJson": {
+            "utf8Bytes": 2561,
+            "chars": 2561,
+            "lines": 1,
+            "cl100kTokens": 611,
+            "o200kTokens": 628
+          },
+          "nameField": {
+            "utf8Bytes": 15,
+            "chars": 15,
+            "lines": 1,
+            "cl100kTokens": 4,
+            "o200kTokens": 4
+          },
+          "descriptionField": {
+            "utf8Bytes": 594,
+            "chars": 594,
+            "lines": 1,
+            "cl100kTokens": 163,
+            "o200kTokens": 163
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1783,
+            "chars": 1783,
+            "lines": 1,
+            "cl100kTokens": 408,
+            "o200kTokens": 424
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 0,
+            "chars": 0,
+            "lines": 0,
+            "cl100kTokens": 0,
+            "o200kTokens": 0
+          },
+          "annotationsField": {
+            "utf8Bytes": 91,
+            "chars": 91,
+            "lines": 1,
+            "cl100kTokens": 23,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 15,
+            "chars": 15,
+            "lines": 1,
+            "cl100kTokens": 4,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "find_implementations_of",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 3688,
+            "chars": 3688,
+            "lines": 1,
+            "cl100kTokens": 839,
+            "o200kTokens": 889
+          },
+          "nameField": {
+            "utf8Bytes": 25,
+            "chars": 25,
+            "lines": 1,
+            "cl100kTokens": 7,
+            "o200kTokens": 7
+          },
+          "descriptionField": {
+            "utf8Bytes": 434,
+            "chars": 434,
+            "lines": 1,
+            "cl100kTokens": 119,
+            "o200kTokens": 126
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1679,
+            "chars": 1679,
+            "lines": 1,
+            "cl100kTokens": 374,
+            "o200kTokens": 391
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 1345,
+            "chars": 1345,
+            "lines": 1,
+            "cl100kTokens": 295,
+            "o200kTokens": 323
+          },
+          "annotationsField": {
+            "utf8Bytes": 101,
+            "chars": 101,
+            "lines": 1,
+            "cl100kTokens": 25,
+            "o200kTokens": 26
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 25,
+            "chars": 25,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          }
+        },
+        {
+          "name": "find_methods_returning",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 3531,
+            "chars": 3531,
+            "lines": 1,
+            "cl100kTokens": 772,
+            "o200kTokens": 821
+          },
+          "nameField": {
+            "utf8Bytes": 24,
+            "chars": 24,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          },
+          "descriptionField": {
+            "utf8Bytes": 372,
+            "chars": 372,
+            "lines": 1,
+            "cl100kTokens": 92,
+            "o200kTokens": 96
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1592,
+            "chars": 1592,
+            "lines": 1,
+            "cl100kTokens": 341,
+            "o200kTokens": 359
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 1340,
+            "chars": 1340,
+            "lines": 1,
+            "cl100kTokens": 291,
+            "o200kTokens": 320
+          },
+          "annotationsField": {
+            "utf8Bytes": 100,
+            "chars": 100,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 24,
+            "chars": 24,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "find_references_to",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 4258,
+            "chars": 4258,
+            "lines": 1,
+            "cl100kTokens": 947,
+            "o200kTokens": 994
+          },
+          "nameField": {
+            "utf8Bytes": 20,
+            "chars": 20,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 6
+          },
+          "descriptionField": {
+            "utf8Bytes": 583,
+            "chars": 583,
+            "lines": 1,
+            "cl100kTokens": 128,
+            "o200kTokens": 129
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1987,
+            "chars": 1987,
+            "lines": 1,
+            "cl100kTokens": 448,
+            "o200kTokens": 465
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 1473,
+            "chars": 1473,
+            "lines": 1,
+            "cl100kTokens": 325,
+            "o200kTokens": 355
+          },
+          "annotationsField": {
+            "utf8Bytes": 96,
+            "chars": 96,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 20,
+            "chars": 20,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "find_service_registrations",
+          "group": "frameworks",
+          "isCore": false,
+          "hasOutputSchema": false,
+          "totalJson": {
+            "utf8Bytes": 2858,
+            "chars": 2858,
+            "lines": 1,
+            "cl100kTokens": 611,
+            "o200kTokens": 628
+          },
+          "nameField": {
+            "utf8Bytes": 28,
+            "chars": 28,
+            "lines": 1,
+            "cl100kTokens": 7,
+            "o200kTokens": 7
+          },
+          "descriptionField": {
+            "utf8Bytes": 760,
+            "chars": 760,
+            "lines": 1,
+            "cl100kTokens": 149,
+            "o200kTokens": 149
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1875,
+            "chars": 1875,
+            "lines": 1,
+            "cl100kTokens": 415,
+            "o200kTokens": 433
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 0,
+            "chars": 0,
+            "lines": 0,
+            "cl100kTokens": 0,
+            "o200kTokens": 0
+          },
+          "annotationsField": {
+            "utf8Bytes": 104,
+            "chars": 104,
+            "lines": 1,
+            "cl100kTokens": 25,
+            "o200kTokens": 26
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 28,
+            "chars": 28,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          }
+        },
+        {
+          "name": "get_assembly_info",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 2657,
+            "chars": 2657,
+            "lines": 1,
+            "cl100kTokens": 584,
+            "o200kTokens": 607
+          },
+          "nameField": {
+            "utf8Bytes": 19,
+            "chars": 19,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          },
+          "descriptionField": {
+            "utf8Bytes": 242,
+            "chars": 242,
+            "lines": 1,
+            "cl100kTokens": 47,
+            "o200kTokens": 47
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 583,
+            "chars": 583,
+            "lines": 1,
+            "cl100kTokens": 133,
+            "o200kTokens": 138
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 1620,
+            "chars": 1620,
+            "lines": 1,
+            "cl100kTokens": 358,
+            "o200kTokens": 377
+          },
+          "annotationsField": {
+            "utf8Bytes": 95,
+            "chars": 95,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 19,
+            "chars": 19,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "get_generic_type_info",
+          "group": "metadata",
+          "isCore": false,
+          "hasOutputSchema": false,
+          "totalJson": {
+            "utf8Bytes": 873,
+            "chars": 873,
+            "lines": 1,
+            "cl100kTokens": 183,
+            "o200kTokens": 189
+          },
+          "nameField": {
+            "utf8Bytes": 23,
+            "chars": 23,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          },
+          "descriptionField": {
+            "utf8Bytes": 142,
+            "chars": 142,
+            "lines": 1,
+            "cl100kTokens": 26,
+            "o200kTokens": 26
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 523,
+            "chars": 523,
+            "lines": 1,
+            "cl100kTokens": 112,
+            "o200kTokens": 118
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 0,
+            "chars": 0,
+            "lines": 0,
+            "cl100kTokens": 0,
+            "o200kTokens": 0
+          },
+          "annotationsField": {
+            "utf8Bytes": 99,
+            "chars": 99,
+            "lines": 1,
+            "cl100kTokens": 25,
+            "o200kTokens": 26
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 23,
+            "chars": 23,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          }
+        },
+        {
+          "name": "get_member_attributes",
+          "group": "metadata",
+          "isCore": false,
+          "hasOutputSchema": false,
+          "totalJson": {
+            "utf8Bytes": 1264,
+            "chars": 1264,
+            "lines": 1,
+            "cl100kTokens": 262,
+            "o200kTokens": 272
+          },
+          "nameField": {
+            "utf8Bytes": 23,
+            "chars": 23,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 202,
+            "chars": 202,
+            "lines": 1,
+            "cl100kTokens": 38,
+            "o200kTokens": 38
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 854,
+            "chars": 854,
+            "lines": 1,
+            "cl100kTokens": 182,
+            "o200kTokens": 192
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 0,
+            "chars": 0,
+            "lines": 0,
+            "cl100kTokens": 0,
+            "o200kTokens": 0
+          },
+          "annotationsField": {
+            "utf8Bytes": 99,
+            "chars": 99,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 23,
+            "chars": 23,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "get_member_source",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 3782,
+            "chars": 3782,
+            "lines": 1,
+            "cl100kTokens": 847,
+            "o200kTokens": 881
+          },
+          "nameField": {
+            "utf8Bytes": 19,
+            "chars": 19,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 577,
+            "chars": 577,
+            "lines": 1,
+            "cl100kTokens": 130,
+            "o200kTokens": 130
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1734,
+            "chars": 1734,
+            "lines": 1,
+            "cl100kTokens": 380,
+            "o200kTokens": 392
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 1260,
+            "chars": 1260,
+            "lines": 1,
+            "cl100kTokens": 292,
+            "o200kTokens": 315
+          },
+          "annotationsField": {
+            "utf8Bytes": 94,
+            "chars": 94,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 19,
+            "chars": 19,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "get_method_calls",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 3842,
+            "chars": 3842,
+            "lines": 1,
+            "cl100kTokens": 891,
+            "o200kTokens": 922
+          },
+          "nameField": {
+            "utf8Bytes": 18,
+            "chars": 18,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 712,
+            "chars": 712,
+            "lines": 1,
+            "cl100kTokens": 165,
+            "o200kTokens": 164
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1947,
+            "chars": 1947,
+            "lines": 1,
+            "cl100kTokens": 448,
+            "o200kTokens": 463
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 974,
+            "chars": 974,
+            "lines": 1,
+            "cl100kTokens": 232,
+            "o200kTokens": 250
+          },
+          "annotationsField": {
+            "utf8Bytes": 94,
+            "chars": 94,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 18,
+            "chars": 18,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "get_nested_types",
+          "group": "metadata",
+          "isCore": false,
+          "hasOutputSchema": false,
+          "totalJson": {
+            "utf8Bytes": 840,
+            "chars": 840,
+            "lines": 1,
+            "cl100kTokens": 180,
+            "o200kTokens": 186
+          },
+          "nameField": {
+            "utf8Bytes": 18,
+            "chars": 18,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 124,
+            "chars": 124,
+            "lines": 1,
+            "cl100kTokens": 26,
+            "o200kTokens": 26
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 523,
+            "chars": 523,
+            "lines": 1,
+            "cl100kTokens": 112,
+            "o200kTokens": 118
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 0,
+            "chars": 0,
+            "lines": 0,
+            "cl100kTokens": 0,
+            "o200kTokens": 0
+          },
+          "annotationsField": {
+            "utf8Bytes": 94,
+            "chars": 94,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 18,
+            "chars": 18,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "get_package_graph",
+          "group": "project",
+          "isCore": false,
+          "hasOutputSchema": false,
+          "totalJson": {
+            "utf8Bytes": 2582,
+            "chars": 2582,
+            "lines": 1,
+            "cl100kTokens": 578,
+            "o200kTokens": 588
+          },
+          "nameField": {
+            "utf8Bytes": 19,
+            "chars": 19,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 652,
+            "chars": 652,
+            "lines": 1,
+            "cl100kTokens": 140,
+            "o200kTokens": 140
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1712,
+            "chars": 1712,
+            "lines": 1,
+            "cl100kTokens": 389,
+            "o200kTokens": 399
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 0,
+            "chars": 0,
+            "lines": 0,
+            "cl100kTokens": 0,
+            "o200kTokens": 0
+          },
+          "annotationsField": {
+            "utf8Bytes": 117,
+            "chars": 117,
+            "lines": 1,
+            "cl100kTokens": 31,
+            "o200kTokens": 32
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 19,
+            "chars": 19,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "get_parameter_attributes",
+          "group": "metadata",
+          "isCore": false,
+          "hasOutputSchema": false,
+          "totalJson": {
+            "utf8Bytes": 1186,
+            "chars": 1186,
+            "lines": 1,
+            "cl100kTokens": 238,
+            "o200kTokens": 251
+          },
+          "nameField": {
+            "utf8Bytes": 26,
+            "chars": 26,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 167,
+            "chars": 167,
+            "lines": 1,
+            "cl100kTokens": 32,
+            "o200kTokens": 33
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 802,
+            "chars": 802,
+            "lines": 1,
+            "cl100kTokens": 164,
+            "o200kTokens": 176
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 0,
+            "chars": 0,
+            "lines": 0,
+            "cl100kTokens": 0,
+            "o200kTokens": 0
+          },
+          "annotationsField": {
+            "utf8Bytes": 102,
+            "chars": 102,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 26,
+            "chars": 26,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "get_project_output_paths",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 1653,
+            "chars": 1653,
+            "lines": 1,
+            "cl100kTokens": 347,
+            "o200kTokens": 363
+          },
+          "nameField": {
+            "utf8Bytes": 26,
+            "chars": 26,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          },
+          "descriptionField": {
+            "utf8Bytes": 298,
+            "chars": 298,
+            "lines": 1,
+            "cl100kTokens": 54,
+            "o200kTokens": 54
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 357,
+            "chars": 357,
+            "lines": 1,
+            "cl100kTokens": 74,
+            "o200kTokens": 79
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 765,
+            "chars": 765,
+            "lines": 1,
+            "cl100kTokens": 171,
+            "o200kTokens": 183
+          },
+          "annotationsField": {
+            "utf8Bytes": 102,
+            "chars": 102,
+            "lines": 1,
+            "cl100kTokens": 25,
+            "o200kTokens": 26
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 26,
+            "chars": 26,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          }
+        },
+        {
+          "name": "get_runtime_options",
+          "group": "config",
+          "isCore": false,
+          "hasOutputSchema": false,
+          "totalJson": {
+            "utf8Bytes": 415,
+            "chars": 415,
+            "lines": 1,
+            "cl100kTokens": 82,
+            "o200kTokens": 83
+          },
+          "nameField": {
+            "utf8Bytes": 21,
+            "chars": 21,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 180,
+            "chars": 180,
+            "lines": 1,
+            "cl100kTokens": 31,
+            "o200kTokens": 31
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 33,
+            "chars": 33,
+            "lines": 1,
+            "cl100kTokens": 9,
+            "o200kTokens": 9
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 0,
+            "chars": 0,
+            "lines": 0,
+            "cl100kTokens": 0,
+            "o200kTokens": 0
+          },
+          "annotationsField": {
+            "utf8Bytes": 97,
+            "chars": 97,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 21,
+            "chars": 21,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "get_type_attributes",
+          "group": "metadata",
+          "isCore": false,
+          "hasOutputSchema": false,
+          "totalJson": {
+            "utf8Bytes": 862,
+            "chars": 862,
+            "lines": 1,
+            "cl100kTokens": 181,
+            "o200kTokens": 188
+          },
+          "nameField": {
+            "utf8Bytes": 21,
+            "chars": 21,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 137,
+            "chars": 137,
+            "lines": 1,
+            "cl100kTokens": 27,
+            "o200kTokens": 28
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 523,
+            "chars": 523,
+            "lines": 1,
+            "cl100kTokens": 112,
+            "o200kTokens": 118
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 0,
+            "chars": 0,
+            "lines": 0,
+            "cl100kTokens": 0,
+            "o200kTokens": 0
+          },
+          "annotationsField": {
+            "utf8Bytes": 97,
+            "chars": 97,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 21,
+            "chars": 21,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "get_type_hierarchy",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 4627,
+            "chars": 4627,
+            "lines": 1,
+            "cl100kTokens": 1027,
+            "o200kTokens": 1077
+          },
+          "nameField": {
+            "utf8Bytes": 20,
+            "chars": 20,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 6
+          },
+          "descriptionField": {
+            "utf8Bytes": 481,
+            "chars": 481,
+            "lines": 1,
+            "cl100kTokens": 98,
+            "o200kTokens": 97
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1146,
+            "chars": 1146,
+            "lines": 1,
+            "cl100kTokens": 259,
+            "o200kTokens": 269
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 2785,
+            "chars": 2785,
+            "lines": 1,
+            "cl100kTokens": 623,
+            "o200kTokens": 664
+          },
+          "annotationsField": {
+            "utf8Bytes": 96,
+            "chars": 96,
+            "lines": 1,
+            "cl100kTokens": 25,
+            "o200kTokens": 26
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 20,
+            "chars": 20,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          }
+        },
+        {
+          "name": "get_type_info",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 3116,
+            "chars": 3116,
+            "lines": 1,
+            "cl100kTokens": 677,
+            "o200kTokens": 714
+          },
+          "nameField": {
+            "utf8Bytes": 15,
+            "chars": 15,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 270,
+            "chars": 270,
+            "lines": 1,
+            "cl100kTokens": 50,
+            "o200kTokens": 50
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 582,
+            "chars": 582,
+            "lines": 1,
+            "cl100kTokens": 130,
+            "o200kTokens": 137
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 2064,
+            "chars": 2064,
+            "lines": 1,
+            "cl100kTokens": 452,
+            "o200kTokens": 483
+          },
+          "annotationsField": {
+            "utf8Bytes": 91,
+            "chars": 91,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 15,
+            "chars": 15,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "get_type_members",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 7334,
+            "chars": 7334,
+            "lines": 1,
+            "cl100kTokens": 1617,
+            "o200kTokens": 1691
+          },
+          "nameField": {
+            "utf8Bytes": 18,
+            "chars": 18,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 1136,
+            "chars": 1136,
+            "lines": 1,
+            "cl100kTokens": 238,
+            "o200kTokens": 238
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 2503,
+            "chars": 2503,
+            "lines": 1,
+            "cl100kTokens": 541,
+            "o200kTokens": 570
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 3486,
+            "chars": 3486,
+            "lines": 1,
+            "cl100kTokens": 793,
+            "o200kTokens": 839
+          },
+          "annotationsField": {
+            "utf8Bytes": 94,
+            "chars": 94,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 18,
+            "chars": 18,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "get_types_from_assembly",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 4670,
+            "chars": 4670,
+            "lines": 1,
+            "cl100kTokens": 1032,
+            "o200kTokens": 1074
+          },
+          "nameField": {
+            "utf8Bytes": 25,
+            "chars": 25,
+            "lines": 1,
+            "cl100kTokens": 7,
+            "o200kTokens": 7
+          },
+          "descriptionField": {
+            "utf8Bytes": 466,
+            "chars": 466,
+            "lines": 1,
+            "cl100kTokens": 100,
+            "o200kTokens": 101
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1559,
+            "chars": 1559,
+            "lines": 1,
+            "cl100kTokens": 344,
+            "o200kTokens": 354
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 2415,
+            "chars": 2415,
+            "lines": 1,
+            "cl100kTokens": 539,
+            "o200kTokens": 571
+          },
+          "annotationsField": {
+            "utf8Bytes": 101,
+            "chars": 101,
+            "lines": 1,
+            "cl100kTokens": 25,
+            "o200kTokens": 26
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 25,
+            "chars": 25,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          }
+        },
+        {
+          "name": "get_xml_docs_for_member",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 2685,
+            "chars": 2685,
+            "lines": 1,
+            "cl100kTokens": 614,
+            "o200kTokens": 635
+          },
+          "nameField": {
+            "utf8Bytes": 25,
+            "chars": 25,
+            "lines": 1,
+            "cl100kTokens": 7,
+            "o200kTokens": 7
+          },
+          "descriptionField": {
+            "utf8Bytes": 202,
+            "chars": 202,
+            "lines": 1,
+            "cl100kTokens": 41,
+            "o200kTokens": 41
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1111,
+            "chars": 1111,
+            "lines": 1,
+            "cl100kTokens": 254,
+            "o200kTokens": 262
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 1142,
+            "chars": 1142,
+            "lines": 1,
+            "cl100kTokens": 268,
+            "o200kTokens": 282
+          },
+          "annotationsField": {
+            "utf8Bytes": 101,
+            "chars": 101,
+            "lines": 1,
+            "cl100kTokens": 26,
+            "o200kTokens": 27
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 25,
+            "chars": 25,
+            "lines": 1,
+            "cl100kTokens": 7,
+            "o200kTokens": 7
+          }
+        },
+        {
+          "name": "get_xml_docs_for_type",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 2121,
+            "chars": 2121,
+            "lines": 1,
+            "cl100kTokens": 477,
+            "o200kTokens": 496
+          },
+          "nameField": {
+            "utf8Bytes": 23,
+            "chars": 23,
+            "lines": 1,
+            "cl100kTokens": 7,
+            "o200kTokens": 7
+          },
+          "descriptionField": {
+            "utf8Bytes": 171,
+            "chars": 171,
+            "lines": 1,
+            "cl100kTokens": 35,
+            "o200kTokens": 35
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 620,
+            "chars": 620,
+            "lines": 1,
+            "cl100kTokens": 131,
+            "o200kTokens": 138
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 1106,
+            "chars": 1106,
+            "lines": 1,
+            "cl100kTokens": 260,
+            "o200kTokens": 273
+          },
+          "annotationsField": {
+            "utf8Bytes": 99,
+            "chars": 99,
+            "lines": 1,
+            "cl100kTokens": 26,
+            "o200kTokens": 27
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 23,
+            "chars": 23,
+            "lines": 1,
+            "cl100kTokens": 7,
+            "o200kTokens": 7
+          }
+        },
+        {
+          "name": "open_assembly",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 1659,
+            "chars": 1659,
+            "lines": 1,
+            "cl100kTokens": 362,
+            "o200kTokens": 376
+          },
+          "nameField": {
+            "utf8Bytes": 15,
+            "chars": 15,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 361,
+            "chars": 361,
+            "lines": 1,
+            "cl100kTokens": 77,
+            "o200kTokens": 78
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 376,
+            "chars": 376,
+            "lines": 1,
+            "cl100kTokens": 77,
+            "o200kTokens": 81
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 699,
+            "chars": 699,
+            "lines": 1,
+            "cl100kTokens": 158,
+            "o200kTokens": 168
+          },
+          "annotationsField": {
+            "utf8Bytes": 114,
+            "chars": 114,
+            "lines": 1,
+            "cl100kTokens": 30,
+            "o200kTokens": 31
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 15,
+            "chars": 15,
+            "lines": 1,
+            "cl100kTokens": 4,
+            "o200kTokens": 4
+          }
+        },
+        {
+          "name": "resolve_package_references",
+          "group": "project",
+          "isCore": false,
+          "hasOutputSchema": false,
+          "totalJson": {
+            "utf8Bytes": 842,
+            "chars": 842,
+            "lines": 1,
+            "cl100kTokens": 160,
+            "o200kTokens": 168
+          },
+          "nameField": {
+            "utf8Bytes": 28,
+            "chars": 28,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 6
+          },
+          "descriptionField": {
+            "utf8Bytes": 375,
+            "chars": 375,
+            "lines": 1,
+            "cl100kTokens": 70,
+            "o200kTokens": 71
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 244,
+            "chars": 244,
+            "lines": 1,
+            "cl100kTokens": 48,
+            "o200kTokens": 54
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 0,
+            "chars": 0,
+            "lines": 0,
+            "cl100kTokens": 0,
+            "o200kTokens": 0
+          },
+          "annotationsField": {
+            "utf8Bytes": 104,
+            "chars": 104,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 28,
+            "chars": 28,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "search_members",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 3097,
+            "chars": 3097,
+            "lines": 1,
+            "cl100kTokens": 669,
+            "o200kTokens": 703
+          },
+          "nameField": {
+            "utf8Bytes": 16,
+            "chars": 16,
+            "lines": 1,
+            "cl100kTokens": 4,
+            "o200kTokens": 4
+          },
+          "descriptionField": {
+            "utf8Bytes": 399,
+            "chars": 399,
+            "lines": 1,
+            "cl100kTokens": 91,
+            "o200kTokens": 91
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1291,
+            "chars": 1291,
+            "lines": 1,
+            "cl100kTokens": 275,
+            "o200kTokens": 285
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 1204,
+            "chars": 1204,
+            "lines": 1,
+            "cl100kTokens": 260,
+            "o200kTokens": 285
+          },
+          "annotationsField": {
+            "utf8Bytes": 92,
+            "chars": 92,
+            "lines": 1,
+            "cl100kTokens": 23,
+            "o200kTokens": 24
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 16,
+            "chars": 16,
+            "lines": 1,
+            "cl100kTokens": 4,
+            "o200kTokens": 4
+          }
+        },
+        {
+          "name": "update_runtime_options",
+          "group": "config",
+          "isCore": false,
+          "hasOutputSchema": false,
+          "totalJson": {
+            "utf8Bytes": 2107,
+            "chars": 2107,
+            "lines": 1,
+            "cl100kTokens": 500,
+            "o200kTokens": 507
+          },
+          "nameField": {
+            "utf8Bytes": 24,
+            "chars": 24,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 163,
+            "chars": 163,
+            "lines": 1,
+            "cl100kTokens": 30,
+            "o200kTokens": 30
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1731,
+            "chars": 1731,
+            "lines": 1,
+            "cl100kTokens": 426,
+            "o200kTokens": 434
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 0,
+            "chars": 0,
+            "lines": 0,
+            "cl100kTokens": 0,
+            "o200kTokens": 0
+          },
+          "annotationsField": {
+            "utf8Bytes": 102,
+            "chars": 102,
+            "lines": 1,
+            "cl100kTokens": 26,
+            "o200kTokens": 26
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 24,
+            "chars": 24,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        }
+      ]
+    },
+    "coreProfile": {
+      "profile": "core",
+      "toolCount": 24,
+      "toolsListWireResult": {
+        "utf8Bytes": 77545,
+        "chars": 77545,
+        "lines": 1,
+        "cl100kTokens": 17266,
+        "o200kTokens": 18055
+      },
+      "totalUpfrontWireResult": {
+        "utf8Bytes": 84330,
+        "chars": 84330,
+        "lines": 4,
+        "cl100kTokens": 18786,
+        "o200kTokens": 19607
+      },
+      "fieldTotals": {
+        "name": {
+          "utf8Bytes": 505,
+          "chars": 505,
+          "lines": 24,
+          "cl100kTokens": 139,
+          "o200kTokens": 142
+        },
+        "description": {
+          "utf8Bytes": 11002,
+          "chars": 11002,
+          "lines": 24,
+          "cl100kTokens": 2414,
+          "o200kTokens": 2433
+        },
+        "inputSchema": {
+          "utf8Bytes": 26647,
+          "chars": 26647,
+          "lines": 24,
+          "cl100kTokens": 5951,
+          "o200kTokens": 6196
+        },
+        "outputSchema": {
+          "utf8Bytes": 34646,
+          "chars": 34646,
+          "lines": 24,
+          "cl100kTokens": 7764,
+          "o200kTokens": 8320
+        },
+        "annotations": {
+          "utf8Bytes": 2309,
+          "chars": 2309,
+          "lines": 24,
+          "cl100kTokens": 587,
+          "o200kTokens": 608
+        },
+        "titleAndMeta": {
+          "utf8Bytes": 505,
+          "chars": 505,
+          "lines": 24,
+          "cl100kTokens": 133,
+          "o200kTokens": 131
+        },
+        "structuralJsonOverhead": {
+          "utf8Bytes": 1931,
+          "chars": 1931,
+          "lines": -143,
+          "cl100kTokens": 278,
+          "o200kTokens": 225
+        },
+        "toolsWithOutputSchema": 24,
+        "outputSchemaShareOfToolsListCl100kPct": 45,
+        "outputSchemaShareOfToolsListO200kPct": 46.1
+      },
+      "tools": [
+        {
+          "name": "analyze_method",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 3609,
+            "chars": 3609,
+            "lines": 1,
+            "cl100kTokens": 784,
+            "o200kTokens": 834
+          },
+          "nameField": {
+            "utf8Bytes": 16,
+            "chars": 16,
+            "lines": 1,
+            "cl100kTokens": 4,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 267,
+            "chars": 267,
+            "lines": 1,
+            "cl100kTokens": 53,
+            "o200kTokens": 53
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 924,
+            "chars": 924,
+            "lines": 1,
+            "cl100kTokens": 195,
+            "o200kTokens": 207
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 2215,
+            "chars": 2215,
+            "lines": 1,
+            "cl100kTokens": 492,
+            "o200kTokens": 532
+          },
+          "annotationsField": {
+            "utf8Bytes": 92,
+            "chars": 92,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 24
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 16,
+            "chars": 16,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 4
+          }
+        },
+        {
+          "name": "compare_api_surface",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 5404,
+            "chars": 5404,
+            "lines": 1,
+            "cl100kTokens": 1209,
+            "o200kTokens": 1258
+          },
+          "nameField": {
+            "utf8Bytes": 21,
+            "chars": 21,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 764,
+            "chars": 764,
+            "lines": 1,
+            "cl100kTokens": 165,
+            "o200kTokens": 166
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1430,
+            "chars": 1430,
+            "lines": 1,
+            "cl100kTokens": 339,
+            "o200kTokens": 350
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 2970,
+            "chars": 2970,
+            "lines": 1,
+            "cl100kTokens": 652,
+            "o200kTokens": 691
+          },
+          "annotationsField": {
+            "utf8Bytes": 119,
+            "chars": 119,
+            "lines": 1,
+            "cl100kTokens": 31,
+            "o200kTokens": 32
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 21,
+            "chars": 21,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "decompile_member",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 3190,
+            "chars": 3190,
+            "lines": 1,
+            "cl100kTokens": 710,
+            "o200kTokens": 737
+          },
+          "nameField": {
+            "utf8Bytes": 18,
+            "chars": 18,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 325,
+            "chars": 325,
+            "lines": 1,
+            "cl100kTokens": 72,
+            "o200kTokens": 72
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1734,
+            "chars": 1734,
+            "lines": 1,
+            "cl100kTokens": 380,
+            "o200kTokens": 392
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 922,
+            "chars": 922,
+            "lines": 1,
+            "cl100kTokens": 211,
+            "o200kTokens": 229
+          },
+          "annotationsField": {
+            "utf8Bytes": 94,
+            "chars": 94,
+            "lines": 1,
+            "cl100kTokens": 25,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 18,
+            "chars": 18,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "find_assembly_by_class_name",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 1622,
+            "chars": 1622,
+            "lines": 1,
+            "cl100kTokens": 359,
+            "o200kTokens": 378
+          },
+          "nameField": {
+            "utf8Bytes": 29,
+            "chars": 29,
+            "lines": 1,
+            "cl100kTokens": 8,
+            "o200kTokens": 8
+          },
+          "descriptionField": {
+            "utf8Bytes": 378,
+            "chars": 378,
+            "lines": 1,
+            "cl100kTokens": 78,
+            "o200kTokens": 79
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 368,
+            "chars": 368,
+            "lines": 1,
+            "cl100kTokens": 92,
+            "o200kTokens": 96
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 656,
+            "chars": 656,
+            "lines": 1,
+            "cl100kTokens": 143,
+            "o200kTokens": 158
+          },
+          "annotationsField": {
+            "utf8Bytes": 83,
+            "chars": 83,
+            "lines": 1,
+            "cl100kTokens": 20,
+            "o200kTokens": 21
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 29,
+            "chars": 29,
+            "lines": 1,
+            "cl100kTokens": 7,
+            "o200kTokens": 7
+          }
+        },
+        {
+          "name": "find_assembly_by_file_name",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 1558,
+            "chars": 1558,
+            "lines": 1,
+            "cl100kTokens": 336,
+            "o200kTokens": 353
+          },
+          "nameField": {
+            "utf8Bytes": 28,
+            "chars": 28,
+            "lines": 1,
+            "cl100kTokens": 8,
+            "o200kTokens": 8
+          },
+          "descriptionField": {
+            "utf8Bytes": 342,
+            "chars": 342,
+            "lines": 1,
+            "cl100kTokens": 71,
+            "o200kTokens": 71
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 343,
+            "chars": 343,
+            "lines": 1,
+            "cl100kTokens": 76,
+            "o200kTokens": 79
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 656,
+            "chars": 656,
+            "lines": 1,
+            "cl100kTokens": 143,
+            "o200kTokens": 158
+          },
+          "annotationsField": {
+            "utf8Bytes": 82,
+            "chars": 82,
+            "lines": 1,
+            "cl100kTokens": 20,
+            "o200kTokens": 21
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 28,
+            "chars": 28,
+            "lines": 1,
+            "cl100kTokens": 7,
+            "o200kTokens": 7
+          }
+        },
+        {
+          "name": "find_assembly_by_nuget_package",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 2149,
+            "chars": 2149,
+            "lines": 1,
+            "cl100kTokens": 506,
+            "o200kTokens": 516
+          },
+          "nameField": {
+            "utf8Bytes": 32,
+            "chars": 32,
+            "lines": 1,
+            "cl100kTokens": 10,
+            "o200kTokens": 10
+          },
+          "descriptionField": {
+            "utf8Bytes": 418,
+            "chars": 418,
+            "lines": 1,
+            "cl100kTokens": 93,
+            "o200kTokens": 93
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 586,
+            "chars": 586,
+            "lines": 1,
+            "cl100kTokens": 149,
+            "o200kTokens": 153
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 916,
+            "chars": 916,
+            "lines": 1,
+            "cl100kTokens": 213,
+            "o200kTokens": 221
+          },
+          "annotationsField": {
+            "utf8Bytes": 86,
+            "chars": 86,
+            "lines": 1,
+            "cl100kTokens": 21,
+            "o200kTokens": 22
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 32,
+            "chars": 32,
+            "lines": 1,
+            "cl100kTokens": 8,
+            "o200kTokens": 8
+          }
+        },
+        {
+          "name": "find_extension_methods_for",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 3899,
+            "chars": 3899,
+            "lines": 1,
+            "cl100kTokens": 855,
+            "o200kTokens": 905
+          },
+          "nameField": {
+            "utf8Bytes": 28,
+            "chars": 28,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          },
+          "descriptionField": {
+            "utf8Bytes": 680,
+            "chars": 680,
+            "lines": 1,
+            "cl100kTokens": 155,
+            "o200kTokens": 160
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1637,
+            "chars": 1637,
+            "lines": 1,
+            "cl100kTokens": 359,
+            "o200kTokens": 377
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 1343,
+            "chars": 1343,
+            "lines": 1,
+            "cl100kTokens": 291,
+            "o200kTokens": 320
+          },
+          "annotationsField": {
+            "utf8Bytes": 104,
+            "chars": 104,
+            "lines": 1,
+            "cl100kTokens": 25,
+            "o200kTokens": 26
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 28,
+            "chars": 28,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          }
+        },
+        {
+          "name": "find_implementations_of",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 3688,
+            "chars": 3688,
+            "lines": 1,
+            "cl100kTokens": 839,
+            "o200kTokens": 889
+          },
+          "nameField": {
+            "utf8Bytes": 25,
+            "chars": 25,
+            "lines": 1,
+            "cl100kTokens": 7,
+            "o200kTokens": 7
+          },
+          "descriptionField": {
+            "utf8Bytes": 434,
+            "chars": 434,
+            "lines": 1,
+            "cl100kTokens": 119,
+            "o200kTokens": 126
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1679,
+            "chars": 1679,
+            "lines": 1,
+            "cl100kTokens": 374,
+            "o200kTokens": 391
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 1345,
+            "chars": 1345,
+            "lines": 1,
+            "cl100kTokens": 295,
+            "o200kTokens": 323
+          },
+          "annotationsField": {
+            "utf8Bytes": 101,
+            "chars": 101,
+            "lines": 1,
+            "cl100kTokens": 25,
+            "o200kTokens": 26
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 25,
+            "chars": 25,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          }
+        },
+        {
+          "name": "find_methods_returning",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 3531,
+            "chars": 3531,
+            "lines": 1,
+            "cl100kTokens": 772,
+            "o200kTokens": 821
+          },
+          "nameField": {
+            "utf8Bytes": 24,
+            "chars": 24,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          },
+          "descriptionField": {
+            "utf8Bytes": 372,
+            "chars": 372,
+            "lines": 1,
+            "cl100kTokens": 92,
+            "o200kTokens": 96
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1592,
+            "chars": 1592,
+            "lines": 1,
+            "cl100kTokens": 341,
+            "o200kTokens": 359
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 1340,
+            "chars": 1340,
+            "lines": 1,
+            "cl100kTokens": 291,
+            "o200kTokens": 320
+          },
+          "annotationsField": {
+            "utf8Bytes": 100,
+            "chars": 100,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 24,
+            "chars": 24,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "find_references_to",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 4258,
+            "chars": 4258,
+            "lines": 1,
+            "cl100kTokens": 947,
+            "o200kTokens": 994
+          },
+          "nameField": {
+            "utf8Bytes": 20,
+            "chars": 20,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 6
+          },
+          "descriptionField": {
+            "utf8Bytes": 583,
+            "chars": 583,
+            "lines": 1,
+            "cl100kTokens": 128,
+            "o200kTokens": 129
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1987,
+            "chars": 1987,
+            "lines": 1,
+            "cl100kTokens": 448,
+            "o200kTokens": 465
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 1473,
+            "chars": 1473,
+            "lines": 1,
+            "cl100kTokens": 325,
+            "o200kTokens": 355
+          },
+          "annotationsField": {
+            "utf8Bytes": 96,
+            "chars": 96,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 20,
+            "chars": 20,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "get_assembly_info",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 2657,
+            "chars": 2657,
+            "lines": 1,
+            "cl100kTokens": 584,
+            "o200kTokens": 607
+          },
+          "nameField": {
+            "utf8Bytes": 19,
+            "chars": 19,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          },
+          "descriptionField": {
+            "utf8Bytes": 242,
+            "chars": 242,
+            "lines": 1,
+            "cl100kTokens": 47,
+            "o200kTokens": 47
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 583,
+            "chars": 583,
+            "lines": 1,
+            "cl100kTokens": 133,
+            "o200kTokens": 138
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 1620,
+            "chars": 1620,
+            "lines": 1,
+            "cl100kTokens": 358,
+            "o200kTokens": 377
+          },
+          "annotationsField": {
+            "utf8Bytes": 95,
+            "chars": 95,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 19,
+            "chars": 19,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "get_member_source",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 3782,
+            "chars": 3782,
+            "lines": 1,
+            "cl100kTokens": 847,
+            "o200kTokens": 881
+          },
+          "nameField": {
+            "utf8Bytes": 19,
+            "chars": 19,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 577,
+            "chars": 577,
+            "lines": 1,
+            "cl100kTokens": 130,
+            "o200kTokens": 130
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1734,
+            "chars": 1734,
+            "lines": 1,
+            "cl100kTokens": 380,
+            "o200kTokens": 392
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 1260,
+            "chars": 1260,
+            "lines": 1,
+            "cl100kTokens": 292,
+            "o200kTokens": 315
+          },
+          "annotationsField": {
+            "utf8Bytes": 94,
+            "chars": 94,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 19,
+            "chars": 19,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "get_method_calls",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 3842,
+            "chars": 3842,
+            "lines": 1,
+            "cl100kTokens": 891,
+            "o200kTokens": 922
+          },
+          "nameField": {
+            "utf8Bytes": 18,
+            "chars": 18,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 712,
+            "chars": 712,
+            "lines": 1,
+            "cl100kTokens": 165,
+            "o200kTokens": 164
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1947,
+            "chars": 1947,
+            "lines": 1,
+            "cl100kTokens": 448,
+            "o200kTokens": 463
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 974,
+            "chars": 974,
+            "lines": 1,
+            "cl100kTokens": 232,
+            "o200kTokens": 250
+          },
+          "annotationsField": {
+            "utf8Bytes": 94,
+            "chars": 94,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 18,
+            "chars": 18,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "get_project_output_paths",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 1653,
+            "chars": 1653,
+            "lines": 1,
+            "cl100kTokens": 347,
+            "o200kTokens": 363
+          },
+          "nameField": {
+            "utf8Bytes": 26,
+            "chars": 26,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          },
+          "descriptionField": {
+            "utf8Bytes": 298,
+            "chars": 298,
+            "lines": 1,
+            "cl100kTokens": 54,
+            "o200kTokens": 54
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 357,
+            "chars": 357,
+            "lines": 1,
+            "cl100kTokens": 74,
+            "o200kTokens": 79
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 765,
+            "chars": 765,
+            "lines": 1,
+            "cl100kTokens": 171,
+            "o200kTokens": 183
+          },
+          "annotationsField": {
+            "utf8Bytes": 102,
+            "chars": 102,
+            "lines": 1,
+            "cl100kTokens": 25,
+            "o200kTokens": 26
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 26,
+            "chars": 26,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          }
+        },
+        {
+          "name": "get_type_hierarchy",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 4627,
+            "chars": 4627,
+            "lines": 1,
+            "cl100kTokens": 1027,
+            "o200kTokens": 1077
+          },
+          "nameField": {
+            "utf8Bytes": 20,
+            "chars": 20,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 6
+          },
+          "descriptionField": {
+            "utf8Bytes": 481,
+            "chars": 481,
+            "lines": 1,
+            "cl100kTokens": 98,
+            "o200kTokens": 97
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1146,
+            "chars": 1146,
+            "lines": 1,
+            "cl100kTokens": 259,
+            "o200kTokens": 269
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 2785,
+            "chars": 2785,
+            "lines": 1,
+            "cl100kTokens": 623,
+            "o200kTokens": 664
+          },
+          "annotationsField": {
+            "utf8Bytes": 96,
+            "chars": 96,
+            "lines": 1,
+            "cl100kTokens": 25,
+            "o200kTokens": 26
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 20,
+            "chars": 20,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          }
+        },
+        {
+          "name": "get_type_info",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 3116,
+            "chars": 3116,
+            "lines": 1,
+            "cl100kTokens": 677,
+            "o200kTokens": 714
+          },
+          "nameField": {
+            "utf8Bytes": 15,
+            "chars": 15,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 270,
+            "chars": 270,
+            "lines": 1,
+            "cl100kTokens": 50,
+            "o200kTokens": 50
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 582,
+            "chars": 582,
+            "lines": 1,
+            "cl100kTokens": 130,
+            "o200kTokens": 137
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 2064,
+            "chars": 2064,
+            "lines": 1,
+            "cl100kTokens": 452,
+            "o200kTokens": 483
+          },
+          "annotationsField": {
+            "utf8Bytes": 91,
+            "chars": 91,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 15,
+            "chars": 15,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "get_type_members",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 7334,
+            "chars": 7334,
+            "lines": 1,
+            "cl100kTokens": 1617,
+            "o200kTokens": 1691
+          },
+          "nameField": {
+            "utf8Bytes": 18,
+            "chars": 18,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 1136,
+            "chars": 1136,
+            "lines": 1,
+            "cl100kTokens": 238,
+            "o200kTokens": 238
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 2503,
+            "chars": 2503,
+            "lines": 1,
+            "cl100kTokens": 541,
+            "o200kTokens": 570
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 3486,
+            "chars": 3486,
+            "lines": 1,
+            "cl100kTokens": 793,
+            "o200kTokens": 839
+          },
+          "annotationsField": {
+            "utf8Bytes": 94,
+            "chars": 94,
+            "lines": 1,
+            "cl100kTokens": 24,
+            "o200kTokens": 25
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 18,
+            "chars": 18,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          }
+        },
+        {
+          "name": "get_types_from_assembly",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 4670,
+            "chars": 4670,
+            "lines": 1,
+            "cl100kTokens": 1032,
+            "o200kTokens": 1074
+          },
+          "nameField": {
+            "utf8Bytes": 25,
+            "chars": 25,
+            "lines": 1,
+            "cl100kTokens": 7,
+            "o200kTokens": 7
+          },
+          "descriptionField": {
+            "utf8Bytes": 466,
+            "chars": 466,
+            "lines": 1,
+            "cl100kTokens": 100,
+            "o200kTokens": 101
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1559,
+            "chars": 1559,
+            "lines": 1,
+            "cl100kTokens": 344,
+            "o200kTokens": 354
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 2415,
+            "chars": 2415,
+            "lines": 1,
+            "cl100kTokens": 539,
+            "o200kTokens": 571
+          },
+          "annotationsField": {
+            "utf8Bytes": 101,
+            "chars": 101,
+            "lines": 1,
+            "cl100kTokens": 25,
+            "o200kTokens": 26
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 25,
+            "chars": 25,
+            "lines": 1,
+            "cl100kTokens": 6,
+            "o200kTokens": 6
+          }
+        },
+        {
+          "name": "get_xml_docs_for_member",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 2685,
+            "chars": 2685,
+            "lines": 1,
+            "cl100kTokens": 614,
+            "o200kTokens": 635
+          },
+          "nameField": {
+            "utf8Bytes": 25,
+            "chars": 25,
+            "lines": 1,
+            "cl100kTokens": 7,
+            "o200kTokens": 7
+          },
+          "descriptionField": {
+            "utf8Bytes": 202,
+            "chars": 202,
+            "lines": 1,
+            "cl100kTokens": 41,
+            "o200kTokens": 41
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1111,
+            "chars": 1111,
+            "lines": 1,
+            "cl100kTokens": 254,
+            "o200kTokens": 262
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 1142,
+            "chars": 1142,
+            "lines": 1,
+            "cl100kTokens": 268,
+            "o200kTokens": 282
+          },
+          "annotationsField": {
+            "utf8Bytes": 101,
+            "chars": 101,
+            "lines": 1,
+            "cl100kTokens": 26,
+            "o200kTokens": 27
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 25,
+            "chars": 25,
+            "lines": 1,
+            "cl100kTokens": 7,
+            "o200kTokens": 7
+          }
+        },
+        {
+          "name": "get_xml_docs_for_type",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 2121,
+            "chars": 2121,
+            "lines": 1,
+            "cl100kTokens": 477,
+            "o200kTokens": 496
+          },
+          "nameField": {
+            "utf8Bytes": 23,
+            "chars": 23,
+            "lines": 1,
+            "cl100kTokens": 7,
+            "o200kTokens": 7
+          },
+          "descriptionField": {
+            "utf8Bytes": 171,
+            "chars": 171,
+            "lines": 1,
+            "cl100kTokens": 35,
+            "o200kTokens": 35
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 620,
+            "chars": 620,
+            "lines": 1,
+            "cl100kTokens": 131,
+            "o200kTokens": 138
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 1106,
+            "chars": 1106,
+            "lines": 1,
+            "cl100kTokens": 260,
+            "o200kTokens": 273
+          },
+          "annotationsField": {
+            "utf8Bytes": 99,
+            "chars": 99,
+            "lines": 1,
+            "cl100kTokens": 26,
+            "o200kTokens": 27
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 23,
+            "chars": 23,
+            "lines": 1,
+            "cl100kTokens": 7,
+            "o200kTokens": 7
+          }
+        },
+        {
+          "name": "invoke_tool",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 1205,
+            "chars": 1205,
+            "lines": 1,
+            "cl100kTokens": 300,
+            "o200kTokens": 309
+          },
+          "nameField": {
+            "utf8Bytes": 13,
+            "chars": 13,
+            "lines": 1,
+            "cl100kTokens": 4,
+            "o200kTokens": 4
+          },
+          "descriptionField": {
+            "utf8Bytes": 365,
+            "chars": 365,
+            "lines": 1,
+            "cl100kTokens": 89,
+            "o200kTokens": 89
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 342,
+            "chars": 342,
+            "lines": 1,
+            "cl100kTokens": 97,
+            "o200kTokens": 101
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 325,
+            "chars": 325,
+            "lines": 1,
+            "cl100kTokens": 77,
+            "o200kTokens": 84
+          },
+          "annotationsField": {
+            "utf8Bytes": 68,
+            "chars": 68,
+            "lines": 1,
+            "cl100kTokens": 18,
+            "o200kTokens": 18
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 13,
+            "chars": 13,
+            "lines": 1,
+            "cl100kTokens": 4,
+            "o200kTokens": 4
+          }
+        },
+        {
+          "name": "load_tools",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 2154,
+            "chars": 2154,
+            "lines": 1,
+            "cl100kTokens": 502,
+            "o200kTokens": 518
+          },
+          "nameField": {
+            "utf8Bytes": 12,
+            "chars": 12,
+            "lines": 1,
+            "cl100kTokens": 4,
+            "o200kTokens": 4
+          },
+          "descriptionField": {
+            "utf8Bytes": 759,
+            "chars": 759,
+            "lines": 1,
+            "cl100kTokens": 173,
+            "o200kTokens": 173
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 216,
+            "chars": 216,
+            "lines": 1,
+            "cl100kTokens": 55,
+            "o200kTokens": 58
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 965,
+            "chars": 965,
+            "lines": 1,
+            "cl100kTokens": 225,
+            "o200kTokens": 239
+          },
+          "annotationsField": {
+            "utf8Bytes": 111,
+            "chars": 111,
+            "lines": 1,
+            "cl100kTokens": 30,
+            "o200kTokens": 31
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 12,
+            "chars": 12,
+            "lines": 1,
+            "cl100kTokens": 4,
+            "o200kTokens": 4
+          }
+        },
+        {
+          "name": "open_assembly",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 1659,
+            "chars": 1659,
+            "lines": 1,
+            "cl100kTokens": 362,
+            "o200kTokens": 376
+          },
+          "nameField": {
+            "utf8Bytes": 15,
+            "chars": 15,
+            "lines": 1,
+            "cl100kTokens": 5,
+            "o200kTokens": 5
+          },
+          "descriptionField": {
+            "utf8Bytes": 361,
+            "chars": 361,
+            "lines": 1,
+            "cl100kTokens": 77,
+            "o200kTokens": 78
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 376,
+            "chars": 376,
+            "lines": 1,
+            "cl100kTokens": 77,
+            "o200kTokens": 81
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 699,
+            "chars": 699,
+            "lines": 1,
+            "cl100kTokens": 158,
+            "o200kTokens": 168
+          },
+          "annotationsField": {
+            "utf8Bytes": 114,
+            "chars": 114,
+            "lines": 1,
+            "cl100kTokens": 30,
+            "o200kTokens": 31
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 15,
+            "chars": 15,
+            "lines": 1,
+            "cl100kTokens": 4,
+            "o200kTokens": 4
+          }
+        },
+        {
+          "name": "search_members",
+          "isCore": true,
+          "hasOutputSchema": true,
+          "totalJson": {
+            "utf8Bytes": 3097,
+            "chars": 3097,
+            "lines": 1,
+            "cl100kTokens": 669,
+            "o200kTokens": 703
+          },
+          "nameField": {
+            "utf8Bytes": 16,
+            "chars": 16,
+            "lines": 1,
+            "cl100kTokens": 4,
+            "o200kTokens": 4
+          },
+          "descriptionField": {
+            "utf8Bytes": 399,
+            "chars": 399,
+            "lines": 1,
+            "cl100kTokens": 91,
+            "o200kTokens": 91
+          },
+          "inputSchemaField": {
+            "utf8Bytes": 1291,
+            "chars": 1291,
+            "lines": 1,
+            "cl100kTokens": 275,
+            "o200kTokens": 285
+          },
+          "outputSchemaField": {
+            "utf8Bytes": 1204,
+            "chars": 1204,
+            "lines": 1,
+            "cl100kTokens": 260,
+            "o200kTokens": 285
+          },
+          "annotationsField": {
+            "utf8Bytes": 92,
+            "chars": 92,
+            "lines": 1,
+            "cl100kTokens": 23,
+            "o200kTokens": 24
+          },
+          "titleAndMetaField": {
+            "utf8Bytes": 16,
+            "chars": 16,
+            "lines": 1,
+            "cl100kTokens": 4,
+            "o200kTokens": 4
+          }
+        }
+      ]
+    },
+    "coreVsFullSavings": {
+      "utf8Bytes": 22557,
+      "chars": 22557,
+      "lines": 0,
+      "cl100kTokens": 4833,
+      "o200kTokens": 4971
+    },
+    "coreVsFullCl100kReductionPct": 21.9,
+    "coreVsFullO200kReductionPct": 21.6,
+    "onDemandGroups": [
+      {
+        "group": "frameworks",
+        "summary": "ASP.NET Core endpoints and routes, dependency-injection registrations, EF Core entities, MediatR handlers",
+        "addedToolCount": 4,
+        "toolNames": [
+          "find_endpoints",
+          "find_service_registrations",
+          "find_ef_entities",
+          "find_handlers"
+        ],
+        "loadToolsResponseText": {
+          "utf8Bytes": 9862,
+          "chars": 9862,
+          "lines": 1,
+          "cl100kTokens": 2182,
+          "o200kTokens": 2252
+        },
+        "loadToolsWireResult": {
+          "utf8Bytes": 23614,
+          "chars": 23614,
+          "lines": 1,
+          "cl100kTokens": 6855,
+          "o200kTokens": 6936
+        },
+        "toolsListAfterLoad": {
+          "utf8Bytes": 87685,
+          "chars": 87685,
+          "lines": 1,
+          "cl100kTokens": 19511,
+          "o200kTokens": 20372
+        },
+        "toolsListDelta": {
+          "utf8Bytes": 10140,
+          "chars": 10140,
+          "lines": 0,
+          "cl100kTokens": 2245,
+          "o200kTokens": 2317
+        },
+        "listChangedNotificationReceived": true
+      },
+      {
+        "group": "project",
+        "summary": "solution and project structure, package references, the restored NuGet package graph, deps.json dependencies",
+        "addedToolCount": 5,
+        "toolNames": [
+          "analyze_solution",
+          "analyze_project",
+          "resolve_package_references",
+          "get_package_graph",
+          "find_deps_json_dependencies"
+        ],
+        "loadToolsResponseText": {
+          "utf8Bytes": 5076,
+          "chars": 5076,
+          "lines": 1,
+          "cl100kTokens": 1074,
+          "o200kTokens": 1105
+        },
+        "loadToolsWireResult": {
+          "utf8Bytes": 12011,
+          "chars": 12011,
+          "lines": 1,
+          "cl100kTokens": 3309,
+          "o200kTokens": 3353
+        },
+        "toolsListAfterLoad": {
+          "utf8Bytes": 83089,
+          "chars": 83089,
+          "lines": 1,
+          "cl100kTokens": 18444,
+          "o200kTokens": 19260
+        },
+        "toolsListDelta": {
+          "utf8Bytes": 5544,
+          "chars": 5544,
+          "lines": 0,
+          "cl100kTokens": 1178,
+          "o200kTokens": 1205
+        },
+        "listChangedNotificationReceived": true
+      },
+      {
+        "group": "metadata",
+        "summary": "assembly-wide type listing with counts, generic parameters and constraints, nested types, type/member/parameter attributes",
+        "addedToolCount": 6,
+        "toolNames": [
+          "analyze_assembly",
+          "get_generic_type_info",
+          "get_nested_types",
+          "get_type_attributes",
+          "get_member_attributes",
+          "get_parameter_attributes"
+        ],
+        "loadToolsResponseText": {
+          "utf8Bytes": 5584,
+          "chars": 5584,
+          "lines": 1,
+          "cl100kTokens": 1160,
+          "o200kTokens": 1210
+        },
+        "loadToolsWireResult": {
+          "utf8Bytes": 13919,
+          "chars": 13919,
+          "lines": 1,
+          "cl100kTokens": 4056,
+          "o200kTokens": 4123
+        },
+        "toolsListAfterLoad": {
+          "utf8Bytes": 83711,
+          "chars": 83711,
+          "lines": 1,
+          "cl100kTokens": 18555,
+          "o200kTokens": 19392
+        },
+        "toolsListDelta": {
+          "utf8Bytes": 6166,
+          "chars": 6166,
+          "lines": 0,
+          "cl100kTokens": 1289,
+          "o200kTokens": 1337
+        },
+        "listChangedNotificationReceived": true
+      },
+      {
+        "group": "decompile",
+        "summary": "decompile a whole type to C#",
+        "addedToolCount": 1,
+        "toolNames": [
+          "decompile_type"
+        ],
+        "loadToolsResponseText": {
+          "utf8Bytes": 1688,
+          "chars": 1688,
+          "lines": 1,
+          "cl100kTokens": 372,
+          "o200kTokens": 382
+        },
+        "loadToolsWireResult": {
+          "utf8Bytes": 4179,
+          "chars": 4179,
+          "lines": 1,
+          "cl100kTokens": 1235,
+          "o200kTokens": 1248
+        },
+        "toolsListAfterLoad": {
+          "utf8Bytes": 79089,
+          "chars": 79089,
+          "lines": 1,
+          "cl100kTokens": 17607,
+          "o200kTokens": 18404
+        },
+        "toolsListDelta": {
+          "utf8Bytes": 1544,
+          "chars": 1544,
+          "lines": 0,
+          "cl100kTokens": 341,
+          "o200kTokens": 349
+        },
+        "listChangedNotificationReceived": true
+      },
+      {
+        "group": "config",
+        "summary": "read and change server runtime options (cache, page sizes, source fetching)",
+        "addedToolCount": 2,
+        "toolNames": [
+          "get_runtime_options",
+          "update_runtime_options"
+        ],
+        "loadToolsResponseText": {
+          "utf8Bytes": 2508,
+          "chars": 2508,
+          "lines": 1,
+          "cl100kTokens": 581,
+          "o200kTokens": 589
+        },
+        "loadToolsWireResult": {
+          "utf8Bytes": 6121,
+          "chars": 6121,
+          "lines": 1,
+          "cl100kTokens": 1843,
+          "o200kTokens": 1849
+        },
+        "toolsListAfterLoad": {
+          "utf8Bytes": 80069,
+          "chars": 80069,
+          "lines": 1,
+          "cl100kTokens": 17848,
+          "o200kTokens": 18645
+        },
+        "toolsListDelta": {
+          "utf8Bytes": 2524,
+          "chars": 2524,
+          "lines": 0,
+          "cl100kTokens": 582,
+          "o200kTokens": 590
+        },
+        "listChangedNotificationReceived": true
+      }
+    ],
+    "topDescriptionOutliers": [
+      {
+        "toolName": "get_type_members",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 1136,
+          "chars": 1136,
+          "lines": 1,
+          "cl100kTokens": 238,
+          "o200kTokens": 238
+        },
+        "shareOfFieldTotalCl100kPct": 6.6
+      },
+      {
+        "toolName": "load_tools",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 759,
+          "chars": 759,
+          "lines": 1,
+          "cl100kTokens": 173,
+          "o200kTokens": 173
+        },
+        "shareOfFieldTotalCl100kPct": 4.8
+      },
+      {
+        "toolName": "compare_api_surface",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 764,
+          "chars": 764,
+          "lines": 1,
+          "cl100kTokens": 165,
+          "o200kTokens": 166
+        },
+        "shareOfFieldTotalCl100kPct": 4.6
+      },
+      {
+        "toolName": "get_method_calls",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 712,
+          "chars": 712,
+          "lines": 1,
+          "cl100kTokens": 165,
+          "o200kTokens": 164
+        },
+        "shareOfFieldTotalCl100kPct": 4.6
+      },
+      {
+        "toolName": "find_handlers",
+        "isCore": false,
+        "group": "frameworks",
+        "metrics": {
+          "utf8Bytes": 594,
+          "chars": 594,
+          "lines": 1,
+          "cl100kTokens": 163,
+          "o200kTokens": 163
+        },
+        "shareOfFieldTotalCl100kPct": 4.6
+      },
+      {
+        "toolName": "find_extension_methods_for",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 680,
+          "chars": 680,
+          "lines": 1,
+          "cl100kTokens": 155,
+          "o200kTokens": 160
+        },
+        "shareOfFieldTotalCl100kPct": 4.3
+      },
+      {
+        "toolName": "find_service_registrations",
+        "isCore": false,
+        "group": "frameworks",
+        "metrics": {
+          "utf8Bytes": 760,
+          "chars": 760,
+          "lines": 1,
+          "cl100kTokens": 149,
+          "o200kTokens": 149
+        },
+        "shareOfFieldTotalCl100kPct": 4.2
+      },
+      {
+        "toolName": "get_package_graph",
+        "isCore": false,
+        "group": "project",
+        "metrics": {
+          "utf8Bytes": 652,
+          "chars": 652,
+          "lines": 1,
+          "cl100kTokens": 140,
+          "o200kTokens": 140
+        },
+        "shareOfFieldTotalCl100kPct": 3.9
+      }
+    ],
+    "topInputSchemaOutliers": [
+      {
+        "toolName": "get_type_members",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 2503,
+          "chars": 2503,
+          "lines": 1,
+          "cl100kTokens": 541,
+          "o200kTokens": 570
+        },
+        "shareOfFieldTotalCl100kPct": 5.6
+      },
+      {
+        "toolName": "find_references_to",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 1987,
+          "chars": 1987,
+          "lines": 1,
+          "cl100kTokens": 448,
+          "o200kTokens": 465
+        },
+        "shareOfFieldTotalCl100kPct": 4.6
+      },
+      {
+        "toolName": "get_method_calls",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 1947,
+          "chars": 1947,
+          "lines": 1,
+          "cl100kTokens": 448,
+          "o200kTokens": 463
+        },
+        "shareOfFieldTotalCl100kPct": 4.6
+      },
+      {
+        "toolName": "update_runtime_options",
+        "isCore": false,
+        "group": "config",
+        "metrics": {
+          "utf8Bytes": 1731,
+          "chars": 1731,
+          "lines": 1,
+          "cl100kTokens": 426,
+          "o200kTokens": 434
+        },
+        "shareOfFieldTotalCl100kPct": 4.4
+      },
+      {
+        "toolName": "find_service_registrations",
+        "isCore": false,
+        "group": "frameworks",
+        "metrics": {
+          "utf8Bytes": 1875,
+          "chars": 1875,
+          "lines": 1,
+          "cl100kTokens": 415,
+          "o200kTokens": 433
+        },
+        "shareOfFieldTotalCl100kPct": 4.3
+      },
+      {
+        "toolName": "find_handlers",
+        "isCore": false,
+        "group": "frameworks",
+        "metrics": {
+          "utf8Bytes": 1783,
+          "chars": 1783,
+          "lines": 1,
+          "cl100kTokens": 408,
+          "o200kTokens": 424
+        },
+        "shareOfFieldTotalCl100kPct": 4.2
+      },
+      {
+        "toolName": "get_package_graph",
+        "isCore": false,
+        "group": "project",
+        "metrics": {
+          "utf8Bytes": 1712,
+          "chars": 1712,
+          "lines": 1,
+          "cl100kTokens": 389,
+          "o200kTokens": 399
+        },
+        "shareOfFieldTotalCl100kPct": 4
+      },
+      {
+        "toolName": "decompile_member",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 1734,
+          "chars": 1734,
+          "lines": 1,
+          "cl100kTokens": 380,
+          "o200kTokens": 392
+        },
+        "shareOfFieldTotalCl100kPct": 3.9
+      }
+    ],
+    "topOutputSchemaOutliers": [
+      {
+        "toolName": "get_type_members",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 3486,
+          "chars": 3486,
+          "lines": 1,
+          "cl100kTokens": 793,
+          "o200kTokens": 839
+        },
+        "shareOfFieldTotalCl100kPct": 10.2
+      },
+      {
+        "toolName": "compare_api_surface",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 2970,
+          "chars": 2970,
+          "lines": 1,
+          "cl100kTokens": 652,
+          "o200kTokens": 691
+        },
+        "shareOfFieldTotalCl100kPct": 8.4
+      },
+      {
+        "toolName": "get_type_hierarchy",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 2785,
+          "chars": 2785,
+          "lines": 1,
+          "cl100kTokens": 623,
+          "o200kTokens": 664
+        },
+        "shareOfFieldTotalCl100kPct": 8
+      },
+      {
+        "toolName": "get_types_from_assembly",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 2415,
+          "chars": 2415,
+          "lines": 1,
+          "cl100kTokens": 539,
+          "o200kTokens": 571
+        },
+        "shareOfFieldTotalCl100kPct": 6.9
+      },
+      {
+        "toolName": "analyze_method",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 2215,
+          "chars": 2215,
+          "lines": 1,
+          "cl100kTokens": 492,
+          "o200kTokens": 532
+        },
+        "shareOfFieldTotalCl100kPct": 6.3
+      },
+      {
+        "toolName": "get_type_info",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 2064,
+          "chars": 2064,
+          "lines": 1,
+          "cl100kTokens": 452,
+          "o200kTokens": 483
+        },
+        "shareOfFieldTotalCl100kPct": 5.8
+      },
+      {
+        "toolName": "get_assembly_info",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 1620,
+          "chars": 1620,
+          "lines": 1,
+          "cl100kTokens": 358,
+          "o200kTokens": 377
+        },
+        "shareOfFieldTotalCl100kPct": 4.6
+      },
+      {
+        "toolName": "find_references_to",
+        "isCore": true,
+        "metrics": {
+          "utf8Bytes": 1473,
+          "chars": 1473,
+          "lines": 1,
+          "cl100kTokens": 325,
+          "o200kTokens": 355
+        },
+        "shareOfFieldTotalCl100kPct": 4.2
+      }
+    ],
+    "equivalence": {
+      "sourceReferenceFile": "src/runtime/MemberAnalysisService.cs",
+      "referenceSourceLines": 844,
+      "referenceSourceMetrics": {
+        "utf8Bytes": 39257,
+        "chars": 39257,
+        "lines": 844,
+        "cl100kTokens": 7784,
+        "o200kTokens": 8023
+      },
+      "tokensPerCSharpLineCl100k": 9.22,
+      "tokensPerCSharpLineO200k": 9.51,
+      "fullUpfrontEquivalentCSharpLinesCl100k": 2561,
+      "coreUpfrontEquivalentCSharpLinesCl100k": 2037,
+      "fullUpfrontEquivalentCSharpLinesO200k": 2586,
+      "coreUpfrontEquivalentCSharpLinesO200k": 2063,
+      "decompiledReferenceType": "Sherlock.MCP.Runtime.MemberAnalysisService",
+      "decompiledReferenceLines": 1131,
+      "decompiledReferenceMetrics": {
+        "utf8Bytes": 38906,
+        "chars": 38906,
+        "lines": 1131,
+        "cl100kTokens": 9196,
+        "o200kTokens": 9445
+      },
+      "fullUpfrontDecompiledClassMultipleCl100k": 2.57,
+      "coreUpfrontDecompiledClassMultipleCl100k": 2.04
+    }
+  },
+  "payloadEfficiency": {
+    "corpus": [
+      {
+        "id": "sherlock-runtime",
+        "assemblyName": "Sherlock.MCP.Runtime.dll",
+        "assemblyBytes": 910848,
+        "source": "build output"
+      },
+      {
+        "id": "icsharpcode-decompiler",
+        "assemblyName": "ICSharpCode.Decompiler.dll",
+        "assemblyBytes": 3148288,
+        "xmlDocBytes": 1221854,
+        "source": "NuGet cache"
+      },
+      {
+        "id": "modelcontextprotocol-core",
+        "assemblyName": "ModelContextProtocol.Core.dll",
+        "assemblyBytes": 1296896,
+        "xmlDocBytes": 1109886,
+        "source": "NuGet cache"
+      },
+      {
+        "id": "modelcontextprotocol",
+        "assemblyName": "ModelContextProtocol.dll",
+        "assemblyBytes": 90624,
+        "xmlDocBytes": 86918,
+        "source": "NuGet cache"
+      },
+      {
+        "id": "system-text-json",
+        "assemblyName": "System.Text.Json.dll",
+        "assemblyBytes": 733480,
+        "xmlDocBytes": 599660,
+        "source": "NuGet cache"
+      },
+      {
+        "id": "acme-platform-apidiff-v1",
+        "assemblyName": "Acme.Platform.v1.dll",
+        "assemblyBytes": 14336,
+        "source": "deterministic Roslyn fixture"
+      },
+      {
+        "id": "acme-platform-apidiff-v2",
+        "assemblyName": "Acme.Platform.v2.dll",
+        "assemblyBytes": 19968,
+        "source": "deterministic Roslyn fixture"
+      }
+    ],
+    "projectionComparisons": [
+      {
+        "category": "projection",
+        "scenario": "get_types_from_assembly (summary vs full)",
+        "target": "Sherlock.MCP.Runtime.dll (maxItems=50)",
+        "optimizedLabel": "projection=\u0027summary\u0027",
+        "optimized": {
+          "utf8Bytes": 6034,
+          "chars": 6034,
+          "lines": 1,
+          "cl100kTokens": 1352,
+          "o200kTokens": 1401
+        },
+        "optimizedWireResult": {
+          "utf8Bytes": 34144,
+          "chars": 34144,
+          "lines": 1,
+          "cl100kTokens": 10445,
+          "o200kTokens": 10693
+        },
+        "baselineLabel": "projection=\u0027full\u0027",
+        "baseline": {
+          "utf8Bytes": 38163,
+          "chars": 38163,
+          "lines": 1,
+          "cl100kTokens": 8237,
+          "o200kTokens": 8427
+        },
+        "baselineWireResult": {
+          "utf8Bytes": 112784,
+          "chars": 112784,
+          "lines": 1,
+          "cl100kTokens": 32805,
+          "o200kTokens": 33315
+        },
+        "cl100kSavingsPct": 83.6,
+        "o200kSavingsPct": 83.4,
+        "cl100kCompressionRatio": 6.09,
+        "o200kCompressionRatio": 6.01
+      },
+      {
+        "category": "projection",
+        "scenario": "get_types_from_assembly (summary vs full)",
+        "target": "ICSharpCode.Decompiler.dll (maxItems=50)",
+        "optimizedLabel": "projection=\u0027summary\u0027",
+        "optimized": {
+          "utf8Bytes": 6055,
+          "chars": 6055,
+          "lines": 1,
+          "cl100kTokens": 1355,
+          "o200kTokens": 1410
+        },
+        "optimizedWireResult": {
+          "utf8Bytes": 30900,
+          "chars": 30900,
+          "lines": 1,
+          "cl100kTokens": 9642,
+          "o200kTokens": 9810
+        },
+        "baselineLabel": "projection=\u0027full\u0027",
+        "baseline": {
+          "utf8Bytes": 36822,
+          "chars": 36822,
+          "lines": 1,
+          "cl100kTokens": 8094,
+          "o200kTokens": 8263
+        },
+        "baselineWireResult": {
+          "utf8Bytes": 107110,
+          "chars": 107110,
+          "lines": 1,
+          "cl100kTokens": 31885,
+          "o200kTokens": 32270
+        },
+        "cl100kSavingsPct": 83.3,
+        "o200kSavingsPct": 82.9,
+        "cl100kCompressionRatio": 5.97,
+        "o200kCompressionRatio": 5.86
+      },
+      {
+        "category": "projection",
+        "scenario": "get_type_members (summary vs full)",
+        "target": "ICSharpCode.Decompiler.CSharp.CSharpDecompiler (maxItems=50)",
+        "optimizedLabel": "projection=\u0027summary\u0027",
+        "optimized": {
+          "utf8Bytes": 5496,
+          "chars": 5496,
+          "lines": 1,
+          "cl100kTokens": 1229,
+          "o200kTokens": 1225
+        },
+        "optimizedWireResult": {
+          "utf8Bytes": 13686,
+          "chars": 13686,
+          "lines": 1,
+          "cl100kTokens": 4101,
+          "o200kTokens": 4092
+        },
+        "baselineLabel": "projection=\u0027full\u0027",
+        "baseline": {
+          "utf8Bytes": 21505,
+          "chars": 21505,
+          "lines": 1,
+          "cl100kTokens": 5196,
+          "o200kTokens": 5273
+        },
+        "baselineWireResult": {
+          "utf8Bytes": 55101,
+          "chars": 55101,
+          "lines": 1,
+          "cl100kTokens": 17344,
+          "o200kTokens": 17490
+        },
+        "cl100kSavingsPct": 76.3,
+        "o200kSavingsPct": 76.8,
+        "cl100kCompressionRatio": 4.23,
+        "o200kCompressionRatio": 4.3
+      },
+      {
+        "category": "projection",
+        "scenario": "get_type_members (summary vs full)",
+        "target": "System.Text.Json.JsonSerializer (maxItems=50)",
+        "optimizedLabel": "projection=\u0027summary\u0027",
+        "optimized": {
+          "utf8Bytes": 9156,
+          "chars": 9156,
+          "lines": 1,
+          "cl100kTokens": 1902,
+          "o200kTokens": 2012
+        },
+        "optimizedWireResult": {
+          "utf8Bytes": 21810,
+          "chars": 21810,
+          "lines": 1,
+          "cl100kTokens": 5973,
+          "o200kTokens": 6192
+        },
+        "baselineLabel": "projection=\u0027full\u0027",
+        "baseline": {
+          "utf8Bytes": 75330,
+          "chars": 75330,
+          "lines": 1,
+          "cl100kTokens": 16512,
+          "o200kTokens": 17287
+        },
+        "baselineWireResult": {
+          "utf8Bytes": 185066,
+          "chars": 185066,
+          "lines": 1,
+          "cl100kTokens": 53039,
+          "o200kTokens": 54476
+        },
+        "cl100kSavingsPct": 88.5,
+        "o200kSavingsPct": 88.4,
+        "cl100kCompressionRatio": 8.68,
+        "o200kCompressionRatio": 8.59
+      },
+      {
+        "category": "projection",
+        "scenario": "search_members (filtered vs broad; always summary-shaped)",
+        "target": "System.Text.Json.dll nameContains=\u0027Serialize\u0027",
+        "optimizedLabel": "search_members (lean by design, memberKinds=\u0027method\u0027, maxItems=25)",
+        "optimized": {
+          "utf8Bytes": 5163,
+          "chars": 5163,
+          "lines": 1,
+          "cl100kTokens": 1037,
+          "o200kTokens": 1106
+        },
+        "optimizedWireResult": {
+          "utf8Bytes": 12871,
+          "chars": 12871,
+          "lines": 1,
+          "cl100kTokens": 3535,
+          "o200kTokens": 3674
+        },
+        "baselineLabel": "search_members (all kinds, maxItems=200)",
+        "baseline": {
+          "utf8Bytes": 25816,
+          "chars": 25816,
+          "lines": 1,
+          "cl100kTokens": 5056,
+          "o200kTokens": 5428
+        },
+        "baselineWireResult": {
+          "utf8Bytes": 65049,
+          "chars": 65049,
+          "lines": 1,
+          "cl100kTokens": 17281,
+          "o200kTokens": 18042
+        },
+        "cl100kSavingsPct": 79.5,
+        "o200kSavingsPct": 79.6,
+        "cl100kCompressionRatio": 4.88,
+        "o200kCompressionRatio": 4.91
+      },
+      {
+        "category": "projection",
+        "scenario": "find_implementations_of (summary vs full)",
+        "target": "ICSharpCode.Decompiler.dll -\u003E IAstVisitor (maxItems=50)",
+        "optimizedLabel": "projection=\u0027summary\u0027",
+        "optimized": {
+          "utf8Bytes": 1767,
+          "chars": 1767,
+          "lines": 1,
+          "cl100kTokens": 403,
+          "o200kTokens": 421
+        },
+        "optimizedWireResult": {
+          "utf8Bytes": 8643,
+          "chars": 8643,
+          "lines": 1,
+          "cl100kTokens": 2567,
+          "o200kTokens": 2615
+        },
+        "baselineLabel": "projection=\u0027full\u0027",
+        "baseline": {
+          "utf8Bytes": 5564,
+          "chars": 5564,
+          "lines": 1,
+          "cl100kTokens": 1396,
+          "o200kTokens": 1450
+        },
+        "baselineWireResult": {
+          "utf8Bytes": 17081,
+          "chars": 17081,
+          "lines": 1,
+          "cl100kTokens": 5106,
+          "o200kTokens": 5202
+        },
+        "cl100kSavingsPct": 71.1,
+        "o200kSavingsPct": 71,
+        "cl100kCompressionRatio": 3.46,
+        "o200kCompressionRatio": 3.44
+      },
+      {
+        "category": "projection",
+        "scenario": "get_method_calls (summary vs full)",
+        "target": "Sherlock.MCP.Runtime.MemberAnalysisService.GetMethodsPage",
+        "optimizedLabel": "projection=\u0027summary\u0027",
+        "optimized": {
+          "utf8Bytes": 1041,
+          "chars": 1041,
+          "lines": 1,
+          "cl100kTokens": 255,
+          "o200kTokens": 257
+        },
+        "optimizedWireResult": {
+          "utf8Bytes": 2444,
+          "chars": 2444,
+          "lines": 1,
+          "cl100kTokens": 711,
+          "o200kTokens": 716
+        },
+        "baselineLabel": "projection=\u0027full\u0027",
+        "baseline": {
+          "utf8Bytes": 4378,
+          "chars": 4378,
+          "lines": 1,
+          "cl100kTokens": 1004,
+          "o200kTokens": 1033
+        },
+        "baselineWireResult": {
+          "utf8Bytes": 9833,
+          "chars": 9833,
+          "lines": 1,
+          "cl100kTokens": 2669,
+          "o200kTokens": 2727
+        },
+        "cl100kSavingsPct": 74.6,
+        "o200kSavingsPct": 75.1,
+        "cl100kCompressionRatio": 3.94,
+        "o200kCompressionRatio": 4.02
+      },
+      {
+        "category": "projection",
+        "scenario": "find_references_to (summary vs full)",
+        "target": "Sherlock.MCP.Runtime.dll -\u003E RuntimeOptions (maxItems=50)",
+        "optimizedLabel": "projection=\u0027summary\u0027",
+        "optimized": {
+          "utf8Bytes": 1880,
+          "chars": 1880,
+          "lines": 1,
+          "cl100kTokens": 422,
+          "o200kTokens": 437
+        },
+        "optimizedWireResult": {
+          "utf8Bytes": 7144,
+          "chars": 7144,
+          "lines": 1,
+          "cl100kTokens": 2148,
+          "o200kTokens": 2196
+        },
+        "baselineLabel": "projection=\u0027full\u0027",
+        "baseline": {
+          "utf8Bytes": 6211,
+          "chars": 6211,
+          "lines": 1,
+          "cl100kTokens": 1407,
+          "o200kTokens": 1460
+        },
+        "baselineWireResult": {
+          "utf8Bytes": 16350,
+          "chars": 16350,
+          "lines": 1,
+          "cl100kTokens": 4455,
+          "o200kTokens": 4561
+        },
+        "cl100kSavingsPct": 70,
+        "o200kSavingsPct": 70.1,
+        "cl100kCompressionRatio": 3.33,
+        "o200kCompressionRatio": 3.34
+      },
+      {
+        "category": "projection",
+        "scenario": "find_references_to (summary vs full)",
+        "target": "System.Text.Json.dll -\u003E JsonSerializerOptions (maxItems=50)",
+        "optimizedLabel": "projection=\u0027summary\u0027",
+        "optimized": {
+          "utf8Bytes": 7101,
+          "chars": 7101,
+          "lines": 1,
+          "cl100kTokens": 1392,
+          "o200kTokens": 1446
+        },
+        "optimizedWireResult": {
+          "utf8Bytes": 19578,
+          "chars": 19578,
+          "lines": 1,
+          "cl100kTokens": 5729,
+          "o200kTokens": 5841
+        },
+        "baselineLabel": "projection=\u0027full\u0027",
+        "baseline": {
+          "utf8Bytes": 26883,
+          "chars": 26883,
+          "lines": 1,
+          "cl100kTokens": 5659,
+          "o200kTokens": 5986
+        },
+        "baselineWireResult": {
+          "utf8Bytes": 62202,
+          "chars": 62202,
+          "lines": 1,
+          "cl100kTokens": 16170,
+          "o200kTokens": 16731
+        },
+        "cl100kSavingsPct": 75.4,
+        "o200kSavingsPct": 75.8,
+        "cl100kCompressionRatio": 4.07,
+        "o200kCompressionRatio": 4.14
+      }
+    ],
+    "sourceAndDecompilationComparisons": [
+      {
+        "category": "source-slicing",
+        "scenario": "get_member_source vs whole .cs file",
+        "target": "MemberAnalysisService.GetMethodsPage",
+        "optimizedLabel": "get_member_source (origin=local)",
+        "optimized": {
+          "utf8Bytes": 1305,
+          "chars": 1305,
+          "lines": 1,
+          "cl100kTokens": 317,
+          "o200kTokens": 330
+        },
+        "optimizedWireResult": {
+          "utf8Bytes": 2995,
+          "chars": 2995,
+          "lines": 1,
+          "cl100kTokens": 846,
+          "o200kTokens": 871
+        },
+        "baselineLabel": "Full MemberAnalysisService.cs",
+        "baseline": {
+          "utf8Bytes": 39257,
+          "chars": 39257,
+          "lines": 844,
+          "cl100kTokens": 7784,
+          "o200kTokens": 8023
+        },
+        "cl100kSavingsPct": 95.9,
+        "o200kSavingsPct": 95.9,
+        "cl100kCompressionRatio": 24.56,
+        "o200kCompressionRatio": 24.31,
+        "notes": "Zero-dependency CSharpMemberScanner slice from 844-line file"
+      },
+      {
+        "category": "source-slicing",
+        "scenario": "get_member_source vs whole .cs file",
+        "target": "CSharpMemberScanner.Scan",
+        "optimizedLabel": "get_member_source (origin=local)",
+        "optimized": {
+          "utf8Bytes": 823,
+          "chars": 823,
+          "lines": 1,
+          "cl100kTokens": 227,
+          "o200kTokens": 232
+        },
+        "optimizedWireResult": {
+          "utf8Bytes": 2030,
+          "chars": 2030,
+          "lines": 1,
+          "cl100kTokens": 665,
+          "o200kTokens": 674
+        },
+        "baselineLabel": "Full CSharpMemberScanner.cs",
+        "baseline": {
+          "utf8Bytes": 47228,
+          "chars": 47228,
+          "lines": 1304,
+          "cl100kTokens": 8736,
+          "o200kTokens": 8727
+        },
+        "cl100kSavingsPct": 97.4,
+        "o200kSavingsPct": 97.3,
+        "cl100kCompressionRatio": 38.48,
+        "o200kCompressionRatio": 37.62,
+        "notes": "Zero-dependency CSharpMemberScanner slice from 1304-line file"
+      },
+      {
+        "category": "decompilation",
+        "scenario": "decompile_member vs decompile_type",
+        "target": "CSharpDecompiler.DecompileTypeAsString(FullTypeName)",
+        "optimizedLabel": "decompile_member (single overload)",
+        "optimized": {
+          "utf8Bytes": 915,
+          "chars": 915,
+          "lines": 1,
+          "cl100kTokens": 237,
+          "o200kTokens": 247
+        },
+        "optimizedWireResult": {
+          "utf8Bytes": 2180,
+          "chars": 2180,
+          "lines": 1,
+          "cl100kTokens": 666,
+          "o200kTokens": 685
+        },
+        "baselineLabel": "decompile_type (whole CSharpDecompiler)",
+        "baseline": {
+          "utf8Bytes": 128694,
+          "chars": 128694,
+          "lines": 2,
+          "cl100kTokens": 36916,
+          "o200kTokens": 37057
+        },
+        "baselineWireResult": {
+          "utf8Bytes": 141368,
+          "chars": 141368,
+          "lines": 2,
+          "cl100kTokens": 47664,
+          "o200kTokens": 48075
+        },
+        "cl100kSavingsPct": 99.4,
+        "o200kSavingsPct": 99.3,
+        "cl100kCompressionRatio": 155.76,
+        "o200kCompressionRatio": 150.03
+      },
+      {
+        "category": "decompilation",
+        "scenario": "decompile_member vs decompile_type",
+        "target": "JsonSerializer.Serialize(object, Type, JsonSerializerOptions)",
+        "optimizedLabel": "decompile_member (single overload)",
+        "optimized": {
+          "utf8Bytes": 2562,
+          "chars": 2562,
+          "lines": 1,
+          "cl100kTokens": 696,
+          "o200kTokens": 711
+        },
+        "optimizedWireResult": {
+          "utf8Bytes": 5553,
+          "chars": 5553,
+          "lines": 1,
+          "cl100kTokens": 1651,
+          "o200kTokens": 1680
+        },
+        "baselineLabel": "decompile_type (whole JsonSerializer)",
+        "baseline": {
+          "utf8Bytes": 258563,
+          "chars": 258563,
+          "lines": 3,
+          "cl100kTokens": 77244,
+          "o200kTokens": 79234
+        },
+        "baselineWireResult": {
+          "utf8Bytes": 277449,
+          "chars": 277449,
+          "lines": 3,
+          "cl100kTokens": 93033,
+          "o200kTokens": 95244
+        },
+        "cl100kSavingsPct": 99.1,
+        "o200kSavingsPct": 99.1,
+        "cl100kCompressionRatio": 110.98,
+        "o200kCompressionRatio": 111.44
+      }
+    ],
+    "xmlDocComparisons": [
+      {
+        "category": "xml-docs",
+        "scenario": "get_xml_docs_for_type vs raw .xml file",
+        "target": "ModelContextProtocol.Client.McpClient",
+        "optimizedLabel": "get_xml_docs_for_type",
+        "optimized": {
+          "utf8Bytes": 282,
+          "chars": 282,
+          "lines": 1,
+          "cl100kTokens": 67,
+          "o200kTokens": 67
+        },
+        "optimizedWireResult": {
+          "utf8Bytes": 754,
+          "chars": 754,
+          "lines": 1,
+          "cl100kTokens": 226,
+          "o200kTokens": 227
+        },
+        "baselineLabel": "Raw ModelContextProtocol.Core.xml",
+        "baseline": {
+          "utf8Bytes": 1109886,
+          "chars": 1109696,
+          "lines": 16647,
+          "cl100kTokens": 210501,
+          "o200kTokens": 211979
+        },
+        "cl100kSavingsPct": 100,
+        "o200kSavingsPct": 100,
+        "cl100kCompressionRatio": 3141.81,
+        "o200kCompressionRatio": 3163.87
+      },
+      {
+        "category": "xml-docs",
+        "scenario": "get_xml_docs_for_member vs raw .xml file",
+        "target": "System.Text.Json.JsonSerializer.Serialize",
+        "optimizedLabel": "get_xml_docs_for_member",
+        "optimized": {
+          "utf8Bytes": 771,
+          "chars": 771,
+          "lines": 1,
+          "cl100kTokens": 175,
+          "o200kTokens": 181
+        },
+        "optimizedWireResult": {
+          "utf8Bytes": 2012,
+          "chars": 2012,
+          "lines": 1,
+          "cl100kTokens": 616,
+          "o200kTokens": 625
+        },
+        "baselineLabel": "Raw System.Text.Json.xml",
+        "baseline": {
+          "utf8Bytes": 599657,
+          "chars": 599657,
+          "lines": 6513,
+          "cl100kTokens": 129861,
+          "o200kTokens": 131719
+        },
+        "cl100kSavingsPct": 99.9,
+        "o200kSavingsPct": 99.9,
+        "cl100kCompressionRatio": 742.06,
+        "o200kCompressionRatio": 727.73
+      },
+      {
+        "category": "xml-docs",
+        "scenario": "get_xml_docs_for_type vs raw .xml file",
+        "target": "ICSharpCode.Decompiler.CSharp.CSharpDecompiler",
+        "optimizedLabel": "get_xml_docs_for_type",
+        "optimized": {
+          "utf8Bytes": 374,
+          "chars": 374,
+          "lines": 1,
+          "cl100kTokens": 86,
+          "o200kTokens": 86
+        },
+        "optimizedWireResult": {
+          "utf8Bytes": 948,
+          "chars": 948,
+          "lines": 1,
+          "cl100kTokens": 272,
+          "o200kTokens": 272
+        },
+        "baselineLabel": "Raw ICSharpCode.Decompiler.xml",
+        "baseline": {
+          "utf8Bytes": 1221854,
+          "chars": 1221696,
+          "lines": 21086,
+          "cl100kTokens": 252466,
+          "o200kTokens": 252546
+        },
+        "cl100kSavingsPct": 100,
+        "o200kSavingsPct": 100,
+        "cl100kCompressionRatio": 2935.65,
+        "o200kCompressionRatio": 2936.58
+      }
+    ],
+    "handleSavings": {
+      "sampleHandle": "asm_e36d5441b7b9",
+      "sampleAssemblyPath": "/workspace/contoso-platform/src/Contoso.Orders.Api/bin/Release/net10.0/Contoso.Orders.Api.dll",
+      "additionalAssemblyCount": 3,
+      "openAssemblyCallArguments": {
+        "utf8Bytes": 471,
+        "chars": 471,
+        "lines": 1,
+        "cl100kTokens": 111,
+        "o200kTokens": 123
+      },
+      "openAssemblyResponseText": {
+        "utf8Bytes": 645,
+        "chars": 645,
+        "lines": 1,
+        "cl100kTokens": 171,
+        "o200kTokens": 183
+      },
+      "perCallRawPathArguments": {
+        "utf8Bytes": 531,
+        "chars": 531,
+        "lines": 1,
+        "cl100kTokens": 124,
+        "o200kTokens": 138
+      },
+      "perCallHandleArguments": {
+        "utf8Bytes": 97,
+        "chars": 97,
+        "lines": 1,
+        "cl100kTokens": 28,
+        "o200kTokens": 30
+      },
+      "breakEvenCallsCl100k": 3,
+      "breakEvenCallsO200k": 3,
+      "horizons": [
+        {
+          "callCount": 5,
+          "rawPathCumulativeArguments": {
+            "utf8Bytes": 2655,
+            "chars": 2655,
+            "lines": 5,
+            "cl100kTokens": 620,
+            "o200kTokens": 690
+          },
+          "handleCumulativeArgumentsOnly": {
+            "utf8Bytes": 485,
+            "chars": 485,
+            "lines": 5,
+            "cl100kTokens": 140,
+            "o200kTokens": 150
+          },
+          "handleCumulativeIncludingOpenResponse": {
+            "utf8Bytes": 1601,
+            "chars": 1601,
+            "lines": 7,
+            "cl100kTokens": 422,
+            "o200kTokens": 456
+          },
+          "argumentOnlyCl100kSavingsPct": 77.4,
+          "argumentOnlyO200kSavingsPct": 78.3,
+          "netIncludingOpenCl100kSavingsPct": 31.9,
+          "netIncludingOpenO200kSavingsPct": 33.9
+        },
+        {
+          "callCount": 10,
+          "rawPathCumulativeArguments": {
+            "utf8Bytes": 5310,
+            "chars": 5310,
+            "lines": 10,
+            "cl100kTokens": 1240,
+            "o200kTokens": 1380
+          },
+          "handleCumulativeArgumentsOnly": {
+            "utf8Bytes": 970,
+            "chars": 970,
+            "lines": 10,
+            "cl100kTokens": 280,
+            "o200kTokens": 300
+          },
+          "handleCumulativeIncludingOpenResponse": {
+            "utf8Bytes": 2086,
+            "chars": 2086,
+            "lines": 12,
+            "cl100kTokens": 562,
+            "o200kTokens": 606
+          },
+          "argumentOnlyCl100kSavingsPct": 77.4,
+          "argumentOnlyO200kSavingsPct": 78.3,
+          "netIncludingOpenCl100kSavingsPct": 54.7,
+          "netIncludingOpenO200kSavingsPct": 56.1
+        },
+        {
+          "callCount": 20,
+          "rawPathCumulativeArguments": {
+            "utf8Bytes": 10620,
+            "chars": 10620,
+            "lines": 20,
+            "cl100kTokens": 2480,
+            "o200kTokens": 2760
+          },
+          "handleCumulativeArgumentsOnly": {
+            "utf8Bytes": 1940,
+            "chars": 1940,
+            "lines": 20,
+            "cl100kTokens": 560,
+            "o200kTokens": 600
+          },
+          "handleCumulativeIncludingOpenResponse": {
+            "utf8Bytes": 3056,
+            "chars": 3056,
+            "lines": 22,
+            "cl100kTokens": 842,
+            "o200kTokens": 906
+          },
+          "argumentOnlyCl100kSavingsPct": 77.4,
+          "argumentOnlyO200kSavingsPct": 78.3,
+          "netIncludingOpenCl100kSavingsPct": 66,
+          "netIncludingOpenO200kSavingsPct": 67.2
+        }
+      ]
+    },
+    "apiDiff": {
+      "leftAssembly": "Acme.Platform.v1.dll",
+      "rightAssembly": "Acme.Platform.v2.dll",
+      "typesAdded": 2,
+      "typesRemoved": 1,
+      "typesChanged": 1,
+      "membersAdded": 68,
+      "membersRemoved": 2,
+      "membersChanged": 4,
+      "breakingCount": 9,
+      "compareSummary": {
+        "utf8Bytes": 3065,
+        "chars": 3065,
+        "lines": 1,
+        "cl100kTokens": 711,
+        "o200kTokens": 725
+      },
+      "compareFull": {
+        "utf8Bytes": 26950,
+        "chars": 26950,
+        "lines": 1,
+        "cl100kTokens": 6252,
+        "o200kTokens": 6362
+      },
+      "rawApiDumpBothSides": {
+        "utf8Bytes": 24143,
+        "chars": 24143,
+        "lines": 432,
+        "cl100kTokens": 5742,
+        "o200kTokens": 6019
+      },
+      "rawApiUnifiedDiff": {
+        "utf8Bytes": 5743,
+        "chars": 5743,
+        "lines": 95,
+        "cl100kTokens": 1479,
+        "o200kTokens": 1523
+      },
+      "summaryVsFullCl100kSavingsPct": 88.6,
+      "summaryVsRawDumpCl100kSavingsPct": 87.6,
+      "fullVsRawDumpCl100kSavingsPct": -8.9,
+      "summaryVsRawDiffCl100kSavingsPct": 51.9
+    },
+    "paginationComparisons": [
+      {
+        "category": "pagination",
+        "scenario": "get_types_from_assembly paged vs unpaged",
+        "target": "ICSharpCode.Decompiler.dll (summary)",
+        "optimizedLabel": "maxItems=25",
+        "optimized": {
+          "utf8Bytes": 3055,
+          "chars": 3055,
+          "lines": 1,
+          "cl100kTokens": 709,
+          "o200kTokens": 733
+        },
+        "optimizedWireResult": {
+          "utf8Bytes": 15501,
+          "chars": 15501,
+          "lines": 1,
+          "cl100kTokens": 4918,
+          "o200kTokens": 4991
+        },
+        "baselineLabel": "maxItems=200",
+        "baseline": {
+          "utf8Bytes": 26366,
+          "chars": 26366,
+          "lines": 1,
+          "cl100kTokens": 5592,
+          "o200kTokens": 5727
+        },
+        "baselineWireResult": {
+          "utf8Bytes": 130738,
+          "chars": 130738,
+          "lines": 1,
+          "cl100kTokens": 39173,
+          "o200kTokens": 39589
+        },
+        "cl100kSavingsPct": 87.3,
+        "o200kSavingsPct": 87.2,
+        "cl100kCompressionRatio": 7.89,
+        "o200kCompressionRatio": 7.81
+      },
+      {
+        "category": "pagination",
+        "scenario": "get_type_members paged vs unpaged",
+        "target": "System.Text.Json.JsonSerializer (summary)",
+        "optimizedLabel": "maxItems=20",
+        "optimized": {
+          "utf8Bytes": 3735,
+          "chars": 3735,
+          "lines": 1,
+          "cl100kTokens": 796,
+          "o200kTokens": 833
+        },
+        "optimizedWireResult": {
+          "utf8Bytes": 9102,
+          "chars": 9102,
+          "lines": 1,
+          "cl100kTokens": 2585,
+          "o200kTokens": 2658
+        },
+        "baselineLabel": "maxItems=500",
+        "baseline": {
+          "utf8Bytes": 20648,
+          "chars": 20648,
+          "lines": 1,
+          "cl100kTokens": 4262,
+          "o200kTokens": 4511
+        },
+        "baselineWireResult": {
+          "utf8Bytes": 48380,
+          "chars": 48380,
+          "lines": 1,
+          "cl100kTokens": 12947,
+          "o200kTokens": 13444
+        },
+        "cl100kSavingsPct": 81.3,
+        "o200kSavingsPct": 81.5,
+        "cl100kCompressionRatio": 5.35,
+        "o200kCompressionRatio": 5.42
+      },
+      {
+        "category": "pagination",
+        "scenario": "decompile_type paged vs full dump",
+        "target": "ICSharpCode.Decompiler.CSharp.CSharpDecompiler",
+        "optimizedLabel": "maxLines=80",
+        "optimized": {
+          "utf8Bytes": 4040,
+          "chars": 4040,
+          "lines": 1,
+          "cl100kTokens": 1041,
+          "o200kTokens": 1031
+        },
+        "optimizedWireResult": {
+          "utf8Bytes": 4386,
+          "chars": 4386,
+          "lines": 1,
+          "cl100kTokens": 1278,
+          "o200kTokens": 1271
+        },
+        "baselineLabel": "unpaged (all lines)",
+        "baseline": {
+          "utf8Bytes": 128694,
+          "chars": 128694,
+          "lines": 2,
+          "cl100kTokens": 36916,
+          "o200kTokens": 37057
+        },
+        "baselineWireResult": {
+          "utf8Bytes": 141368,
+          "chars": 141368,
+          "lines": 2,
+          "cl100kTokens": 47664,
+          "o200kTokens": 48075
+        },
+        "cl100kSavingsPct": 97.2,
+        "o200kSavingsPct": 97.2,
+        "cl100kCompressionRatio": 35.46,
+        "o200kCompressionRatio": 35.94
+      }
+    ]
+  },
+  "architecture": {
+    "fullProfileStartup": {
+      "profile": "full",
+      "runs": 5,
+      "minMs": 326.3,
+      "medianMs": 327.9,
+      "p95Ms": 330.5,
+      "maxMs": 330.9,
+      "samplesMs": [
+        330.9,
+        328.9,
+        326.3,
+        327.9,
+        327.9
+      ]
+    },
+    "coreProfileStartup": {
+      "profile": "core",
+      "runs": 5,
+      "minMs": 325,
+      "medianMs": 326.7,
+      "p95Ms": 327.9,
+      "maxMs": 328,
+      "samplesMs": [
+        325,
+        327.7,
+        326.6,
+        326.7,
+        328
+      ]
+    },
+    "binaryFootprint": {
+      "serverOutputDirectory": "src/server/bin/Release/net10.0",
+      "outputAssemblyCount": 42,
+      "serverDllBytes": 664064,
+      "runtimeDllBytes": 910848,
+      "totalOutputDllBytes": 10190320,
+      "nupkgBytes": 8010367,
+      "nupkgFileName": "Sherlock.MCP.Server.linux-x64.4.0.1.nupkg",
+      "roslynReferencedByServer": false,
+      "roslynReferencedByRuntime": false,
+      "notes": "Post-#147 zero-dependency CSharpMemberScanner: neither Sherlock.MCP.Server nor Sherlock.MCP.Runtime references Microsoft.CodeAnalysis (Roslyn)."
+    },
+    "metadataIsolation": {
+      "inspectedAssemblyPath": "Acme.Platform.v1.dll",
+      "inspectedAssemblyName": "Acme.Platform",
+      "inspectedTypeCount": 20,
+      "loadedIntoAppDomainBefore": false,
+      "loadedIntoAppDomainAfter": false,
+      "isolated": true
+    },
+    "benchmarks": [
+      {
+        "typeName": "DecompilationBenchmarks",
+        "method": "CachedTypeSystem",
+        "parameters": "Corpus=nuget",
+        "meanNanoseconds": 531900.51,
+        "medianNanoseconds": 530761.35,
+        "stdDevNanoseconds": 29896.32,
+        "allocatedBytes": 360840
+      },
+      {
+        "typeName": "DecompilationBenchmarks",
+        "method": "CachedTypeSystem",
+        "parameters": "Corpus=small",
+        "meanNanoseconds": 994303.88,
+        "medianNanoseconds": 1001103.29,
+        "stdDevNanoseconds": 53180.85,
+        "allocatedBytes": 525487
+      },
+      {
+        "typeName": "DecompilationColdBenchmarks",
+        "method": "UncachedTypeSystem",
+        "parameters": "Corpus=nuget",
+        "meanNanoseconds": 57884379.33,
+        "medianNanoseconds": 60165179,
+        "stdDevNanoseconds": 8901159.86,
+        "allocatedBytes": 17951264
+      },
+      {
+        "typeName": "DecompilationColdBenchmarks",
+        "method": "UncachedTypeSystem",
+        "parameters": "Corpus=small",
+        "meanNanoseconds": 16066409.33,
+        "medianNanoseconds": 13306347,
+        "stdDevNanoseconds": 5104319.42,
+        "allocatedBytes": 4610560
+      },
+      {
+        "typeName": "ReverseLookupBenchmarks",
+        "method": "FindImplementations",
+        "parameters": "",
+        "meanNanoseconds": 120914.9,
+        "medianNanoseconds": 121239.15,
+        "stdDevNanoseconds": 1709.15,
+        "allocatedBytes": 210293
+      },
+      {
+        "typeName": "ReverseLookupBenchmarks",
+        "method": "FindInboundCallers",
+        "parameters": "",
+        "meanNanoseconds": 1598581.46,
+        "medianNanoseconds": 1597425.94,
+        "stdDevNanoseconds": 2944.02,
+        "allocatedBytes": 3321448
+      },
+      {
+        "typeName": "ReverseLookupBenchmarks",
+        "method": "FindReferences",
+        "parameters": "",
+        "meanNanoseconds": 1031721.42,
+        "medianNanoseconds": 1027887.21,
+        "stdDevNanoseconds": 10386.76,
+        "allocatedBytes": 5025715
+      },
+      {
+        "typeName": "ReverseLookupColdBenchmarks",
+        "method": "FindImplementations",
+        "parameters": "",
+        "meanNanoseconds": 14769935.33,
+        "medianNanoseconds": 14584805,
+        "stdDevNanoseconds": 5331364.77,
+        "allocatedBytes": 22198688
+      },
+      {
+        "typeName": "ReverseLookupColdBenchmarks",
+        "method": "FindInboundCallers",
+        "parameters": "",
+        "meanNanoseconds": 13103833.33,
+        "medianNanoseconds": 13029888,
+        "stdDevNanoseconds": 461463.01,
+        "allocatedBytes": 9542768
+      },
+      {
+        "typeName": "ReverseLookupColdBenchmarks",
+        "method": "FindReferences",
+        "parameters": "",
+        "meanNanoseconds": 64914747.67,
+        "medianNanoseconds": 65540902,
+        "stdDevNanoseconds": 2763922.17,
+        "allocatedBytes": 80613520
+      },
+      {
+        "typeName": "SearchMembersBenchmarks",
+        "method": "Warm",
+        "parameters": "Corpus=large",
+        "meanNanoseconds": 178652.13,
+        "medianNanoseconds": 178694.07,
+        "stdDevNanoseconds": 754.17,
+        "allocatedBytes": 223968
+      },
+      {
+        "typeName": "SearchMembersBenchmarks",
+        "method": "Warm",
+        "parameters": "Corpus=nuget",
+        "meanNanoseconds": 254579.95,
+        "medianNanoseconds": 253651.69,
+        "stdDevNanoseconds": 1989.47,
+        "allocatedBytes": 219616
+      },
+      {
+        "typeName": "SearchMembersBenchmarks",
+        "method": "Warm",
+        "parameters": "Corpus=small",
+        "meanNanoseconds": 78293.22,
+        "medianNanoseconds": 78060.52,
+        "stdDevNanoseconds": 504.42,
+        "allocatedBytes": 74816
+      },
+      {
+        "typeName": "SearchMembersColdBenchmarks",
+        "method": "Cold",
+        "parameters": "Corpus=large",
+        "meanNanoseconds": 20108642,
+        "medianNanoseconds": 20084303,
+        "stdDevNanoseconds": 682145.23,
+        "allocatedBytes": 29605400
+      },
+      {
+        "typeName": "SearchMembersColdBenchmarks",
+        "method": "Cold",
+        "parameters": "Corpus=nuget",
+        "meanNanoseconds": 39283808.67,
+        "medianNanoseconds": 38336428,
+        "stdDevNanoseconds": 2138573.38,
+        "allocatedBytes": 71054896
+      },
+      {
+        "typeName": "SearchMembersColdBenchmarks",
+        "method": "Cold",
+        "parameters": "Corpus=small",
+        "meanNanoseconds": 7165955.33,
+        "medianNanoseconds": 7149615,
+        "stdDevNanoseconds": 111395.01,
+        "allocatedBytes": 11479944
+      },
+      {
+        "typeName": "SourceSlicerBenchmarks",
+        "method": "ParseAndSlice",
+        "parameters": "FileSize=large",
+        "meanNanoseconds": 103134.84,
+        "medianNanoseconds": 103124.4,
+        "stdDevNanoseconds": 130.13,
+        "allocatedBytes": 48056
+      },
+      {
+        "typeName": "SourceSlicerBenchmarks",
+        "method": "ParseAndSlice",
+        "parameters": "FileSize=medium",
+        "meanNanoseconds": 90462.16,
+        "medianNanoseconds": 90450.24,
+        "stdDevNanoseconds": 174.93,
+        "allocatedBytes": 32144
+      },
+      {
+        "typeName": "SourceSlicerBenchmarks",
+        "method": "ParseAndSlice",
+        "parameters": "FileSize=small",
+        "meanNanoseconds": 3199.05,
+        "medianNanoseconds": 3196.73,
+        "stdDevNanoseconds": 4.5,
+        "allocatedBytes": 5696
+      },
+      {
+        "typeName": "SourceSlicerBenchmarks",
+        "method": "SlicePreparsed",
+        "parameters": "FileSize=large",
+        "meanNanoseconds": 420.94,
+        "medianNanoseconds": 421.03,
+        "stdDevNanoseconds": 0.63,
+        "allocatedBytes": 3288
+      },
+      {
+        "typeName": "SourceSlicerBenchmarks",
+        "method": "SlicePreparsed",
+        "parameters": "FileSize=medium",
+        "meanNanoseconds": 519.44,
+        "medianNanoseconds": 520.9,
+        "stdDevNanoseconds": 6.08,
+        "allocatedBytes": 6416
+      },
+      {
+        "typeName": "SourceSlicerBenchmarks",
+        "method": "SlicePreparsed",
+        "parameters": "FileSize=small",
+        "meanNanoseconds": 506.01,
+        "medianNanoseconds": 504.11,
+        "stdDevNanoseconds": 5.25,
+        "allocatedBytes": 4576
+      },
+      {
+        "typeName": "TypeMembersBenchmarks",
+        "method": "ResponseCacheHit",
+        "parameters": "Corpus=large",
+        "meanNanoseconds": 37489.22,
+        "medianNanoseconds": 37368.81,
+        "stdDevNanoseconds": 455.6,
+        "allocatedBytes": 35049
+      },
+      {
+        "typeName": "TypeMembersBenchmarks",
+        "method": "ResponseCacheHit",
+        "parameters": "Corpus=small",
+        "meanNanoseconds": 36958.87,
+        "medianNanoseconds": 36942.96,
+        "stdDevNanoseconds": 184.96,
+        "allocatedBytes": 34769
+      },
+      {
+        "typeName": "TypeMembersBenchmarks",
+        "method": "WarmContexts",
+        "parameters": "Corpus=large",
+        "meanNanoseconds": 139273.83,
+        "medianNanoseconds": 139382.47,
+        "stdDevNanoseconds": 1334.28,
+        "allocatedBytes": 227079
+      },
+      {
+        "typeName": "TypeMembersBenchmarks",
+        "method": "WarmContexts",
+        "parameters": "Corpus=small",
+        "meanNanoseconds": 110918.94,
+        "medianNanoseconds": 110385.86,
+        "stdDevNanoseconds": 1263.1,
+        "allocatedBytes": 183278
+      },
+      {
+        "typeName": "TypeMembersColdBenchmarks",
+        "method": "Cold",
+        "parameters": "Corpus=large",
+        "meanNanoseconds": 8115382.67,
+        "medianNanoseconds": 7940358,
+        "stdDevNanoseconds": 405570.43,
+        "allocatedBytes": 13123024
+      },
+      {
+        "typeName": "TypeMembersColdBenchmarks",
+        "method": "Cold",
+        "parameters": "Corpus=small",
+        "meanNanoseconds": 3653194.67,
+        "medianNanoseconds": 3701325,
+        "stdDevNanoseconds": 176328.9,
+        "allocatedBytes": 3302584
+      }
+    ]
+  },
+  "recommendation": {
+    "recommendedDefaultProfile": "full",
+    "headline": "Keep \u0027full\u0027 as the default for now and trim outputSchema/description overhead first: \u0027core\u0027 currently saves only 4,833 cl100k tokens (21.9% of tools/list) because all 24 core tools carry outputSchema (7,764 cl100k tokens, 45.0% of core tools/list).",
+    "rationale": [
+      "Full profile (40 tools) costs 23,619 cl100k (24,578 o200k) upfront wire tokens across initialize \u002B tools/list \u002B prompts/list \u002B resources/templates/list (~2,561 lines of C#).",
+      "Core profile (24 tools, including load_tools and invoke_tool) costs 18,786 cl100k (19,607 o200k) upfront wire tokens (~2,037 lines of C#), saving 4,833 cl100k (21.9%) and 4,971 o200k (21.6%) on tools/list.",
+      "outputSchema is the single largest token driver in core: across 24 core tools it consumes 7,764 cl100k tokens (45.0% of core tools/list, vs 7,462 cl100k / 33.8% in full, where load_tools and invoke_tool are omitted).",
+      "Loading an on-demand group in core adds ~1,127 cl100k tokens on average to tools/list (all 5 groups combined add 5,635 cl100k tokens) plus a one-time load_tools call response.",
+      "Targeted schema trimming across outputSchema, repeated parameter descriptions, and verbose tool descriptions can recover an estimated ~5,351 cl100k tokens in both profiles without removing any tools."
+    ],
+    "schemaTrimOpportunities": [
+      {
+        "area": "outputSchema verbosity (24 core tools)",
+        "finding": "outputSchema consumes 7,764 cl100k / 8,320 o200k tokens (45.0% of core tools/list). Top 3: get_type_members (793), compare_api_surface (652), get_type_hierarchy (623).",
+        "estimatedCl100kTokenSavings": 2717,
+        "estimatedO200kTokenSavings": 2912,
+        "riskLevel": "Medium",
+        "suggestedAction": "Deduplicate shared sub-schemas (ToolHintItem, PaginationInfo, member records) via $defs/$ref or emit concise schemas without repeating full envelope/nullable boilerplate on every core tool."
+      },
+      {
+        "area": "Repeated parameter descriptions across inputSchema",
+        "finding": "Common parameters repeat across tools totaling 2,983 cl100k / 3,010 o200k tokens in description text alone (projection \u00D714 (716 cl100k), assemblyPath \u00D729 (625 cl100k), assemblyHandle \u00D728 (527 cl100k), additionalAssemblies \u00D714 (253 cl100k)).",
+        "estimatedCl100kTokenSavings": 1492,
+        "estimatedO200kTokenSavings": 1505,
+        "riskLevel": "Low",
+        "suggestedAction": "Tighten boilerplate descriptions on universal parameters (assemblyPath, assemblyHandle, additionalAssemblies, noCache, caseSensitive, continuationToken, maxItems) to 3-6 words; ServerInstructions already explains handle/paging/caching semantics once."
+      },
+      {
+        "area": "Long outlier tool descriptions",
+        "finding": "8 tool descriptions exceed 65 cl100k tokens (top: get_type_members (238), load_tools (173), compare_api_surface (165), get_method_calls (165)).",
+        "estimatedCl100kTokenSavings": 988,
+        "estimatedO200kTokenSavings": 993,
+        "riskLevel": "Low",
+        "suggestedAction": "Trim redundant clauses that restate parameter descriptions or ServerInstructions while keeping key differentiators and \u0027prefer X over Y\u0027 guidance."
+      },
+      {
+        "area": "initialize ServerInstructions",
+        "finding": "ServerInstructions is 772 cl100k / 783 o200k tokens (3,692 UTF-8 bytes).",
+        "estimatedCl100kTokenSavings": 154,
+        "estimatedO200kTokenSavings": 157,
+        "riskLevel": "Low",
+        "suggestedAction": "Keep instructions tight and avoid repeating tool-group prose that already appears in load_tools\u0027s description."
+      }
+    ],
+    "openTradeoffs": [
+      "Not all MCP clients automatically refresh tools/list on notifications/tools/list_changed; Sherlock mitigates this via invoke_tool, but that still adds one extra round trip when a non-core tool is needed.",
+      "In \u0027core\u0027, load_tools \u002B invoke_tool themselves add upfront schema overhead (both carry outputSchema and detailed descriptions), partially offsetting the removal of 18 non-core tools.",
+      "If outputSchema is kept on all 24 core tools, compacting nullable/union JSON Schema boilerplate or moving verbose schema definitions to concise descriptions yields bigger savings than hiding non-core tools alone."
+    ]
+  }
+}

@@ -30,5 +30,7 @@ Results land in `BenchmarkDotNet.Artifacts/results` (Markdown and JSON). The `Be
 | `SearchMembersBenchmarks` | `search_members` for `Parse` |
 | `ReverseLookupBenchmarks` | `find_implementations_of`, `find_references_to` (signatures) and IL inbound callers (`analysisDepth='il'`) across `large` + companion + `small` |
 | `LocatorBenchmarks` | `find_assembly_by_class_name` |
+| `DecompilationBenchmarks` | `DecompilerService.DecompileMembers` reusing a cached `DecompilerTypeSystem` (#146) vs `DecompilationColdBenchmarks` constructing an uncached `DecompilerTypeSystem` |
+| `SourceSlicerBenchmarks` | Zero-dependency `CSharpMemberScanner` / `SourceSlicer` (#147) full parse-and-slice vs pre-parsed `ParsedSourceDocument.Slice` across small, medium, and large C# files |
 
 Each `*Benchmarks` class is **warm**: one service graph is built and primed in `GlobalSetup`, so measured calls reuse the shared inspection contexts. Each `*ColdBenchmarks` twin is **cold**: every invocation gets a fresh service graph (contexts, metadata readers, response cache), so it pays for loading and resolving the assemblies. Process-wide state such as the OS file cache and the NuGet cache index stays warm.

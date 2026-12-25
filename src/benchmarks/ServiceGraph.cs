@@ -1,5 +1,6 @@
 using Sherlock.MCP.Runtime;
 using Sherlock.MCP.Runtime.Caching;
+using Sherlock.MCP.Runtime.Decompilation;
 using Sherlock.MCP.Runtime.Handles;
 using Sherlock.MCP.Runtime.Inspection;
 using Sherlock.MCP.Runtime.Telemetry;
@@ -17,6 +18,7 @@ public sealed class ServiceGraph : IDisposable
         Search = new SearchService(Contexts);
         ReverseLookup = new ReverseLookupService(Contexts);
         Il = new IlAnalysisService(Contexts, Contexts);
+        Decompiler = new DecompilerService(options);
         Middleware = new ToolMiddleware(new InMemoryToolResponseCache(options), new NoopTelemetry(), options);
         Handles = new AssemblyHandleRegistry(options, new NoopTelemetry());
     }
@@ -33,6 +35,8 @@ public sealed class ServiceGraph : IDisposable
 
     public IIlAnalysisService Il { get; }
 
+    public DecompilerService Decompiler { get; }
+
     public ToolMiddleware Middleware { get; }
 
     public IAssemblyHandleRegistry Handles { get; }
@@ -44,6 +48,7 @@ public sealed class ServiceGraph : IDisposable
 
     public void Dispose()
     {
+        Decompiler.Dispose();
         Contexts.Dispose();
         if (Directory.Exists(Options.StateDirectory))
             Directory.Delete(Options.StateDirectory, recursive: true);
