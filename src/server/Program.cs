@@ -1,23 +1,11 @@
+using System.Reflection;
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Sherlock.MCP.Runtime;
-using Sherlock.MCP.Runtime.ApiDiff;
-using Sherlock.MCP.Runtime.FrameworkPatterns;
-using Sherlock.MCP.Runtime.Caching;
-using Sherlock.MCP.Runtime.Completions;
-using Sherlock.MCP.Runtime.Decompilation;
-using Sherlock.MCP.Runtime.Handles;
-using Sherlock.MCP.Runtime.Inspection;
-using Sherlock.MCP.Runtime.ProjectEvaluation;
-using Sherlock.MCP.Runtime.SourceLink;
-using Sherlock.MCP.Runtime.Telemetry;
 using Sherlock.MCP.Server.Completions;
-using Sherlock.MCP.Server.Middleware;
 using Sherlock.MCP.Server.Shared;
-using System.Reflection;
 
 // Handle version command before starting the application
 if (args.Length > 0 && (args[0] == "--version" || args[0] == "-v"))
@@ -34,132 +22,145 @@ if (!ToolProfile.TryResolve(args, Environment.GetEnvironmentVariable(ToolProfile
     return 1;
 }
 
-var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings
-{
-    Args = args,
-});
-builder.Logging.AddConsole(consoleLogOptions =>
-{
-    consoleLogOptions.LogToStandardErrorThreshold = LogLevel.Trace;
-});
-
-builder.Services
-    .AddSingleton(new ToolGroupRegistry(toolProfile))
-    .AddOptions<McpServerOptions>()
-    .PostConfigure<ToolGroupRegistry>((options, registry) =>
-    {
-        OutputSchemaCompactor.CompactAll(options.ToolCollection);
-        registry.Detach(options.ToolCollection);
-    });
-
-// The tool set is scanned from the assembly and narrowed by the tool profile at startup. Under the
-// full profile it never changes, so clients may cache tools/list for a long time and share it across
-// authorization contexts. A restricted profile grows when load_tools adds a group, so its list is
-// private to the session and refreshed through notifications/tools/list_changed.
+// The tool set is narrowed by the active profile at startup. Under the full profile it never
+// changes, so clients may cache tools/list for a long time and share it across authorization
+// contexts. A restricted profile grows when load_tools adds a group, so its list is private to
+// the session and refreshed through notifications/tools/list_changed.
 var toolListTimeToLive = TimeSpan.FromHours(1);
 var toolListCacheScope = toolProfile.IsRestricted ? CacheScope.Private : CacheScope.Public;
 
 // ttlMs and cacheScope were introduced by the 2026-07-28 revision; earlier revisions reject them
 // as unrecognized keys. The SDK only defaults these fields, it does not strip ones we set, so the
 // version gate has to live here. Revisions are YYYY-MM-DD, so an ordinal compare is chronological.
-static bool SupportsCachingHints<TParams>(ModelContextProtocol.Server.RequestContext<TParams> request) =>
+static bool SupportsCachingHints<TParams>(RequestContext<TParams> request) =>
     (request.JsonRpcRequest.Context?.ProtocolVersion ?? request.Server.NegotiatedProtocolVersion) is { } version
     && string.CompareOrdinal(version, "2026-07-28") >= 0;
 
-builder.Services
-    .AddSingleton<RuntimeOptions>()
-    .AddSingleton<IRecentAssemblyRegistry, RecentAssemblyRegistry>()
-    .AddSingleton<SharedInspectionContextProvider>()
-    .AddSingleton<IInspectionContextProvider>(services => services.GetRequiredService<SharedInspectionContextProvider>())
-    .AddSingleton<IMetadataReaderProvider>(services => services.GetRequiredService<SharedInspectionContextProvider>())
-    .AddSingleton<IToolResponseCache, InMemoryToolResponseCache>()
-    .AddSingleton<ITelemetry, NoopTelemetry>()
-    .AddSingleton<IMemberAnalysisService, MemberAnalysisService>()
-    .AddSingleton<ITypeAnalysisService, TypeAnalysisService>()
-    .AddSingleton<IXmlDocService, XmlDocService>()
-    .AddSingleton<IProjectEvaluator>(_ => new DotnetCliProjectEvaluator())
-    .AddSingleton<IProjectAnalysisService>(services => new ProjectAnalysisService(
-        services.GetRequiredService<RuntimeOptions>(),
-        services.GetRequiredService<IProjectEvaluator>(),
-        services.GetService<ILogger<ProjectAnalysisService>>()))
-    .AddSingleton<IReverseLookupService, ReverseLookupService>()
-    .AddSingleton<IIlAnalysisService, IlAnalysisService>()
-    .AddSingleton<IFrameworkPatternService, FrameworkPatternService>()
-    .AddSingleton<IDecompilerService, DecompilerService>()
-    .AddSingleton<ISourceFetcher>(services => new SourceFetcher(
-        services.GetRequiredService<RuntimeOptions>(),
-        SourceFetcher.CreateHttpClient()))
-    .AddSingleton<IOriginalSourceService, OriginalSourceService>()
-    .AddSingleton<ISearchService, SearchService>()
-    .AddSingleton<IApiDiffService, ApiDiffService>()
-    .AddSingleton<ICompletionService, CompletionService>()
-    .AddSingleton<IAssemblyHandleRegistry, AssemblyHandleRegistry>()
-    .AddSingleton<ToolMiddleware>()
-    .AddMcpServer(options => options.ServerInstructions = ServerInstructions.Text)
-    .WithStdioServerTransport()
-    .WithToolsFromAssembly()
-    .WithResourcesFromAssembly()
-    .WithPromptsFromAssembly()
-    .WithCompleteHandler(CompletionHandler.HandleAsync)
-    .WithRequestFilters(filters => filters
-        .AddCallToolFilter(next => async (request, cancellationToken) =>
-            StructuredOutput.Apply(
-                ToolErrorFlag.Apply(await next(request, cancellationToken)),
-                request.MatchedPrimitive as ModelContextProtocol.Server.McpServerTool))
-        .AddListToolsFilter(next => async (request, cancellationToken) =>
-        {
-            var result = await next(request, cancellationToken);
+using var loggerFactory = new StderrLoggerFactory();
+var toolGroupRegistry = new ToolGroupRegistry(toolProfile);
+using var services = new SherlockServiceProvider(loggerFactory, toolGroupRegistry);
 
-            if (request.Params?.Cursor is null && result.NextCursor is null)
-                result.Tools = [.. result.Tools.OrderBy(tool => tool.Name, StringComparer.Ordinal)];
+var serverOptions = new McpServerOptions
+{
+    ServerInstructions = ServerInstructions.Text,
+    ToolCollection = ServerPrimitiveCatalog.CreateToolCollection(toolGroupRegistry, services),
+    ResourceCollection = ServerPrimitiveCatalog.CreateResourceCollection(services),
+    PromptCollection = ServerPrimitiveCatalog.CreatePromptCollection(services),
+    Capabilities = new ServerCapabilities
+    {
+        Completions = new CompletionsCapability()
+    }
+};
 
-            if (SupportsCachingHints(request))
-            {
-                result.TimeToLive = toolListTimeToLive;
-                result.CacheScope = toolListCacheScope;
-            }
+serverOptions.Handlers.CompleteHandler = CompletionHandler.HandleAsync;
 
-            return result;
-        })
-        .AddListResourceTemplatesFilter(next => async (request, cancellationToken) =>
-        {
-            var result = await next(request, cancellationToken);
+serverOptions.Filters.Request.CallToolFilters.Add(next => async (request, cancellationToken) =>
+    StructuredOutput.Apply(
+        ToolErrorFlag.Apply(await next(request, cancellationToken)),
+        request.MatchedPrimitive as McpServerTool));
 
-            if (SupportsCachingHints(request))
-            {
-                result.TimeToLive = toolListTimeToLive;
-                result.CacheScope = CacheScope.Public;
-            }
+serverOptions.Filters.Request.ListToolsFilters.Add(next => async (request, cancellationToken) =>
+{
+    if (request.Params?.Cursor is null)
+        ServerPrimitiveCatalog.MaterializeTools(serverOptions.ToolCollection, cancellationToken);
 
-            return result;
-        })
-        .AddListPromptsFilter(next => async (request, cancellationToken) =>
-        {
-            var result = await next(request, cancellationToken);
+    var result = await next(request, cancellationToken);
 
-            if (SupportsCachingHints(request))
-            {
-                result.TimeToLive = toolListTimeToLive;
-                result.CacheScope = CacheScope.Public;
-            }
+    if (request.Params?.Cursor is null && result.NextCursor is null)
+        result.Tools = [.. result.Tools.OrderBy(tool => tool.Name, StringComparer.Ordinal)];
 
-            return result;
-        })
-        .AddReadResourceFilter(next => async (request, cancellationToken) =>
-        {
-            var result = await next(request, cancellationToken);
+    if (SupportsCachingHints(request))
+    {
+        result.TimeToLive = toolListTimeToLive;
+        result.CacheScope = toolListCacheScope;
+    }
 
-            // Resource contents are derived from files on the caller's machine, so they are private
-            // and only fresh for as long as the response cache would reuse the same payload.
-            if (SupportsCachingHints(request))
-            {
-                var options = request.Services!.GetRequiredService<RuntimeOptions>();
-                result.TimeToLive = TimeSpan.FromSeconds(Math.Max(1, options.CacheTtlSeconds));
-                result.CacheScope = CacheScope.Private;
-            }
+    return result;
+});
 
-            return result;
-        }));
+serverOptions.Filters.Request.ListResourceTemplatesFilters.Add(next => async (request, cancellationToken) =>
+{
+    var result = await next(request, cancellationToken);
 
-await builder.Build().RunAsync();
+    if (SupportsCachingHints(request))
+    {
+        result.TimeToLive = toolListTimeToLive;
+        result.CacheScope = CacheScope.Public;
+    }
+
+    return result;
+});
+
+serverOptions.Filters.Request.ListPromptsFilters.Add(next => async (request, cancellationToken) =>
+{
+    var result = await next(request, cancellationToken);
+
+    if (SupportsCachingHints(request))
+    {
+        result.TimeToLive = toolListTimeToLive;
+        result.CacheScope = CacheScope.Public;
+    }
+
+    return result;
+});
+
+serverOptions.Filters.Request.ReadResourceFilters.Add(next => async (request, cancellationToken) =>
+{
+    var result = await next(request, cancellationToken);
+
+    // Resource contents are derived from files on the caller's machine, so they are private
+    // and only fresh for as long as the response cache would reuse the same payload.
+    if (SupportsCachingHints(request))
+    {
+        var options = request.Services!.GetRequiredService<RuntimeOptions>();
+        result.TimeToLive = TimeSpan.FromSeconds(Math.Max(1, options.CacheTtlSeconds));
+        result.CacheScope = CacheScope.Private;
+    }
+
+    return result;
+});
+
+using var shutdownCts = new CancellationTokenSource();
+ConsoleCancelEventHandler cancelHandler = (_, e) =>
+{
+    e.Cancel = true;
+    shutdownCts.Cancel();
+};
+Console.CancelKeyPress += cancelHandler;
+
+try
+{
+    using var sigterm = TryRegisterSigterm(shutdownCts);
+    await using var transport = new StdioServerTransport(serverOptions, loggerFactory);
+    await using var server = McpServer.Create(transport, serverOptions, loggerFactory, services);
+
+    try
+    {
+        await server.RunAsync(shutdownCts.Token);
+    }
+    catch (OperationCanceledException) when (shutdownCts.IsCancellationRequested)
+    {
+    }
+}
+finally
+{
+    Console.CancelKeyPress -= cancelHandler;
+}
+
 return 0;
+
+static PosixSignalRegistration? TryRegisterSigterm(CancellationTokenSource shutdownCts)
+{
+    try
+    {
+        return PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
+        {
+            context.Cancel = true;
+            shutdownCts.Cancel();
+        });
+    }
+    catch (PlatformNotSupportedException)
+    {
+        return null;
+    }
+}
