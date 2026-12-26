@@ -25,6 +25,27 @@ This tool is essential for developers who want to harness LLM capabilities for:
 *   **Current MCP SDK**: Built on `ModelContextProtocol` 2.1.0 (GA)
 *   **Current MCP Specification**: Speaks protocol revision `2026-07-28`, and negotiates down automatically for clients on earlier revisions
 
+## Why Sherlock? (Context Efficiency & Benchmarks)
+
+Every MCP server has an upfront context-window cost. Rather than guessing, Sherlock measures both **the tax** (offline `cl100k_base` / `o200k_base` schema footprint) and **the payoff** (per-call payload savings + a 108-run live A/B/C agent evaluation across 12 deterministic .NET tasks on `gemini-3.5-flash`). Full methodology, tables, and reproduction commands live in [`src/docs/performance-and-context.md`](src/docs/performance-and-context.md) (with raw data in [`context-footprint.json`](src/docs/context-footprint.json), [`agent-evaluation.json`](src/docs/agent-evaluation.json), and [`src/docs/showcase/`](src/docs/showcase/)).
+
+| Metric | Baseline (No Sherlock) | Sherlock (`core`, 24 tools) | Sherlock (`full`, 40 tools) |
+|---|---:|---:|---:|
+| **Upfront discovery** (`cl100k` / `o200k`) | 0 / 0 | 12,036 / 12,665 (~1,305 C# lines) | 15,869 / 16,637 (~1,721 C# lines) |
+| **Agent accuracy** (108 runs, 12 tasks) | 70.5% | 80.6% | **88.9%** (`+18.4 pp`) |
+| **Upgrade & architecture accuracy** (Cat C) | 55.6% | **100.0%** | **100.0%** (0% hallucinations vs 75%) |
+| **Hallucination rate** (overall) | 47.6% | 45.2% | **28.6%** (`-19.0 pp`) |
+| **Mean billed cost / task** | $0.0172 | **$0.0118** | **$0.0118** (`-31.4%`) |
+| **Mean latency / turns** | 63.2 s / 14.3 turns | 21.7 s / 9.8 turns | **21.6 s / 9.3 turns** (**2.9× faster**) |
+
+**Measured per-call payload savings & runtime speed** (`v4.0.1`, `.NET 10.0.15`, Linux x64):
+
+- **`summary` vs `full` projections**: **69.9%–88.5%** fewer `cl100k` tokens (**3.3×–8.7×** compression) across `get_type_members`, `get_types_from_assembly`, `find_references_to`, `find_implementations_of`, and `get_method_calls`.
+- **Single-member slicing**: `get_member_source` saves **95.9%–97.4%** (**24.6×–38.6×**) vs reading full `.cs` files; `decompile_member` saves **99.1%–99.4%** (**111×–156×**) vs `decompile_type`.
+- **Targeted XML docs & API diffs**: `get_xml_docs_for_{type,member}` saves **99.9%–100.0%** (**742×–3,142×**) vs raw NuGet `.xml` files; `compare_api_surface(summary)` saves **87.6%** vs dumping both sides (711 vs 5,742 tokens) while classifying breaking changes.
+- **Fast & isolated**: **36–37 µs** response-cache hits, **109–239 µs** warm metadata queries, **1.70 ms** cross-assembly IL caller scans, **532 µs** cached decompilation (**106×** faster than cold), **7.64 MB** Roslyn-free `.nupkg`, and verified `MetadataLoadContext` isolation (zero user code executed).
+- **Honest trade-off**: On straightforward local-source reads (Category D negative control), all arms scored 100%, but plain file reads/grep cost **$0.0010** vs **$0.0031–$0.0034** (**3.1×–3.4× cheaper** without MCP schema overhead). Skip Sherlock for trivial edits to local C# files already on disk; reach for it whenever truth lives in compiled NuGet packages, IL call graphs, API diffs, C# 14/15 metadata, or zero-source assemblies.
+
 ## What's New in 4.0.0
 
 - **Consistent camelCase + string-enum wire payloads (envelope `2.0.0`)**: every serialized type, hierarchy, attribute, XML doc, and project-evaluation payload now uses camelCase keys and readable camelCase enum names (`"class"`, `"public"`, `"all"`, …) instead of mixed PascalCase and raw integers ([#148](https://github.com/jcucci/dotnet-sherlock-mcp/issues/148)).
@@ -165,7 +186,13 @@ Large tool lists cost agents context and discoverability (Claude Code switches t
 | `full` (default) | 40 | Every analysis tool (no `load_tools` / `invoke_tool`) |
 | `core` | 24 | `load_tools` and `invoke_tool` (see [Tool groups](#tool-groups)), discovery (`find_assembly_by_class_name`, `find_assembly_by_file_name`, `find_assembly_by_nuget_package`, `get_project_output_paths`, `open_assembly`), orientation (`get_assembly_info`, `get_types_from_assembly`, `get_type_info`, `get_type_hierarchy`), members and docs (`get_type_members`, `search_members`, `analyze_method`, `get_xml_docs_for_type`, `get_xml_docs_for_member`) and relationships (`find_implementations_of`, `find_methods_returning`, `find_extension_methods_for`, `find_references_to`, `get_method_calls`), source (`get_member_source`, `decompile_member`) and API diffs (`compare_api_surface`) |
 
-Select a profile with the `--profile` argument or the `SHERLOCK_TOOL_PROFILE` environment variable (the argument wins). An unknown profile name stops the server with an error. `full` stays the zero-config default (~14.7k `cl100k` tokens for `tools/list` after schema compaction — see [`src/docs/context-footprint.md`](src/docs/context-footprint.md) and the 108-run A/B/C evaluation in [`src/docs/agent-evaluation.md`](src/docs/agent-evaluation.md)) so every tool is directly callable without `load_tools`/`invoke_tool` round trips; opt into `core` (~10.9k tokens, `-26.1%`) when context budget is tight (the Claude Code plugin enables `core` by default).
+Select a profile with the `--profile` argument or the `SHERLOCK_TOOL_PROFILE` environment variable (the argument wins). An unknown profile name stops the server with an error.
+
+**Which profile should you pick?** Based on our post-trimming footprint audit ([`#176`](https://github.com/jcucci/dotnet-sherlock-mcp/issues/176)) and 108-run live agent evaluation ([`#169`](https://github.com/jcucci/dotnet-sherlock-mcp/issues/169)) — summarized in [`src/docs/performance-and-context.md`](src/docs/performance-and-context.md) — **`full` is the recommended zero-config default**:
+
+- After schema compaction (`#172` + `#173`), `full` costs **14,709 `cl100k` tokens** for `tools/list` (**15,869** total upfront, ~1,721 lines of C#) — **15.5% leaner than pre-trim `core`**.
+- `core` saves **3,833 `cl100k` tokens** upfront (**10,876** `tools/list`, `-26.1%`), and agents discovered the right on-demand group in 6/6 evaluation runs. However, loading **2+ groups** (`frameworks` + `metadata`) crosses `full`'s upfront cost (16,752 vs 15,869), and mid-session `load_tools` mutates the tool list and invalidates prompt-cache prefixes — which is why `full` outperformed `core` on accuracy (**88.9% vs 80.6%**) and uncached input tokens (**36.7k vs 41.7k**) at identical mean cost (**$0.0118**).
+- Opt into `--profile core` / `SHERLOCK_TOOL_PROFILE=core` when running alongside many other MCP servers under a strict client tool-list budget (the Claude Code plugin enables `core` by default).
 
 ```jsonc
 {
@@ -420,7 +447,7 @@ All member analysis tools support comprehensive filtering and pagination:
 
 #### Response Shape (token efficiency)
 
-Most enumerating tools default to a lean **`summary`** projection and let you opt into the heavier **`full`** payload only when you need it. Reach for `full` deliberately — `summary` is usually enough to decide your next call.
+Most enumerating tools default to a lean **`summary`** projection — saving a measured **69.9%–88.5% in `cl100k` tokens (`3.3×–8.7×` compression)** across listing and reverse-lookup tools (see [`src/docs/performance-and-context.md`](src/docs/performance-and-context.md)) — and let you opt into the heavier **`full`** payload only when you need it. Reach for `full` deliberately — `summary` is usually enough to decide your next call.
 
 * `projection` (`summary` | `full`): supported by `GetTypesFromAssembly`, `GetTypeMembers`, `GetAssemblyInfo`, `GetMethodCalls`, `FindImplementationsOf`, `FindMethodsReturning`, `FindExtensionMethodsFor`, `FindReferencesTo`, `FindEndpoints`, `FindServiceRegistrations`, `FindEfEntities`, `FindHandlers`, `CompareApiSurface`, and `GetPackageGraph`. `summary` returns just enough to browse (e.g. `{ kind, name, signature }` for members); `full` adds structured fields (parameters, attributes, return type, modifiers, etc.).
 * `analysisDepth` (`signatures` | `il`): `FindReferencesTo` only. `signatures` (default) scans member declarations; `il` additionally scans method bodies for inbound callers (slower).

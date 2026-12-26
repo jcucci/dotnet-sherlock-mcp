@@ -1,0 +1,16 @@
+scope,arm,runs,accuracy_pct,pass_rate_pct,hallucination_rate_pct,mean_uncached_input_tokens,mean_cache_read_tokens,mean_output_tokens,mean_tool_payload_cl100k,mean_cost_usd,mean_turns,mean_tool_calls,mean_wall_clock_ms
+overall,baseline,36,70.5,63.9,47.6,48671.0,111374.9,9619.2,8111.4,0.0172,14.28,13.56,63189.4
+overall,sherlockCore,36,80.6,80.6,45.2,41697.8,97453.8,3142.7,6269.2,0.0118,9.78,9,21657.9
+overall,sherlockFull,36,88.9,88.9,28.6,36674.1,119648.0,3036.4,5113.1,0.0118,9.25,8.42,21623.7
+nuGetApiVerification,baseline,9,77.8,77.8,27.8,59906.7,136252.2,12188.7,9171.7,0.02141,17.78,17,78996
+nuGetApiVerification,sherlockCore,9,66.7,66.7,50,53281.1,118811,2997.2,11532.2,0.01425,11.78,11.11,21701.9
+nuGetApiVerification,sherlockFull,9,77.8,77.8,33.3,48866.9,161921.4,3454.9,9348,0.01548,11.89,11.11,25632.6
+semanticIlQueries,baseline,9,63.5,55.6,50,60037.7,129258.6,13977.9,10650.2,0.02224,16.11,15.44,84473.9
+semanticIlQueries,sherlockCore,9,55.6,55.6,83.3,54135.4,133365.1,4895.9,4714.9,0.01606,14.11,13.56,34270.8
+semanticIlQueries,sherlockFull,9,77.8,77.8,50,43656.7,158051.3,4116,3875,0.01495,12.44,11.67,30425.9
+upgradeAndArchitecture,baseline,12,55.6,41.7,75,54422.8,134991.5,8796.8,9335.8,0.0185,15.75,15.17,63976.6
+upgradeAndArchitecture,sherlockCore,12,100,100,0,36408.2,101925.7,3039.4,6494.8,0.01111,8.67,7.67,20208
+upgradeAndArchitecture,sherlockFull,12,100,100,0,33145.2,111404.2,2977.6,5252.9,0.01094,8.17,7.17,19761.2
+localSourceControl,baseline,6,100,100,0,3263.7,0,871.5,263.8,0.00101,3.33,2.33,5978
+localSourceControl,sherlockCore,6,100,100,0,16245.8,2607.3,937.7,255.2,0.0031,2.5,1.67,5572.5
+localSourceControl,sherlockFull,6,100,100,0,14968.7,15120.2,906.8,338.3,0.00336,2.67,2,6132.3
