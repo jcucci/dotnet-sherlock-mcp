@@ -1,0 +1,25 @@
+category,scenario,target,optimized_label,baseline_label,optimized_cl100k,baseline_cl100k,optimized_o200k,baseline_o200k,cl100k_savings_pct,o200k_savings_pct,cl100k_compression_x
+projection,get_types_from_assembly (summary vs full),Sherlock.MCP.Runtime.dll (maxItems=50),projection='summary',projection='full',1350,8235,1401,8427,83.6,83.4,6.1
+projection,get_types_from_assembly (summary vs full),ICSharpCode.Decompiler.dll (maxItems=50),projection='summary',projection='full',1355,8094,1410,8263,83.3,82.9,5.97
+projection,get_type_members (summary vs full),ICSharpCode.Decompiler.CSharp.CSharpDecompiler (maxItems=50),projection='summary',projection='full',1229,5196,1225,5273,76.3,76.8,4.23
+projection,get_type_members (summary vs full),System.Text.Json.JsonSerializer (maxItems=50),projection='summary',projection='full',1902,16512,2012,17287,88.5,88.4,8.68
+projection,search_members (filtered vs broad; always summary-shaped),System.Text.Json.dll nameContains='Serialize',"search_members (lean by design, memberKinds='method', maxItems=25)","search_members (all kinds, maxItems=200)",1037,5056,1106,5428,79.5,79.6,4.88
+projection,find_implementations_of (summary vs full),ICSharpCode.Decompiler.dll -> IAstVisitor (maxItems=50),projection='summary',projection='full',403,1396,421,1450,71.1,71,3.46
+projection,get_method_calls (summary vs full),Sherlock.MCP.Runtime.MemberAnalysisService.GetMethodsPage,projection='summary',projection='full',255,1004,257,1033,74.6,75.1,3.94
+projection,find_references_to (summary vs full),Sherlock.MCP.Runtime.dll -> RuntimeOptions (maxItems=50),projection='summary',projection='full',421,1397,437,1460,69.9,70.1,3.32
+projection,find_references_to (summary vs full),System.Text.Json.dll -> JsonSerializerOptions (maxItems=50),projection='summary',projection='full',1392,5659,1446,5986,75.4,75.8,4.07
+source-slicing,get_member_source vs whole .cs file,MemberAnalysisService.GetMethodsPage,get_member_source (origin=local),Full MemberAnalysisService.cs,316,7784,330,8023,95.9,95.9,24.63
+source-slicing,get_member_source vs whole .cs file,CSharpMemberScanner.Scan,get_member_source (origin=local),Full CSharpMemberScanner.cs,226,8736,232,8727,97.4,97.3,38.65
+decompilation,decompile_member vs decompile_type,CSharpDecompiler.DecompileTypeAsString(FullTypeName),decompile_member (single overload),decompile_type (whole CSharpDecompiler),237,36916,247,37057,99.4,99.3,155.76
+decompilation,decompile_member vs decompile_type,"JsonSerializer.Serialize(object, Type, JsonSerializerOptions)",decompile_member (single overload),decompile_type (whole JsonSerializer),696,77244,711,79234,99.1,99.1,110.98
+xml-docs,get_xml_docs_for_type vs raw .xml file,ModelContextProtocol.Client.McpClient,get_xml_docs_for_type,Raw ModelContextProtocol.Core.xml,67,210501,67,211979,100,100,3141.81
+xml-docs,get_xml_docs_for_member vs raw .xml file,System.Text.Json.JsonSerializer.Serialize,get_xml_docs_for_member,Raw System.Text.Json.xml,175,129861,181,131719,99.9,99.9,742.06
+xml-docs,get_xml_docs_for_type vs raw .xml file,ICSharpCode.Decompiler.CSharp.CSharpDecompiler,get_xml_docs_for_type,Raw ICSharpCode.Decompiler.xml,86,252466,86,252546,100,100,2935.65
+pagination,get_types_from_assembly paged vs unpaged,ICSharpCode.Decompiler.dll (summary),maxItems=25,maxItems=200,709,5592,733,5727,87.3,87.2,7.89
+pagination,get_type_members paged vs unpaged,System.Text.Json.JsonSerializer (summary),maxItems=20,maxItems=500,796,4262,833,4511,81.3,81.5,5.35
+pagination,decompile_type paged vs full dump,ICSharpCode.Decompiler.CSharp.CSharpDecompiler,maxLines=80,unpaged (all lines),1041,36916,1031,37057,97.2,97.2,35.46
+api-diff,compare_api_surface (summary vs raw both-sides dump),Acme.Platform v1 -> v2,compare_api_surface (summary),Raw API dump of both sides,711,5742,725,6019,87.6,88.0,8.08
+api-diff,compare_api_surface (summary vs full),Acme.Platform v1 -> v2,compare_api_surface (summary),compare_api_surface (full),711,6252,725,6362,88.6,88.6,8.79
+handles,"open_assembly handle vs raw paths (5 calls, net)",Contoso.Orders.Api + 3 additionalAssemblies,assemblyHandle (incl. open_assembly),raw assemblyPath + additionalAssemblies,410,620,444,690,33.9,35.7,1.51
+handles,"open_assembly handle vs raw paths (10 calls, net)",Contoso.Orders.Api + 3 additionalAssemblies,assemblyHandle (incl. open_assembly),raw assemblyPath + additionalAssemblies,540,1240,584,1380,56.5,57.7,2.3
+handles,"open_assembly handle vs raw paths (20 calls, net)",Contoso.Orders.Api + 3 additionalAssemblies,assemblyHandle (incl. open_assembly),raw assemblyPath + additionalAssemblies,800,2480,864,2760,67.7,68.7,3.1

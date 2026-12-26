@@ -1,0 +1,7 @@
+groups_loaded,loaded_groups,added_tools,load_tools_response_cl100k,tools_list_delta_cl100k,effective_core_cl100k,full_cl100k,remaining_core_advantage_cl100k,core_still_cheaper
+0,(none — core only),0,0,0,12036,15869,3833,true
+1,frameworks,4,1307,1370,14713,15869,1156,true
+2,frameworks + metadata,10,2262,2454,16752,15869,-883,false
+3,frameworks + metadata + project,15,3051,3347,18434,15869,-2565,false
+4,frameworks + metadata + project + config,17,3632,3929,19597,15869,-3728,false
+5,frameworks + metadata + project + config + decompile,18,3913,4179,20128,15869,-4259,false
