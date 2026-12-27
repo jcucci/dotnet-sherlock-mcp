@@ -10,7 +10,7 @@ dotnet run -c Release --project src/benchmarks -f net10.0 -- --filter '*Search*'
 dotnet run -c Release --project src/benchmarks -f net10.0 -- --filter '*' --job dry
 ```
 
-Results land in `BenchmarkDotNet.Artifacts/results` (Markdown and JSON). The `Benchmarks` GitHub workflow runs them on demand (`workflow_dispatch`) and uploads that folder; they never run on pull requests.
+Results land in `BenchmarkDotNet.Artifacts/results` (Markdown and JSON). The on-demand `Benchmarks` GitHub workflow (`.github/workflows/benchmarks.yml`, `workflow_dispatch`) packs `Sherlock.MCP.Server.csproj` into `./artifacts`, runs these benchmarks with the selected `--filter` and `--job`, runs `src/footprint` against both `BenchmarkDotNet.Artifacts/results` and `./artifacts`, uploads both `benchmark-results` and `context-footprint-report` (`footprint-report.md` and `footprint-report.json`), and appends the footprint Executive Summary to `$GITHUB_STEP_SUMMARY`. Benchmarks never run on pull requests.
 
 ## Corpus
 

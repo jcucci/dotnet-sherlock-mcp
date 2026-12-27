@@ -8,8 +8,8 @@ Sherlock MCP is a .NET Model Context Protocol (MCP) server providing deep metada
 - `src/runtime`: Core analysis services and contracts (`Sherlock.MCP.Runtime`).
 - `src/unit-tests`: xUnit tests (e.g., `MemberAnalysisServiceTests.cs`).
 - `src/integration-tests`: End-to-end MCP stdio protocol tests that launch the server.
-- `src/benchmarks`: BenchmarkDotNet benchmarks (run manually or via the on-demand `Benchmarks` workflow; see `src/benchmarks/README.md`).
-- `src/footprint`: Automated offline context-footprint and payload-efficiency measurement harness (see `src/footprint/README.md`).
+- `src/benchmarks`: BenchmarkDotNet benchmarks (run manually or via the on-demand `Benchmarks` workflow, which also packs the server and generates context-footprint reports; see `src/benchmarks/README.md`).
+- `src/footprint`: Automated offline context-footprint and payload-efficiency measurement harness (enforced via `--check` in CI and generated with fresh benchmarks + `.nupkg` in the on-demand `Benchmarks` workflow; see `src/footprint/README.md`).
 - `src/eval`: End-to-end agent evaluation suite comparing Baseline vs Sherlock (`core`) vs Sherlock (`full`) across 12 deterministic .NET tasks with break-even analysis (see `src/eval/README.md`).
 - `src/example`: Minimal console example.
 - `src/docs`: Roadmap and supporting docs.
