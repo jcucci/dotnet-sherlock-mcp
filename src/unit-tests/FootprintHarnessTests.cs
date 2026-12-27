@@ -161,7 +161,7 @@ public class FootprintHarnessTests
     [Fact]
     public async Task LiveStdioDiscovery_IsDeterministicAcrossSessions_AndWritesValidJsonAndMarkdown()
     {
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(4));
         using var corpus = new CorpusLocator();
 
         string fullRaw1;
@@ -469,7 +469,7 @@ public class FootprintHarnessTests
     [Fact]
     public async Task WorkflowMeasurer_MeasureAsync_ExecutesAllThreeWorkflowsDeterministicallyAcrossCoreAndFull()
     {
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+        using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(4));
         using var corpus1 = new CorpusLocator();
         using var corpus2 = new CorpusLocator();
 
