@@ -28,6 +28,10 @@ dotnet run -c Release --project src/footprint -f net10.0 -- \
   --deterministic
 ```
 
+### Automated Workflow Generation
+
+The on-demand `Benchmarks` GitHub Actions workflow (`.github/workflows/benchmarks.yml`, triggered via `workflow_dispatch`) automates this full pack → benchmark → footprint pipeline in a single run: it packs `Sherlock.MCP.Server.csproj` in `Release` to `./artifacts`, runs `src/benchmarks`, invokes `src/footprint` with `--out artifacts/footprint --benchmarks-dir BenchmarkDotNet.Artifacts/results --startup-runs 5 --deterministic`, uploads `footprint-report.md` and `footprint-report.json` as the `context-footprint-report` artifact alongside `benchmark-results`, and appends the Executive Summary table to `$GITHUB_STEP_SUMMARY`.
+
 ## CLI Options
 
 | Option | Description |
