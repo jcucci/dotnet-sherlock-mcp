@@ -23,9 +23,13 @@ public sealed record ModelPricing(
             return Gpt41Mini;
         if (normalized.Contains("gpt-4.1", StringComparison.Ordinal) || normalized.Contains("gpt-4o", StringComparison.Ordinal))
             return Gpt41;
-        if (normalized.Contains("gemini", StringComparison.Ordinal) && normalized.Contains("flash", StringComparison.Ordinal))
+        if ((normalized.Contains("gemini", StringComparison.Ordinal) && normalized.Contains("flash", StringComparison.Ordinal))
+            || normalized.Contains("helium", StringComparison.Ordinal)
+            || normalized.Contains("hydrogen", StringComparison.Ordinal))
             return Gemini25Flash;
-        if (normalized.Contains("gemini", StringComparison.Ordinal))
+        if (normalized.Contains("gemini", StringComparison.Ordinal)
+            || normalized.Contains("neon", StringComparison.Ordinal)
+            || normalized.Contains("carbon", StringComparison.Ordinal))
             return Gemini25Pro;
 
         return ClaudeSonnet4;

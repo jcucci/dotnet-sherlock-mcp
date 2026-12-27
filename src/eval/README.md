@@ -38,6 +38,18 @@ dotnet run -c Release --project src/eval -f net10.0 -- \
 
 ### 2. Live Controlled A/B/C Agent Runs
 
+#### Antigravity CLI (`--driver agy`, uses local `agy` login; supports Gemini Neon, Helium, Carbon, etc.)
+
+```bash
+dotnet run -c Release --project src/eval -f net10.0 -- \
+  --driver agy \
+  --model gemini-4-neon-high \
+  --runs 3 \
+  --parallel 2 \
+  --raw-dir artifacts/eval/raw \
+  --out artifacts/eval-agy
+```
+
 #### Claude Code CLI (`--driver claude`, uses local Claude login or `ANTHROPIC_API_KEY`)
 
 ```bash
@@ -87,8 +99,8 @@ dotnet run -c Release --project src/eval -f net10.0 -- \
 
 | Option | Description |
 |---|---|
-| `--driver <name>` | `verify` (default, offline), `claude`, `anthropic`, `openai`, or `gemini` |
-| `--model <id>` | Model ID (default: `claude-sonnet-4-6` for `claude`/`anthropic`, `gemini-3.5-flash` for `gemini`, `gpt-4.1` for `openai`) |
+| `--driver <name>` | `verify` (default, offline), `agy`, `claude`, `anthropic`, `openai`, or `gemini` |
+| `--model <id>` | Model ID (default: `gemini-4-neon-high` for `agy`, `claude-sonnet-4-6` for `claude`/`anthropic`, `gemini-3.5-flash` for `gemini`, `gpt-4.1` for `openai`) |
 | `--base-url <url>` | Custom API base URL for OpenAI-compatible or Anthropic proxy endpoints |
 | `--arms <csv>` | Subset of arms: `baseline,sherlock-core,sherlock-full` |
 | `--tasks <csv>` | Filter by task ID, prefix (e.g. `A1,B1,C3`), or category (`A,B,C,D`) |
@@ -97,7 +109,7 @@ dotnet run -c Release --project src/eval -f net10.0 -- \
 | `--parallel <n>` | Max concurrent runs (`1`–`16`, default: `1`) |
 | `--out <dir>` | Output directory for `eval-report.json` and `eval-report.md` (default: `artifacts/eval`) |
 | `--json <path>` / `--markdown <path>` | Explicit output paths |
-| `--raw-dir <dir>` | Save raw `stream-json` transcripts when using `--driver claude` |
+| `--raw-dir <dir>` | Save raw `stream-json` transcripts when using `--driver agy` or `--driver claude` |
 | `--footprint-baseline <path>` | Path to `context-footprint.json` (default: `src/docs/context-footprint.json`) |
 | `--deterministic` | Omit wall-clock timestamp from generated reports |
 | `--list-tasks` | List all 12 tasks and exit |
