@@ -181,11 +181,44 @@ public class FootprintHarnessTests
         Assert.Equal(5, discovery.OnDemandGroups.Count);
         Assert.All(discovery.OnDemandGroups, g => Assert.True(g.ToolsListDelta.Cl100kTokens > 0));
 
+        Assert.NotNull(discovery.Protocol20260728);
+        var p26 = discovery.Protocol20260728!;
+        Assert.Equal(StdioMcpSession.StatelessProtocolVersion, p26.ProtocolVersion);
+        Assert.Contains(StdioMcpSession.StatelessProtocolVersion, p26.Discover.SupportedVersions);
+        Assert.Equal("complete", p26.Discover.ResultType);
+        Assert.Equal("public", p26.ToolsListFull.CacheScope);
+        Assert.Equal("private", p26.ToolsListCore.CacheScope);
+        Assert.Equal("public", p26.PromptsList.CacheScope);
+        Assert.Equal("public", p26.ResourceTemplatesList.CacheScope);
+        Assert.Equal("private", p26.ResourceReadSample.CacheScope);
+        Assert.True(p26.ToolsListFull.TtlMs > 0);
+        Assert.True(p26.ToolsListCore.TtlMs > 0);
+        Assert.True(p26.ResourceReadSample.TtlMs > 0);
+        Assert.True(p26.ToolsListFull.OverheadDelta.Utf8Bytes > 0);
+        Assert.True(p26.TotalUpfrontFullDeltaVs20251125.Cl100kTokens > 0);
+        Assert.True(p26.PerRequestClientMetaOverhead.Utf8Bytes > 0);
+
         var recommendation = new ProfileRecommendationAnalyzer(Counter).Analyze(discovery, fullRaw1);
         Assert.Equal("full", recommendation.RecommendedDefaultProfile);
         Assert.NotEmpty(recommendation.SchemaTrimOpportunities);
 
         var payload = await new PayloadEfficiencyMeasurer(Counter).MeasureAsync(corpus, cts.Token);
+        Assert.NotNull(payload.WireDuplicationAudit);
+        var wireAudit = payload.WireDuplicationAudit!;
+        Assert.True(wireAudit.TotalMeasuredCalls > 20);
+        Assert.True(wireAudit.StructuredCallsWithoutResourceLinks > 0);
+        Assert.True(wireAudit.StructuredCallsWithResourceLinks > 0);
+        Assert.Equal(3, wireAudit.UnstructuredCalls);
+        Assert.True(wireAudit.StructuredNoLinksMedianBytesRatio >= 2.0);
+        Assert.True(wireAudit.StructuredWithLinksMaxCl100kRatio > wireAudit.StructuredNoLinksMedianCl100kRatio);
+        Assert.True(wireAudit.UnstructuredMaxBytesRatio < 1.5);
+        Assert.Equal(4, wireAudit.ClientAudit.Count);
+        Assert.All(wireAudit.Calls, call =>
+        {
+            var b = call.Breakdown;
+            Assert.Equal(b.FullWireResult, b.ContentText + b.StructuredContent + b.ResourceLinks + b.EscapingAndWrapperOverhead);
+        });
+
         var arch = await ArchitectureBaselineMeasurer.MeasureAsync(corpus, startupRuns: 1, nupkgPath: null, benchmarksDirectory: null, cts.Token);
         Assert.True(arch.MetadataIsolation.Isolated);
 
@@ -210,11 +243,83 @@ public class FootprintHarnessTests
 
         var markdown = ReportWriter.ToMarkdown(report);
         Assert.Contains("## Executive Summary", markdown);
+        Assert.Contains("### MCP `2026-07-28` (`server/discover` & Caching Hints) vs `2025-11-25` (`initialize`)", markdown);
         Assert.Contains("### Per-Field Token Breakdown of `tools/list`", markdown);
         Assert.Contains("### On-Demand Tool Groups", markdown);
         Assert.Contains("### Assembly Handles", markdown);
         Assert.Contains("### API Surface Diff", markdown);
+        Assert.Contains("### Wire vs Context Payload Breakdown", markdown);
+        Assert.Contains("### Major MCP Client Ingestion Audit", markdown);
         Assert.Contains("## 4. Default Profile Recommendation", markdown);
+    }
+
+    [Fact]
+    public async Task StdioMcpSession_Stateless20260728_NegotiatesDiscoverAndReturnsCachingHints()
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var serverDllPath = CorpusLocator.ResolveServerDllPath();
+
+        await using var fullSession = await StdioMcpSession.StartStateless20260728Async(
+            serverDllPath, ["--profile", "full"], cts.Token);
+
+        Assert.Equal("server/discover", fullSession.HandshakeMethod);
+        Assert.Equal(StdioMcpSession.StatelessProtocolVersion, fullSession.NegotiatedProtocolVersion);
+
+        using (var discoverDoc = JsonDocument.Parse(fullSession.InitializeRawResultJson))
+        {
+            var root = discoverDoc.RootElement;
+            Assert.Equal("complete", root.GetProperty("resultType").GetString());
+            Assert.Contains(
+                StdioMcpSession.StatelessProtocolVersion,
+                root.GetProperty("supportedVersions").EnumerateArray().Select(e => e.GetString()));
+        }
+
+        var fullToolsRaw = await fullSession.ListToolsRawAsync(cts.Token);
+        using (var toolsDoc = JsonDocument.Parse(fullToolsRaw))
+        {
+            Assert.Equal("public", toolsDoc.RootElement.GetProperty("cacheScope").GetString());
+            Assert.True(toolsDoc.RootElement.GetProperty("ttlMs").GetInt64() > 0);
+            Assert.Equal(40, toolsDoc.RootElement.GetProperty("tools").GetArrayLength());
+        }
+
+        await using var coreSession = await StdioMcpSession.StartStateless20260728Async(
+            serverDllPath, ["--profile", "core"], cts.Token);
+
+        var coreToolsRaw = await coreSession.ListToolsRawAsync(cts.Token);
+        using (var coreToolsDoc = JsonDocument.Parse(coreToolsRaw))
+        {
+            Assert.Equal("private", coreToolsDoc.RootElement.GetProperty("cacheScope").GetString());
+            Assert.True(coreToolsDoc.RootElement.GetProperty("ttlMs").GetInt64() > 0);
+            Assert.Equal(24, coreToolsDoc.RootElement.GetProperty("tools").GetArrayLength());
+        }
+    }
+
+    [Fact]
+    public void PayloadMeasurer_MeasureWireBreakdown_ReconcilesStructuredAndResourceLinkComponents()
+    {
+        var measurer = new PayloadEfficiencyMeasurer(Counter);
+        const string text = """{"kind":"type.list","version":"2.0.0","data":{"types":["A"]}}""";
+        const string link = """{"type":"resource_link","uri":"sherlock://assembly/%2Flib.dll/type/A","name":"A"}""";
+        var wire = JsonSerializer.Serialize(new
+        {
+            content = new object[]
+            {
+                new { type = "text", text },
+                JsonElement.Parse(link)
+            },
+            structuredContent = JsonElement.Parse(text)
+        });
+
+        var breakdown = measurer.MeasureWireBreakdown(text, text, link, 1, wire);
+
+        Assert.True(breakdown.HasStructuredContent);
+        Assert.Equal(1, breakdown.ResourceLinkCount);
+        Assert.Equal(breakdown.ContentText, breakdown.StructuredContent);
+        Assert.Equal(Counter.Measure(link), breakdown.ResourceLinks);
+        Assert.True(breakdown.WireToContentTextBytesRatio > 2.5);
+        Assert.Equal(
+            breakdown.FullWireResult,
+            breakdown.ContentText + breakdown.StructuredContent + breakdown.ResourceLinks + breakdown.EscapingAndWrapperOverhead);
     }
 
     [Theory]

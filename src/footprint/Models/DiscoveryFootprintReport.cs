@@ -15,7 +15,8 @@ public sealed record DiscoveryFootprintReport(
     IReadOnlyList<DiscoveryFootprintReport.FieldOutlier> TopDescriptionOutliers,
     IReadOnlyList<DiscoveryFootprintReport.FieldOutlier> TopInputSchemaOutliers,
     IReadOnlyList<DiscoveryFootprintReport.FieldOutlier> TopOutputSchemaOutliers,
-    DiscoveryFootprintReport.RelatableEquivalence Equivalence)
+    DiscoveryFootprintReport.RelatableEquivalence Equivalence,
+    DiscoveryFootprintReport.Protocol20260728Discovery? Protocol20260728 = null)
 {
     public sealed record InitializeBreakdown(
         TokenMetrics TotalWireResult,
@@ -92,4 +93,39 @@ public sealed record DiscoveryFootprintReport(
         TokenMetrics DecompiledReferenceMetrics,
         double FullUpfrontDecompiledClassMultipleCl100k,
         double CoreUpfrontDecompiledClassMultipleCl100k);
+
+    public sealed record Protocol20260728Discovery(
+        string ProtocolVersion,
+        DiscoverBreakdown Discover,
+        SurfaceCachingOverhead PromptsList,
+        SurfaceCachingOverhead ResourceTemplatesList,
+        SurfaceCachingOverhead ToolsListFull,
+        SurfaceCachingOverhead ToolsListCore,
+        SurfaceCachingOverhead ResourceReadSample,
+        string ResourceReadSampleTarget,
+        TokenMetrics TotalUpfrontFullWireResult,
+        TokenMetrics TotalUpfrontFullDeltaVs20251125,
+        TokenMetrics TotalUpfrontCoreWireResult,
+        TokenMetrics TotalUpfrontCoreDeltaVs20251125,
+        TokenMetrics PerRequestClientMetaOverhead);
+
+    public sealed record DiscoverBreakdown(
+        TokenMetrics TotalWireResult,
+        TokenMetrics DeltaVsInitialize20251125,
+        TokenMetrics Instructions,
+        TokenMetrics ServerInfoMeta,
+        TokenMetrics Capabilities,
+        TokenMetrics SupportedVersionsField,
+        IReadOnlyList<string> SupportedVersions,
+        long? TtlMs,
+        string? CacheScope,
+        string? ResultType);
+
+    public sealed record SurfaceCachingOverhead(
+        TokenMetrics Protocol20251125WireResult,
+        TokenMetrics Protocol20260728WireResult,
+        TokenMetrics OverheadDelta,
+        long? TtlMs,
+        string? CacheScope,
+        string? ResultType);
 }

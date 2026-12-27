@@ -55,24 +55,35 @@ public sealed class DiscoveryFootprintMeasurer(TokenCounter counter)
         int resourceTemplateCount;
         DiscoveryFootprintReport.ProfileDiscoveryMetrics fullProfile;
         string decompiledReferenceSource;
+        string promptsRaw2025;
+        string templatesRaw2025;
+        string fullToolsRaw2025;
+        string resourceReadRaw2025;
+
+        const string sampleResourceTypeName = "Sherlock.MCP.Runtime.RuntimeOptions";
+        var sampleResourceUri = $"sherlock://assembly/{Uri.EscapeDataString(corpus.SherlockRuntimeDll)}/type/{Uri.EscapeDataString(sampleResourceTypeName)}";
 
         await using (var fullSession = await StdioMcpSession.StartAsync(corpus.ServerDllPath, ["--profile", "full"], cancellationToken).ConfigureAwait(false))
         {
             initBreakdown = ParseInitialize(fullSession.InitializeRawResultJson);
 
-            var promptsRaw = await fullSession.ListPromptsRawAsync(cancellationToken).ConfigureAwait(false);
-            promptsListMetrics = counter.Measure(promptsRaw);
-            promptCount = CountArrayProperty(promptsRaw, "prompts");
+            promptsRaw2025 = await fullSession.ListPromptsRawAsync(cancellationToken).ConfigureAwait(false);
+            promptsListMetrics = counter.Measure(promptsRaw2025);
+            promptCount = CountArrayProperty(promptsRaw2025, "prompts");
 
-            var templatesRaw = await fullSession.ListResourceTemplatesRawAsync(cancellationToken).ConfigureAwait(false);
-            resourceTemplatesMetrics = counter.Measure(templatesRaw);
-            resourceTemplateCount = CountArrayProperty(templatesRaw, "resourceTemplates");
+            templatesRaw2025 = await fullSession.ListResourceTemplatesRawAsync(cancellationToken).ConfigureAwait(false);
+            resourceTemplatesMetrics = counter.Measure(templatesRaw2025);
+            resourceTemplateCount = CountArrayProperty(templatesRaw2025, "resourceTemplates");
 
-            var fullToolsRaw = await fullSession.ListToolsRawAsync(cancellationToken).ConfigureAwait(false);
+            fullToolsRaw2025 = await fullSession.ListToolsRawAsync(cancellationToken).ConfigureAwait(false);
             fullProfile = AnalyzeToolsList(
                 profile: "full",
-                toolsListRawJson: fullToolsRaw,
+                toolsListRawJson: fullToolsRaw2025,
                 baseUpfrontWire: initBreakdown.TotalWireResult + promptsListMetrics + resourceTemplatesMetrics);
+
+            resourceReadRaw2025 = NormalizeResourceReadPath(
+                await fullSession.ReadResourceRawAsync(sampleResourceUri, cancellationToken).ConfigureAwait(false),
+                corpus.SherlockRuntimeDll);
 
             decompiledReferenceSource = await ReadFullDecompiledTypeAsync(
                 fullSession,
@@ -82,14 +93,29 @@ public sealed class DiscoveryFootprintMeasurer(TokenCounter counter)
         }
 
         DiscoveryFootprintReport.ProfileDiscoveryMetrics coreProfile;
+        string coreToolsRaw2025;
         await using (var coreSession = await StdioMcpSession.StartAsync(corpus.ServerDllPath, ["--profile", "core"], cancellationToken).ConfigureAwait(false))
         {
-            var coreToolsRaw = await coreSession.ListToolsRawAsync(cancellationToken).ConfigureAwait(false);
+            coreToolsRaw2025 = await coreSession.ListToolsRawAsync(cancellationToken).ConfigureAwait(false);
             coreProfile = AnalyzeToolsList(
                 profile: "core",
-                toolsListRawJson: coreToolsRaw,
+                toolsListRawJson: coreToolsRaw2025,
                 baseUpfrontWire: initBreakdown.TotalWireResult + promptsListMetrics + resourceTemplatesMetrics);
         }
+
+        var protocol20260728 = await MeasureProtocol20260728Async(
+            corpus,
+            initBreakdown,
+            promptsRaw2025,
+            templatesRaw2025,
+            fullToolsRaw2025,
+            coreToolsRaw2025,
+            resourceReadRaw2025,
+            sampleResourceUri,
+            sampleResourceTypeName,
+            fullProfile.TotalUpfrontWireResult,
+            coreProfile.TotalUpfrontWireResult,
+            cancellationToken).ConfigureAwait(false);
 
         var groupDeltas = new List<DiscoveryFootprintReport.GroupLoadDelta>(ToolGroups.All.Length);
         foreach (var group in ToolGroups.All)
@@ -161,7 +187,161 @@ public sealed class DiscoveryFootprintMeasurer(TokenCounter counter)
             TopDescriptionOutliers: descOutliers,
             TopInputSchemaOutliers: inputOutliers,
             TopOutputSchemaOutliers: outputOutliers,
-            Equivalence: equivalence);
+            Equivalence: equivalence,
+            Protocol20260728: protocol20260728);
+    }
+
+    private async Task<DiscoveryFootprintReport.Protocol20260728Discovery> MeasureProtocol20260728Async(
+        CorpusLocator corpus,
+        DiscoveryFootprintReport.InitializeBreakdown init2025,
+        string promptsRaw2025,
+        string templatesRaw2025,
+        string fullToolsRaw2025,
+        string coreToolsRaw2025,
+        string resourceReadRaw2025,
+        string sampleResourceUri,
+        string sampleResourceTypeName,
+        TokenMetrics fullUpfront2025,
+        TokenMetrics coreUpfront2025,
+        CancellationToken cancellationToken)
+    {
+        DiscoveryFootprintReport.DiscoverBreakdown discoverBreakdown;
+        string promptsRaw2026;
+        string templatesRaw2026;
+        string fullToolsRaw2026;
+        string resourceReadRaw2026;
+
+        await using (var fullSession = await StdioMcpSession.StartStateless20260728Async(
+            corpus.ServerDllPath, ["--profile", "full"], cancellationToken).ConfigureAwait(false))
+        {
+            discoverBreakdown = ParseDiscover(fullSession.InitializeRawResultJson, init2025.TotalWireResult);
+            promptsRaw2026 = await fullSession.ListPromptsRawAsync(cancellationToken).ConfigureAwait(false);
+            templatesRaw2026 = await fullSession.ListResourceTemplatesRawAsync(cancellationToken).ConfigureAwait(false);
+            fullToolsRaw2026 = await fullSession.ListToolsRawAsync(cancellationToken).ConfigureAwait(false);
+            resourceReadRaw2026 = NormalizeResourceReadPath(
+                await fullSession.ReadResourceRawAsync(sampleResourceUri, cancellationToken).ConfigureAwait(false),
+                corpus.SherlockRuntimeDll);
+        }
+
+        string coreToolsRaw2026;
+        await using (var coreSession = await StdioMcpSession.StartStateless20260728Async(
+            corpus.ServerDllPath, ["--profile", "core"], cancellationToken).ConfigureAwait(false))
+        {
+            coreToolsRaw2026 = await coreSession.ListToolsRawAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        var promptsOverhead = BuildCachingOverhead(promptsRaw2025, promptsRaw2026);
+        var templatesOverhead = BuildCachingOverhead(templatesRaw2025, templatesRaw2026);
+        var fullToolsOverhead = BuildCachingOverhead(fullToolsRaw2025, fullToolsRaw2026);
+        var coreToolsOverhead = BuildCachingOverhead(coreToolsRaw2025, coreToolsRaw2026);
+        var resourceReadOverhead = BuildCachingOverhead(resourceReadRaw2025, resourceReadRaw2026);
+
+        var totalUpfrontFull2026 = discoverBreakdown.TotalWireResult
+            + promptsOverhead.Protocol20260728WireResult
+            + templatesOverhead.Protocol20260728WireResult
+            + fullToolsOverhead.Protocol20260728WireResult;
+        var totalUpfrontCore2026 = discoverBreakdown.TotalWireResult
+            + promptsOverhead.Protocol20260728WireResult
+            + templatesOverhead.Protocol20260728WireResult
+            + coreToolsOverhead.Protocol20260728WireResult;
+
+        return new DiscoveryFootprintReport.Protocol20260728Discovery(
+            ProtocolVersion: StdioMcpSession.StatelessProtocolVersion,
+            Discover: discoverBreakdown,
+            PromptsList: promptsOverhead,
+            ResourceTemplatesList: templatesOverhead,
+            ToolsListFull: fullToolsOverhead,
+            ToolsListCore: coreToolsOverhead,
+            ResourceReadSample: resourceReadOverhead,
+            ResourceReadSampleTarget: $"sherlock://assembly/.../Sherlock.MCP.Runtime.dll/type/{sampleResourceTypeName}",
+            TotalUpfrontFullWireResult: totalUpfrontFull2026,
+            TotalUpfrontFullDeltaVs20251125: totalUpfrontFull2026 - fullUpfront2025,
+            TotalUpfrontCoreWireResult: totalUpfrontCore2026,
+            TotalUpfrontCoreDeltaVs20251125: totalUpfrontCore2026 - coreUpfront2025,
+            PerRequestClientMetaOverhead: counter.Measure(StdioMcpSession.StatelessRequestMetaJson));
+    }
+
+    internal DiscoveryFootprintReport.DiscoverBreakdown ParseDiscover(
+        string discoverRawJson,
+        TokenMetrics initialize2025Total)
+    {
+        var total = counter.Measure(discoverRawJson);
+        using var doc = JsonDocument.Parse(discoverRawJson);
+        var root = doc.RootElement;
+
+        var instructionsText = root.TryGetProperty("instructions", out var instProp) ? instProp.GetString() ?? string.Empty : string.Empty;
+        var capabilitiesJson = root.TryGetProperty("capabilities", out var capProp) ? capProp.GetRawText() : "{}";
+        var serverInfoMetaJson = root.TryGetProperty("_meta", out var metaProp) && metaProp.ValueKind == JsonValueKind.Object
+            ? (metaProp.TryGetProperty("io.modelcontextprotocol/serverInfo", out var serverInfoProp)
+                ? serverInfoProp.GetRawText()
+                : metaProp.GetRawText())
+            : "{}";
+        var supportedVersionsJson = root.TryGetProperty("supportedVersions", out var versionsProp) ? versionsProp.GetRawText() : "[]";
+        var supportedVersions = root.TryGetProperty("supportedVersions", out var versionsArr) && versionsArr.ValueKind == JsonValueKind.Array
+            ? versionsArr.EnumerateArray().Select(e => e.GetString() ?? string.Empty).Where(s => s.Length > 0).ToArray()
+            : [];
+
+        var (ttlMs, cacheScope, resultType) = ReadCachingFields(root);
+
+        return new DiscoveryFootprintReport.DiscoverBreakdown(
+            TotalWireResult: total,
+            DeltaVsInitialize20251125: total - initialize2025Total,
+            Instructions: counter.Measure(instructionsText),
+            ServerInfoMeta: counter.Measure(serverInfoMetaJson),
+            Capabilities: counter.Measure(capabilitiesJson),
+            SupportedVersionsField: counter.Measure(supportedVersionsJson),
+            SupportedVersions: supportedVersions,
+            TtlMs: ttlMs,
+            CacheScope: cacheScope,
+            ResultType: resultType);
+    }
+
+    internal DiscoveryFootprintReport.SurfaceCachingOverhead BuildCachingOverhead(
+        string raw20251125Json,
+        string raw20260728Json)
+    {
+        var metrics2025 = counter.Measure(raw20251125Json);
+        var metrics2026 = counter.Measure(raw20260728Json);
+        using var doc = JsonDocument.Parse(raw20260728Json);
+        var (ttlMs, cacheScope, resultType) = ReadCachingFields(doc.RootElement);
+
+        return new DiscoveryFootprintReport.SurfaceCachingOverhead(
+            Protocol20251125WireResult: metrics2025,
+            Protocol20260728WireResult: metrics2026,
+            OverheadDelta: metrics2026 - metrics2025,
+            TtlMs: ttlMs,
+            CacheScope: cacheScope,
+            ResultType: resultType);
+    }
+
+    private static (long? TtlMs, string? CacheScope, string? ResultType) ReadCachingFields(JsonElement root)
+    {
+        long? ttlMs = root.TryGetProperty("ttlMs", out var ttlProp) && ttlProp.ValueKind == JsonValueKind.Number
+            ? ttlProp.GetInt64()
+            : null;
+        var cacheScope = root.TryGetProperty("cacheScope", out var scopeProp) && scopeProp.ValueKind == JsonValueKind.String
+            ? scopeProp.GetString()
+            : null;
+        var resultType = root.TryGetProperty("resultType", out var typeProp) && typeProp.ValueKind == JsonValueKind.String
+            ? typeProp.GetString()
+            : null;
+        return (ttlMs, cacheScope, resultType);
+    }
+
+    private static string NormalizeResourceReadPath(string rawJson, string assemblyPath)
+    {
+        const string canonicalPath = "/corpus/Sherlock.MCP.Runtime.dll";
+        var escapedActual = Uri.EscapeDataString(assemblyPath);
+        var escapedCanonical = Uri.EscapeDataString(canonicalPath);
+        return rawJson
+            .Replace(escapedActual, escapedCanonical, StringComparison.Ordinal)
+            .Replace(JsonEncoded(assemblyPath), JsonEncoded(canonicalPath), StringComparison.Ordinal);
+    }
+
+    private static string JsonEncoded(string value)
+    {
+        var quoted = JsonSerializer.Serialize(value);
+        return quoted[1..^1];
     }
 
     internal DiscoveryFootprintReport.ProfileDiscoveryMetrics AnalyzeToolsList(

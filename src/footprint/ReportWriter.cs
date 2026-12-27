@@ -32,7 +32,10 @@ public static class ReportWriter
         sb.AppendLine(inv, $"- **Server version**: `{report.ServerVersion}` (`{report.TargetFramework}`, `{report.RuntimeVersion}`, `{report.OsPlatform}`)");
         if (report.GeneratedAtUtc is not null)
             sb.AppendLine(inv, $"- **Generated (UTC)**: `{report.GeneratedAtUtc}`");
-        sb.AppendLine(inv, $"- **MCP protocol revision**: `{d.Initialize.ProtocolVersion}`");
+        if (d.Protocol20260728 is { } p26Header)
+            sb.AppendLine(inv, $"- **MCP protocol revisions**: `{d.Initialize.ProtocolVersion}` (`initialize`) and `{p26Header.ProtocolVersion}` (`server/discover` + caching hints)");
+        else
+            sb.AppendLine(inv, $"- **MCP protocol revision**: `{d.Initialize.ProtocolVersion}`");
         sb.AppendLine("- **Tokenizers**: `cl100k_base` (GPT-4 / GPT-3.5) and `o200k_base` (GPT-4o / o-series) via `Microsoft.ML.Tokenizers` (offline)");
         sb.AppendLine();
 
@@ -67,6 +70,59 @@ public static class ReportWriter
         AppendMetricRow(sb, "`tools/list` (`full` profile)", d.FullProfile.ToolCount.ToString(inv), d.FullProfile.ToolsListWireResult);
         AppendMetricRow(sb, "`tools/list` (`core` profile)", d.CoreProfile.ToolCount.ToString(inv), d.CoreProfile.ToolsListWireResult);
         sb.AppendLine();
+
+        if (d.Protocol20260728 is { } p26)
+        {
+            sb.AppendLine("### MCP `2026-07-28` (`server/discover` & Caching Hints) vs `2025-11-25` (`initialize`)");
+            sb.AppendLine();
+            sb.AppendLine("Under MCP `2026-07-28`, clients replace stateful `initialize` + `notifications/initialized` with stateless `server/discover` and per-request `_meta` metadata (`io.modelcontextprotocol/protocolVersion`, `clientCapabilities`, `clientInfo`). In return, list and read responses carry `ttlMs`, `cacheScope`, `resultType`, and `_meta.io.modelcontextprotocol/serverInfo`.");
+            sb.AppendLine();
+            sb.AppendLine("| MCP Surface | `2025-11-25` (`cl100k` / UTF-8 B) | `2026-07-28` (`cl100k` / UTF-8 B) | Overhead Delta (`cl100k` / `o200k` / UTF-8 B) | `ttlMs` | `cacheScope` | `resultType` |");
+            sb.AppendLine("|---|---:|---:|---:|---:|:---:|:---:|");
+            AppendProtocolComparisonRow(
+                sb,
+                "`server/discover` vs `initialize`",
+                d.Initialize.TotalWireResult,
+                p26.Discover.TotalWireResult,
+                p26.Discover.DeltaVsInitialize20251125,
+                p26.Discover.TtlMs,
+                p26.Discover.CacheScope,
+                p26.Discover.ResultType);
+            AppendCachingSurfaceRow(sb, "`prompts/list`", p26.PromptsList);
+            AppendCachingSurfaceRow(sb, "`resources/templates/list`", p26.ResourceTemplatesList);
+            AppendCachingSurfaceRow(sb, "`tools/list` (`full` profile)", p26.ToolsListFull);
+            AppendCachingSurfaceRow(sb, "`tools/list` (`core` profile)", p26.ToolsListCore);
+            AppendCachingSurfaceRow(sb, "`resources/read` (sample type)", p26.ResourceReadSample);
+            AppendProtocolComparisonRow(
+                sb,
+                "**Total upfront (`full` profile)**",
+                d.FullProfile.TotalUpfrontWireResult,
+                p26.TotalUpfrontFullWireResult,
+                p26.TotalUpfrontFullDeltaVs20251125,
+                ttlMs: null,
+                cacheScope: null,
+                resultType: null);
+            AppendProtocolComparisonRow(
+                sb,
+                "**Total upfront (`core` profile)**",
+                d.CoreProfile.TotalUpfrontWireResult,
+                p26.TotalUpfrontCoreWireResult,
+                p26.TotalUpfrontCoreDeltaVs20251125,
+                ttlMs: null,
+                cacheScope: null,
+                resultType: null);
+            sb.AppendLine();
+            var fullOverheadPct = d.FullProfile.TotalUpfrontWireResult.Cl100kTokens > 0
+                ? Math.Round(p26.TotalUpfrontFullDeltaVs20251125.Cl100kTokens * 100.0 / d.FullProfile.TotalUpfrontWireResult.Cl100kTokens, 2)
+                : 0.0;
+            var coreOverheadPct = d.CoreProfile.TotalUpfrontWireResult.Cl100kTokens > 0
+                ? Math.Round(p26.TotalUpfrontCoreDeltaVs20251125.Cl100kTokens * 100.0 / d.CoreProfile.TotalUpfrontWireResult.Cl100kTokens, 2)
+                : 0.0;
+            sb.AppendLine(inv, $"- **Caching-hint wire overhead**: `+{p26.TotalUpfrontFullDeltaVs20251125.Utf8Bytes:N0}` UTF-8 bytes (`+{p26.TotalUpfrontFullDeltaVs20251125.Cl100kTokens:N0}` `cl100k` / `+{p26.TotalUpfrontFullDeltaVs20251125.O200kTokens:N0}` `o200k`, **+{fullOverheadPct:F2}%** of `full` upfront) across `server/discover` + `prompts/list` + `resources/templates/list` + `tools/list`, and `+{p26.TotalUpfrontCoreDeltaVs20251125.Utf8Bytes:N0}` UTF-8 bytes (`+{p26.TotalUpfrontCoreDeltaVs20251125.Cl100kTokens:N0}` `cl100k`, **+{coreOverheadPct:F2}%** of `core` upfront) in exchange for 1-hour client-side cacheability (`ttlMs=3600000`).");
+            sb.AppendLine(inv, $"- **`cacheScope` split**: `tools/list` advertises `public` under `full` (static tool set) vs `private` under `core` (`load_tools` mutates the session tool set); `resources/read` (`{p26.ResourceReadSampleTarget}`) advertises `private` with `ttlMs={p26.ResourceReadSample.TtlMs}` matching `RuntimeOptions.CacheTtlSeconds`.");
+            sb.AppendLine(inv, $"- **Outbound per-request `_meta` overhead**: `{p26.PerRequestClientMetaOverhead.Utf8Bytes:N0}` UTF-8 bytes (`{p26.PerRequestClientMetaOverhead.Cl100kTokens:N0}` `cl100k` / `{p26.PerRequestClientMetaOverhead.O200kTokens:N0}` `o200k`) attached by the client to each stateless `2026-07-28` request.");
+            sb.AppendLine();
+        }
 
         // Per-field breakdown
         sb.AppendLine("### Per-Field Token Breakdown of `tools/list`");
@@ -169,6 +225,49 @@ public static class ReportWriter
 
         AppendComparisonTable(sb, "Pagination Bounds (`maxItems` / `maxLines` vs Unpaged)", p.PaginationComparisons);
 
+        if (p.WireDuplicationAudit is { } audit)
+        {
+            sb.AppendLine("### Wire vs Context Payload Breakdown (`content[0].text` vs `structuredContent` & `resource_link`)");
+            sb.AppendLine();
+            sb.AppendLine("The per-call efficiency tables above compare the single JSON envelope (`content[0].text`), which is the payload a spec-compliant MCP client feeds into the LLM context window once. On the raw JSON-RPC stdio wire (measured over `2025-11-25`; `2026-07-28` additionally appends `resultType` and `_meta.io.modelcontextprotocol/serverInfo`), `CallToolResult` also carries `structuredContent` (on the 22 structured core tools), JSON string escaping inside `content[0].text` (`\\\"` / `\\n`), and `resource_link` blocks on type/member discovery tools.");
+            sb.AppendLine();
+            sb.AppendLine(inv, $"- **Structured core tools without `resource_link`** ({audit.StructuredCallsWithoutResourceLinks} measured calls): full wire is **{audit.StructuredNoLinksMinBytesRatio:F2}×–{audit.StructuredNoLinksMaxBytesRatio:F2}×** bytes (median **{audit.StructuredNoLinksMedianBytesRatio:F2}×**) and **{audit.StructuredNoLinksMinCl100kRatio:F2}×–{audit.StructuredNoLinksMaxCl100kRatio:F2}×** `cl100k` tokens (median **{audit.StructuredNoLinksMedianCl100kRatio:F2}×**) vs `content[0].text`. The >2× token multiplier comes from both `structuredContent` duplication (~1×) and JSON quote-escaping inside `content[0].text` (~0.5×–1.0× additional tokens).");
+            sb.AppendLine(inv, $"- **Structured core tools with `resource_link` blocks** ({audit.StructuredCallsWithResourceLinks} measured calls): full wire is **{audit.StructuredWithLinksMinBytesRatio:F2}×–{audit.StructuredWithLinksMaxBytesRatio:F2}×** bytes (median **{audit.StructuredWithLinksMedianBytesRatio:F2}×**) and **{audit.StructuredWithLinksMinCl100kRatio:F2}×–{audit.StructuredWithLinksMaxCl100kRatio:F2}×** `cl100k` tokens (median **{audit.StructuredWithLinksMedianCl100kRatio:F2}×**). On multi-item discovery pages (`get_types_from_assembly`, `search_members`, `find_*`), `resource_link` blocks are often larger than `structuredContent` itself.");
+            sb.AppendLine(inv, $"- **Unstructured tools (`decompile_type`)** ({audit.UnstructuredCalls} measured calls): full wire is up to **{audit.UnstructuredMaxBytesRatio:F2}×** bytes / **{audit.UnstructuredMaxCl100kRatio:F2}×** `cl100k` tokens (no `structuredContent`; JSON string escaping + wrapper only).");
+            sb.AppendLine();
+            sb.AppendLine("| Tool & Variant | Target | `content[0].text` (`cl100k` / B) | `structuredContent` (`cl100k` / B) | `resource_link`s (cnt / `cl100k`) | Full Wire (`cl100k` / B) | Wire / Text (B / `cl100k`) |");
+            sb.AppendLine("|---|---|---:|---:|---:|---:|---:|");
+            foreach (var call in audit.Calls)
+            {
+                var b = call.Breakdown;
+                var structuredCol = b.HasStructuredContent
+                    ? FormattableString.Invariant($"{b.StructuredContent.Cl100kTokens:N0} / {b.StructuredContent.Utf8Bytes:N0}")
+                    : "—";
+                var linksCol = b.ResourceLinkCount > 0
+                    ? FormattableString.Invariant($"{b.ResourceLinkCount} / {b.ResourceLinks.Cl100kTokens:N0}")
+                    : "0 / —";
+                var toolLabel = FormatWireToolLabel(call.ToolName, call.Variant);
+                sb.AppendLine(inv, $"| {toolLabel} | `{call.Target}` | {b.ContentText.Cl100kTokens:N0} / {b.ContentText.Utf8Bytes:N0} | {structuredCol} | {linksCol} | {b.FullWireResult.Cl100kTokens:N0} / {b.FullWireResult.Utf8Bytes:N0} | {b.WireToContentTextBytesRatio:F2}× / {b.WireToContentTextCl100kRatio:F2}× |");
+            }
+
+            sb.AppendLine();
+            sb.AppendLine("### Major MCP Client Ingestion Audit (`content` vs `structuredContent`) & Server Decision");
+            sb.AppendLine();
+            sb.AppendLine("| MCP Client | Ingested by LLM Context | `structuredContent` Role | Empty-`content` Risk |");
+            sb.AppendLine("|---|---|---|---|");
+            foreach (var entry in audit.ClientAudit)
+            {
+                sb.AppendLine(inv, $"| **{entry.Client}** | {entry.IngestedByModel} | {entry.StructuredContentRole} | {entry.EmptyContentRisk} |");
+            }
+
+            sb.AppendLine();
+            sb.AppendLine(inv, $"> **Server-side verdict**: {audit.ServerSideRecommendation}");
+            sb.AppendLine();
+            foreach (var point in audit.ServerSideRationale)
+                sb.AppendLine(inv, $"- {point}");
+            sb.AppendLine();
+        }
+
         // Section 3: Architecture & Speed Baselines
         sb.AppendLine("## 3. Runtime Speed & Architectural Baselines");
         sb.AppendLine();
@@ -248,6 +347,37 @@ public static class ReportWriter
     private static void AppendMetricRow(StringBuilder sb, string label, string count, TokenMetrics m) =>
         sb.AppendLine(CultureInfo.InvariantCulture, $"| {label} | {count} | {m.Utf8Bytes:N0} | {m.Cl100kTokens:N0} | {m.O200kTokens:N0} |");
 
+    private static void AppendCachingSurfaceRow(
+        StringBuilder sb,
+        string label,
+        DiscoveryFootprintReport.SurfaceCachingOverhead surface) =>
+        AppendProtocolComparisonRow(
+            sb,
+            label,
+            surface.Protocol20251125WireResult,
+            surface.Protocol20260728WireResult,
+            surface.OverheadDelta,
+            surface.TtlMs,
+            surface.CacheScope,
+            surface.ResultType);
+
+    private static void AppendProtocolComparisonRow(
+        StringBuilder sb,
+        string label,
+        TokenMetrics m2025,
+        TokenMetrics m2026,
+        TokenMetrics delta,
+        long? ttlMs,
+        string? cacheScope,
+        string? resultType)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var ttlCol = ttlMs.HasValue ? ttlMs.Value.ToString("N0", inv) : "—";
+        var scopeCol = !string.IsNullOrEmpty(cacheScope) ? $"`{cacheScope}`" : "—";
+        var typeCol = !string.IsNullOrEmpty(resultType) ? $"`{resultType}`" : "—";
+        sb.AppendLine(inv, $"| {label} | {m2025.Cl100kTokens:N0} / {m2025.Utf8Bytes:N0} | {m2026.Cl100kTokens:N0} / {m2026.Utf8Bytes:N0} | {delta.Cl100kTokens:+#,0;-#,0;0} / {delta.O200kTokens:+#,0;-#,0;0} / {delta.Utf8Bytes:+#,0;-#,0;0} B | {ttlCol} | {scopeCol} | {typeCol} |");
+    }
+
     private static void AppendFieldPairRow(StringBuilder sb, string label, TokenMetrics full, TokenMetrics core) =>
         sb.AppendLine(CultureInfo.InvariantCulture, $"| {label} | {full.Utf8Bytes:N0} | {full.Cl100kTokens:N0} | {full.O200kTokens:N0} | {core.Utf8Bytes:N0} | {core.Cl100kTokens:N0} | {core.O200kTokens:N0} |");
 
@@ -282,6 +412,21 @@ public static class ReportWriter
 
     private static void AppendStartupRow(StringBuilder sb, ArchitectureBaselineReport.StartupLatencyMetrics s) =>
         sb.AppendLine(CultureInfo.InvariantCulture, $"| `{s.Profile}` | {s.Runs} | {s.MinMs:F1} | {s.MedianMs:F1} | {s.P95Ms:F1} | {s.MaxMs:F1} |");
+
+    private static string FormatWireToolLabel(string toolName, string variant)
+    {
+        var trimmed = variant.Trim();
+        if (string.Equals(trimmed, toolName, StringComparison.Ordinal))
+            return $"`{toolName}`";
+
+        if (trimmed.StartsWith(toolName + " ", StringComparison.Ordinal))
+            trimmed = trimmed[(toolName.Length + 1)..].Trim();
+
+        if (trimmed.StartsWith('(') && trimmed.EndsWith(')') && trimmed.Length > 2)
+            trimmed = trimmed[1..^1].Trim();
+
+        return string.IsNullOrEmpty(trimmed) ? $"`{toolName}`" : $"`{toolName}` ({trimmed})";
+    }
 
     private static string FormatBytes(long bytes) => bytes switch
     {
