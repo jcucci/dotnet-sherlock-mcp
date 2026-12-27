@@ -7,7 +7,8 @@ public sealed record PayloadEfficiencyReport(
     IReadOnlyList<PayloadEfficiencyReport.ComparisonRow> XmlDocComparisons,
     PayloadEfficiencyReport.HandleSavingsReport HandleSavings,
     PayloadEfficiencyReport.ApiDiffComparisonReport ApiDiff,
-    IReadOnlyList<PayloadEfficiencyReport.ComparisonRow> PaginationComparisons)
+    IReadOnlyList<PayloadEfficiencyReport.ComparisonRow> PaginationComparisons,
+    PayloadEfficiencyReport.WireDuplicationAuditSummary? WireDuplicationAudit = null)
 {
     public sealed record CorpusEntry(
         string Id,
@@ -30,7 +31,61 @@ public sealed record PayloadEfficiencyReport(
         double O200kSavingsPct,
         double Cl100kCompressionRatio,
         double O200kCompressionRatio,
-        string? Notes = null);
+        string? Notes = null,
+        WirePayloadBreakdown? OptimizedWireBreakdown = null,
+        WirePayloadBreakdown? BaselineWireBreakdown = null,
+        string? OptimizedToolName = null,
+        string? BaselineToolName = null,
+        string? BaselineTarget = null);
+
+    public sealed record WirePayloadBreakdown(
+        TokenMetrics ContentText,
+        TokenMetrics StructuredContent,
+        TokenMetrics ResourceLinks,
+        int ResourceLinkCount,
+        bool HasStructuredContent,
+        TokenMetrics EscapingAndWrapperOverhead,
+        TokenMetrics FullWireResult,
+        double WireToContentTextBytesRatio,
+        double WireToContentTextCl100kRatio);
+
+    public sealed record WireCallSummaryRow(
+        string ToolName,
+        string Scenario,
+        string Target,
+        string Variant,
+        WirePayloadBreakdown Breakdown);
+
+    public sealed record ClientIngestionAuditEntry(
+        string Client,
+        string IngestedByModel,
+        string StructuredContentRole,
+        string EmptyContentRisk,
+        string Notes);
+
+    public sealed record WireDuplicationAuditSummary(
+        int TotalMeasuredCalls,
+        int StructuredCallsWithoutResourceLinks,
+        int StructuredCallsWithResourceLinks,
+        int UnstructuredCalls,
+        double StructuredNoLinksMinBytesRatio,
+        double StructuredNoLinksMaxBytesRatio,
+        double StructuredNoLinksMedianBytesRatio,
+        double StructuredNoLinksMinCl100kRatio,
+        double StructuredNoLinksMaxCl100kRatio,
+        double StructuredNoLinksMedianCl100kRatio,
+        double StructuredWithLinksMinBytesRatio,
+        double StructuredWithLinksMaxBytesRatio,
+        double StructuredWithLinksMedianBytesRatio,
+        double StructuredWithLinksMinCl100kRatio,
+        double StructuredWithLinksMaxCl100kRatio,
+        double StructuredWithLinksMedianCl100kRatio,
+        double UnstructuredMaxBytesRatio,
+        double UnstructuredMaxCl100kRatio,
+        string ServerSideRecommendation,
+        IReadOnlyList<string> ServerSideRationale,
+        IReadOnlyList<ClientIngestionAuditEntry> ClientAudit,
+        IReadOnlyList<WireCallSummaryRow> Calls);
 
     public sealed record HandleSavingsReport(
         string SampleHandle,
@@ -42,7 +97,8 @@ public sealed record PayloadEfficiencyReport(
         TokenMetrics PerCallHandleArguments,
         int BreakEvenCallsCl100k,
         int BreakEvenCallsO200k,
-        IReadOnlyList<HandleSavingsHorizon> Horizons);
+        IReadOnlyList<HandleSavingsHorizon> Horizons,
+        WirePayloadBreakdown? OpenAssemblyWireBreakdown = null);
 
     public sealed record HandleSavingsHorizon(
         int CallCount,
@@ -71,5 +127,7 @@ public sealed record PayloadEfficiencyReport(
         double SummaryVsFullCl100kSavingsPct,
         double SummaryVsRawDumpCl100kSavingsPct,
         double FullVsRawDumpCl100kSavingsPct,
-        double SummaryVsRawDiffCl100kSavingsPct);
+        double SummaryVsRawDiffCl100kSavingsPct,
+        WirePayloadBreakdown? CompareSummaryWireBreakdown = null,
+        WirePayloadBreakdown? CompareFullWireBreakdown = null);
 }

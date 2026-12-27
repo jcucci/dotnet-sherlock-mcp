@@ -296,7 +296,7 @@ Measured via `src/benchmarks` (`--job short`) on `.NET 10.0.15` (Linux x64). Cor
 | **Pre-Trim Comparison Commit** | `c32cb91` (original `#168` harness baseline) |
 | **Sherlock Server Version** | `4.0.1` |
 | **.NET SDK / Runtime / OS** | SDK `11.0.100` (`global.json`), target runtime `.NET 10.0.15` (`net10.0`), Linux x64 (`Omarchy`) |
-| **MCP Protocol Revision** | `2025-11-25` (client harness) / `2026-07-28` (`ModelContextProtocol` `2.1.0` GA server) |
+| **MCP Protocol Revision** | `2025-11-25` (`initialize`) & `2026-07-28` (`server/discover` + caching hints; `ModelContextProtocol` `2.1.0` GA server) |
 | **Tokenizers** | `cl100k_base` & `o200k_base` via `Microsoft.ML.Tokenizers` `3.0.0` (offline, deterministic) |
 | **Corpus Package Versions** | `ModelContextProtocol` `2.1.0`, `System.Text.Json` `11.0.1`, `ICSharpCode.Decompiler` `11.2.0.10050`, `Microsoft.CodeAnalysis.CSharp` `5.12.0` (benchmarks/test fixtures only) |
 | **Live Agent Evaluation** | `gemini` driver, model `gemini-3.5-flash`, **108 runs** (12 tasks × 3 arms × 3 reps), `MaxTurns = 20`, generated `2026-12-25T19:19:07Z` |

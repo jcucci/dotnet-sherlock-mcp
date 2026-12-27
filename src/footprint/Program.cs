@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Text.Json;
 using Sherlock.MCP.Footprint;
 using Sherlock.MCP.Footprint.Models;
 
@@ -46,6 +47,9 @@ static async Task<int> RunAsync(string[] args)
         options.NupkgPath,
         benchmarksDir,
         cts.Token).ConfigureAwait(false);
+
+    if (options.PreserveArchitectureFrom is not null)
+        architecture = MergePreservedArchitecture(architecture, options.PreserveArchitectureFrom);
 
     Console.WriteLine("Analyzing default profile recommendation & schema-trimming opportunities...");
     var recommendation = new ProfileRecommendationAnalyzer(counter).Analyze(discovery, fullToolsListRawJson);
@@ -123,6 +127,7 @@ static CliOptions ParseOptions(string[] args)
     string? benchmarksDir = null;
     string? nupkgPath = null;
     string? baselinePath = null;
+    string? preserveArchitectureFrom = null;
     var startupRuns = 5;
     var deterministic = false;
     var check = false;
@@ -149,6 +154,9 @@ static CliOptions ParseOptions(string[] args)
             case "--baseline" when i + 1 < args.Length:
                 baselinePath = args[++i];
                 break;
+            case "--preserve-architecture" when i + 1 < args.Length:
+                preserveArchitectureFrom = args[++i];
+                break;
             case "--startup-runs" when i + 1 < args.Length && int.TryParse(args[i + 1], out var parsedRuns):
                 startupRuns = Math.Max(1, parsedRuns);
                 i++;
@@ -167,7 +175,51 @@ static CliOptions ParseOptions(string[] args)
     if (baselinePath is not null && !check)
         throw new ArgumentException("--baseline can only be used together with --check. Pass --help for usage.");
 
-    return new CliOptions(outputDir, jsonPath, markdownPath, benchmarksDir, nupkgPath, baselinePath, startupRuns, deterministic, check);
+    if (preserveArchitectureFrom is not null && check)
+        throw new ArgumentException("--preserve-architecture cannot be used together with --check. Pass --help for usage.");
+
+    return new CliOptions(
+        outputDir,
+        jsonPath,
+        markdownPath,
+        benchmarksDir,
+        nupkgPath,
+        baselinePath,
+        preserveArchitectureFrom,
+        startupRuns,
+        deterministic,
+        check);
+}
+
+static ArchitectureBaselineReport MergePreservedArchitecture(
+    ArchitectureBaselineReport measured,
+    string existingReportPath)
+{
+    if (!File.Exists(existingReportPath))
+        throw new FileNotFoundException($"Architecture baseline report not found at '{existingReportPath}'.", existingReportPath);
+
+    using var doc = JsonDocument.Parse(File.ReadAllText(existingReportPath));
+    if (!doc.RootElement.TryGetProperty("architecture", out var archEl))
+        return measured;
+
+    var existing = archEl.Deserialize<ArchitectureBaselineReport>(ReportWriter.JsonOptions);
+    if (existing is null)
+        return measured;
+
+    var binary = measured.BinaryFootprint;
+    if (binary.NupkgBytes is null && existing.BinaryFootprint?.NupkgBytes is not null)
+    {
+        binary = binary with
+        {
+            NupkgBytes = existing.BinaryFootprint.NupkgBytes,
+            NupkgFileName = existing.BinaryFootprint.NupkgFileName
+        };
+    }
+
+    var benchmarks = measured.Benchmarks.Count > 0
+        ? measured.Benchmarks
+        : existing.Benchmarks ?? [];
+    return measured with { BinaryFootprint = binary, Benchmarks = benchmarks };
 }
 
 static void PrintHelp()
@@ -179,16 +231,17 @@ static void PrintHelp()
           dotnet run -c Release --project src/footprint -f net10.0 -- [options]
 
         Options:
-          --check                  Verify upfront context-footprint budgets and diff tokens vs baseline (exits 1 on violation)
-          --baseline <path>        Baseline footprint JSON for --check (default: src/docs/context-footprint.json if present)
-          --out <dir>              Output directory for footprint-report.json and .md (default: artifacts/footprint)
-          --json <path>            Explicit path for JSON report
-          --markdown <path>        Explicit path for Markdown report
-          --benchmarks-dir <dir>   BenchmarkDotNet results directory to import (default: BenchmarkDotNet.Artifacts/results)
-          --nupkg <path>           Path to Sherlock.MCP.Server.*.nupkg (default: auto-detected under artifacts/)
-          --startup-runs <n>       Number of server startup timing runs per profile (default: 5)
-          --deterministic          Omit wall-clock timestamp from JSON/Markdown output
-          -h, --help               Show this help text
+          --check                         Verify upfront context-footprint budgets and diff tokens vs baseline (exits 1 on violation)
+          --baseline <path>               Baseline footprint JSON for --check (default: src/docs/context-footprint.json if present)
+          --out <dir>                     Output directory for footprint-report.json and .md (default: artifacts/footprint)
+          --json <path>                   Explicit path for JSON report
+          --markdown <path>               Explicit path for Markdown report
+          --benchmarks-dir <dir>          BenchmarkDotNet results directory to import (default: BenchmarkDotNet.Artifacts/results)
+          --nupkg <path>                  Path to Sherlock.MCP.Server.*.nupkg (default: auto-detected under artifacts/)
+          --preserve-architecture <path>  Reuse BenchmarkDotNet rows and .nupkg size from an existing report when not supplied
+          --startup-runs <n>              Number of server startup timing runs per profile (default: 5)
+          --deterministic                 Omit wall-clock timestamp from JSON/Markdown output
+          -h, --help                      Show this help text
         """);
 }
 
@@ -199,6 +252,7 @@ file sealed record CliOptions(
     string? BenchmarksDir,
     string? NupkgPath,
     string? BaselinePath,
+    string? PreserveArchitectureFrom,
     int StartupRuns,
     bool Deterministic,
     bool Check);

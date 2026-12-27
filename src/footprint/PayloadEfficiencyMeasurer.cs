@@ -1,12 +1,17 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Sherlock.MCP.Footprint.Models;
 
 namespace Sherlock.MCP.Footprint;
 
 public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
 {
+    private static readonly JsonSerializerOptions CompactIgnoreNullJsonOptions = new()
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
     private const string CanonicalAssemblyPath =
         "/workspace/contoso-platform/src/Contoso.Orders.Api/bin/Release/net10.0/Contoso.Orders.Api.dll";
 
@@ -33,6 +38,14 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
         var apiDiff = await MeasureApiDiffAsync(session, corpus, cancellationToken).ConfigureAwait(false);
         var pagination = await MeasurePaginationAsync(session, corpus, cancellationToken).ConfigureAwait(false);
 
+        var wireAudit = BuildWireDuplicationAudit(
+            projections,
+            sourceAndDecompile,
+            xmlDocs,
+            handleSavings,
+            apiDiff,
+            pagination);
+
         return new PayloadEfficiencyReport(
             Corpus: corpus.DescribeCorpus(),
             ProjectionComparisons: projections,
@@ -40,12 +53,14 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
             XmlDocComparisons: xmlDocs,
             HandleSavings: handleSavings,
             ApiDiff: apiDiff,
-            PaginationComparisons: pagination);
+            PaginationComparisons: pagination,
+            WireDuplicationAudit: wireAudit);
     }
 
     internal PayloadEfficiencyReport.HandleSavingsReport ComputeHandleSavings(
         string sampleHandle,
-        TokenMetrics openAssemblyResponseText)
+        TokenMetrics openAssemblyResponseText,
+        PayloadEfficiencyReport.WirePayloadBreakdown? openAssemblyWireBreakdown = null)
     {
         var openArgsJson = JsonSerializer.Serialize(new
         {
@@ -108,7 +123,8 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
             PerCallHandleArguments: handlePerCall,
             BreakEvenCallsCl100k: breakEvenCl100k,
             BreakEvenCallsO200k: breakEvenO200k,
-            Horizons: horizons);
+            Horizons: horizons,
+            OpenAssemblyWireBreakdown: openAssemblyWireBreakdown);
     }
 
     private async Task<IReadOnlyList<PayloadEfficiencyReport.ComparisonRow>> MeasureProjectionsAsync(
@@ -359,7 +375,9 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
             baselineLabel: "Full MemberAnalysisService.cs",
             baseline: counter.Measure(memberAnalysisFile),
             baselineWire: null,
-            notes: $"Zero-dependency CSharpMemberScanner slice from {counter.Measure(memberAnalysisFile).Lines}-line file"));
+            notes: $"Zero-dependency CSharpMemberScanner slice from {counter.Measure(memberAnalysisFile).Lines}-line file",
+            optimizedWireBreakdown: MeasureWireBreakdown(memberAnalysisSlice),
+            optimizedToolName: "get_member_source"));
 
         var scannerSlice = await CallRequiredAsync(session, "get_member_source", new Dictionary<string, object?>
         {
@@ -380,7 +398,9 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
             baselineLabel: "Full CSharpMemberScanner.cs",
             baseline: counter.Measure(scannerFile),
             baselineWire: null,
-            notes: $"Zero-dependency CSharpMemberScanner slice from {counter.Measure(scannerFile).Lines}-line file"));
+            notes: $"Zero-dependency CSharpMemberScanner slice from {counter.Measure(scannerFile).Lines}-line file",
+            optimizedWireBreakdown: MeasureWireBreakdown(scannerSlice),
+            optimizedToolName: "get_member_source"));
 
         // 2. decompile_member vs decompile_type (whole type).
         var decompileMemberCall = await CallRequiredAsync(session, "decompile_member", new Dictionary<string, object?>
@@ -390,7 +410,7 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
             ["memberName"] = "DecompileTypeAsString",
             ["parameterTypes"] = "ICSharpCode.Decompiler.TypeSystem.FullTypeName"
         }, cancellationToken).ConfigureAwait(false);
-        var (fullDecompilerTypeText, fullDecompilerTypeWire) = await CollectAllDecompileTypePagesAsync(
+        var (fullDecompilerTypeText, fullDecompilerTypeWire, fullDecompilerTypeBreakdown) = await CollectAllDecompileTypePagesAsync(
             session,
             corpus.DecompilerDll,
             "ICSharpCode.Decompiler.CSharp.CSharpDecompiler",
@@ -405,7 +425,12 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
             optimizedWire: counter.Measure(decompileMemberCall.RawResultJson),
             baselineLabel: "decompile_type (whole CSharpDecompiler)",
             baseline: fullDecompilerTypeText,
-            baselineWire: fullDecompilerTypeWire));
+            baselineWire: fullDecompilerTypeWire,
+            optimizedWireBreakdown: MeasureWireBreakdown(decompileMemberCall),
+            baselineWireBreakdown: fullDecompilerTypeBreakdown,
+            optimizedToolName: "decompile_member",
+            baselineToolName: "decompile_type",
+            baselineTarget: "ICSharpCode.Decompiler.CSharp.CSharpDecompiler"));
 
         var jsonMemberCall = await CallRequiredAsync(session, "decompile_member", new Dictionary<string, object?>
         {
@@ -414,7 +439,7 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
             ["memberName"] = "Serialize",
             ["parameterTypes"] = "object,System.Type,System.Text.Json.JsonSerializerOptions"
         }, cancellationToken).ConfigureAwait(false);
-        var (fullJsonTypeText, fullJsonTypeWire) = await CollectAllDecompileTypePagesAsync(
+        var (fullJsonTypeText, fullJsonTypeWire, fullJsonTypeBreakdown) = await CollectAllDecompileTypePagesAsync(
             session,
             corpus.SystemTextJsonDll,
             "System.Text.Json.JsonSerializer",
@@ -429,7 +454,12 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
             optimizedWire: counter.Measure(jsonMemberCall.RawResultJson),
             baselineLabel: "decompile_type (whole JsonSerializer)",
             baseline: fullJsonTypeText,
-            baselineWire: fullJsonTypeWire));
+            baselineWire: fullJsonTypeWire,
+            optimizedWireBreakdown: MeasureWireBreakdown(jsonMemberCall),
+            baselineWireBreakdown: fullJsonTypeBreakdown,
+            optimizedToolName: "decompile_member",
+            baselineToolName: "decompile_type",
+            baselineTarget: "System.Text.Json.JsonSerializer"));
 
         return rows;
     }
@@ -457,7 +487,9 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
             optimizedWire: counter.Measure(mcpTypeDocs.RawResultJson),
             baselineLabel: "Raw ModelContextProtocol.Core.xml",
             baseline: counter.Measure(rawMcpXml),
-            baselineWire: null));
+            baselineWire: null,
+            optimizedWireBreakdown: MeasureWireBreakdown(mcpTypeDocs),
+            optimizedToolName: "get_xml_docs_for_type"));
 
         var jsonMemberDocs = await CallRequiredAsync(session, "get_xml_docs_for_member", new Dictionary<string, object?>
         {
@@ -476,7 +508,9 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
             optimizedWire: counter.Measure(jsonMemberDocs.RawResultJson),
             baselineLabel: "Raw System.Text.Json.xml",
             baseline: counter.Measure(rawJsonXml),
-            baselineWire: null));
+            baselineWire: null,
+            optimizedWireBreakdown: MeasureWireBreakdown(jsonMemberDocs),
+            optimizedToolName: "get_xml_docs_for_member"));
 
         var decompilerTypeDocs = await CallRequiredAsync(session, "get_xml_docs_for_type", new Dictionary<string, object?>
         {
@@ -494,7 +528,9 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
             optimizedWire: counter.Measure(decompilerTypeDocs.RawResultJson),
             baselineLabel: "Raw ICSharpCode.Decompiler.xml",
             baseline: counter.Measure(rawDecompilerXml),
-            baselineWire: null));
+            baselineWire: null,
+            optimizedWireBreakdown: MeasureWireBreakdown(decompilerTypeDocs),
+            optimizedToolName: "get_xml_docs_for_type"));
 
         return rows;
     }
@@ -536,7 +572,20 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
             }
         });
 
-        return ComputeHandleSavings(handle, counter.Measure(canonicalOpenResponse));
+        using var canonicalDoc = JsonDocument.Parse(canonicalOpenResponse);
+        var canonicalOpenWire = JsonSerializer.Serialize(new
+        {
+            content = new[] { new { type = "text", text = canonicalOpenResponse } },
+            structuredContent = openCall.StructuredContentJson is not null ? (object)canonicalDoc.RootElement : null
+        }, CompactIgnoreNullJsonOptions);
+        var openWireBreakdown = MeasureWireBreakdown(
+            contentText: canonicalOpenResponse,
+            structuredContentJson: openCall.StructuredContentJson is not null ? canonicalOpenResponse : null,
+            resourceLinksJson: null,
+            resourceLinkCount: 0,
+            fullWireJson: canonicalOpenWire);
+
+        return ComputeHandleSavings(handle, counter.Measure(canonicalOpenResponse), openWireBreakdown);
     }
 
     private async Task<PayloadEfficiencyReport.ApiDiffComparisonReport> MeasureApiDiffAsync(
@@ -572,11 +621,32 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
         // Normalize temp paths in the compare responses so token counts are deterministic across runs.
         var normalizedSummary = NormalizeApiDiffPaths(summaryCall.TextContent, corpus.ApiDiffPair);
         var normalizedFull = NormalizeApiDiffPaths(fullCall.TextContent, corpus.ApiDiffPair);
+        var normalizedSummaryWire = NormalizeApiDiffPaths(summaryCall.RawResultJson, corpus.ApiDiffPair);
+        var normalizedFullWire = NormalizeApiDiffPaths(fullCall.RawResultJson, corpus.ApiDiffPair);
+        var normalizedSummaryStructured = summaryCall.StructuredContentJson is not null
+            ? NormalizeApiDiffPaths(summaryCall.StructuredContentJson, corpus.ApiDiffPair)
+            : null;
+        var normalizedFullStructured = fullCall.StructuredContentJson is not null
+            ? NormalizeApiDiffPaths(fullCall.StructuredContentJson, corpus.ApiDiffPair)
+            : null;
 
         var summaryMetrics = counter.Measure(normalizedSummary);
         var fullMetrics = counter.Measure(normalizedFull);
         var rawDumpMetrics = counter.Measure(combinedRawDump);
         var rawDiffMetrics = counter.Measure(rawDiff);
+
+        var summaryWireBreakdown = MeasureWireBreakdown(
+            normalizedSummary,
+            normalizedSummaryStructured,
+            resourceLinksJson: null,
+            resourceLinkCount: 0,
+            normalizedSummaryWire);
+        var fullWireBreakdown = MeasureWireBreakdown(
+            normalizedFull,
+            normalizedFullStructured,
+            resourceLinksJson: null,
+            resourceLinkCount: 0,
+            normalizedFullWire);
 
         return new PayloadEfficiencyReport.ApiDiffComparisonReport(
             LeftAssembly: "Acme.Platform.v1.dll",
@@ -595,7 +665,9 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
             SummaryVsFullCl100kSavingsPct: SavingsPct(fullMetrics.Cl100kTokens, summaryMetrics.Cl100kTokens),
             SummaryVsRawDumpCl100kSavingsPct: SavingsPct(rawDumpMetrics.Cl100kTokens, summaryMetrics.Cl100kTokens),
             FullVsRawDumpCl100kSavingsPct: SavingsPct(rawDumpMetrics.Cl100kTokens, fullMetrics.Cl100kTokens),
-            SummaryVsRawDiffCl100kSavingsPct: SavingsPct(rawDiffMetrics.Cl100kTokens, summaryMetrics.Cl100kTokens));
+            SummaryVsRawDiffCl100kSavingsPct: SavingsPct(rawDiffMetrics.Cl100kTokens, summaryMetrics.Cl100kTokens),
+            CompareSummaryWireBreakdown: summaryWireBreakdown,
+            CompareFullWireBreakdown: fullWireBreakdown);
     }
 
     private async Task<IReadOnlyList<PayloadEfficiencyReport.ComparisonRow>> MeasurePaginationAsync(
@@ -658,7 +730,7 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
             ["maxLines"] = 80
         }, cancellationToken).ConfigureAwait(false);
 
-        var (fullDecompileText, fullDecompileWire) = await CollectAllDecompileTypePagesAsync(
+        var (fullDecompileText, fullDecompileWire, fullDecompileBreakdown) = await CollectAllDecompileTypePagesAsync(
             session,
             corpus.DecompilerDll,
             "ICSharpCode.Decompiler.CSharp.CSharpDecompiler",
@@ -673,7 +745,11 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
             optimizedWire: counter.Measure(pagedDecompile.RawResultJson),
             baselineLabel: "unpaged (all lines)",
             baseline: fullDecompileText,
-            baselineWire: fullDecompileWire));
+            baselineWire: fullDecompileWire,
+            optimizedWireBreakdown: MeasureWireBreakdown(pagedDecompile),
+            baselineWireBreakdown: fullDecompileBreakdown,
+            optimizedToolName: "decompile_type",
+            baselineToolName: "decompile_type"));
 
         return rows;
     }
@@ -702,16 +778,24 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
             optimizedWire: counter.Measure(optimizedCall.RawResultJson),
             baselineLabel: baselineLabel,
             baseline: counter.Measure(baselineCall.TextContent),
-            baselineWire: counter.Measure(baselineCall.RawResultJson));
+            baselineWire: counter.Measure(baselineCall.RawResultJson),
+            optimizedWireBreakdown: MeasureWireBreakdown(optimizedCall),
+            baselineWireBreakdown: MeasureWireBreakdown(baselineCall),
+            optimizedToolName: toolName,
+            baselineToolName: toolName);
     }
 
-    private async Task<(TokenMetrics TextMetrics, TokenMetrics WireMetrics)> CollectAllDecompileTypePagesAsync(
+    private async Task<(TokenMetrics TextMetrics, TokenMetrics WireMetrics, PayloadEfficiencyReport.WirePayloadBreakdown Breakdown)> CollectAllDecompileTypePagesAsync(
         StdioMcpSession session,
         string assemblyPath,
         string typeName,
         CancellationToken cancellationToken)
     {
         var textTotal = TokenMetrics.Zero;
+        var structuredTotal = TokenMetrics.Zero;
+        var linksTotal = TokenMetrics.Zero;
+        var linkCount = 0;
+        var hasStructured = false;
         var wireTotal = TokenMetrics.Zero;
         string? token = null;
 
@@ -727,8 +811,13 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
                 args["continuationToken"] = token;
 
             var call = await CallRequiredAsync(session, "decompile_type", args, cancellationToken).ConfigureAwait(false);
-            textTotal += counter.Measure(call.TextContent);
-            wireTotal += counter.Measure(call.RawResultJson);
+            var pageBreakdown = MeasureWireBreakdown(call);
+            textTotal += pageBreakdown.ContentText;
+            structuredTotal += pageBreakdown.StructuredContent;
+            linksTotal += pageBreakdown.ResourceLinks;
+            linkCount += pageBreakdown.ResourceLinkCount;
+            hasStructured |= pageBreakdown.HasStructuredContent;
+            wireTotal += pageBreakdown.FullWireResult;
 
             using var doc = JsonDocument.Parse(call.TextContent);
             var data = doc.RootElement.GetProperty("data");
@@ -741,7 +830,224 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
                 break;
         }
 
-        return (textTotal, wireTotal);
+        var combinedBreakdown = new PayloadEfficiencyReport.WirePayloadBreakdown(
+            ContentText: textTotal,
+            StructuredContent: structuredTotal,
+            ResourceLinks: linksTotal,
+            ResourceLinkCount: linkCount,
+            HasStructuredContent: hasStructured,
+            EscapingAndWrapperOverhead: wireTotal - textTotal - structuredTotal - linksTotal,
+            FullWireResult: wireTotal,
+            WireToContentTextBytesRatio: Ratio(wireTotal.Utf8Bytes, textTotal.Utf8Bytes),
+            WireToContentTextCl100kRatio: Ratio(wireTotal.Cl100kTokens, textTotal.Cl100kTokens));
+
+        return (textTotal, wireTotal, combinedBreakdown);
+    }
+
+    internal PayloadEfficiencyReport.WirePayloadBreakdown MeasureWireBreakdown(StdioMcpSession.RawToolCallResult call) =>
+        MeasureWireBreakdown(
+            call.TextContent,
+            call.StructuredContentJson,
+            call.ResourceLinksJson,
+            call.ResourceLinkCount,
+            call.RawResultJson);
+
+    internal PayloadEfficiencyReport.WirePayloadBreakdown MeasureWireBreakdown(
+        string contentText,
+        string? structuredContentJson,
+        string? resourceLinksJson,
+        int resourceLinkCount,
+        string fullWireJson)
+    {
+        var textMetrics = counter.Measure(contentText);
+        var structuredMetrics = structuredContentJson is not null ? counter.Measure(structuredContentJson) : TokenMetrics.Zero;
+        var linksMetrics = resourceLinksJson is not null ? counter.Measure(resourceLinksJson) : TokenMetrics.Zero;
+        var wireMetrics = counter.Measure(fullWireJson);
+        var escapingAndWrapper = wireMetrics - textMetrics - structuredMetrics - linksMetrics;
+
+        return new PayloadEfficiencyReport.WirePayloadBreakdown(
+            ContentText: textMetrics,
+            StructuredContent: structuredMetrics,
+            ResourceLinks: linksMetrics,
+            ResourceLinkCount: resourceLinkCount,
+            HasStructuredContent: structuredContentJson is not null,
+            EscapingAndWrapperOverhead: escapingAndWrapper,
+            FullWireResult: wireMetrics,
+            WireToContentTextBytesRatio: Ratio(wireMetrics.Utf8Bytes, textMetrics.Utf8Bytes),
+            WireToContentTextCl100kRatio: Ratio(wireMetrics.Cl100kTokens, textMetrics.Cl100kTokens));
+    }
+
+    internal static PayloadEfficiencyReport.WireDuplicationAuditSummary BuildWireDuplicationAudit(
+        IReadOnlyList<PayloadEfficiencyReport.ComparisonRow> projections,
+        IReadOnlyList<PayloadEfficiencyReport.ComparisonRow> sourceAndDecompile,
+        IReadOnlyList<PayloadEfficiencyReport.ComparisonRow> xmlDocs,
+        PayloadEfficiencyReport.HandleSavingsReport handleSavings,
+        PayloadEfficiencyReport.ApiDiffComparisonReport apiDiff,
+        IReadOnlyList<PayloadEfficiencyReport.ComparisonRow> pagination)
+    {
+        var calls = new List<PayloadEfficiencyReport.WireCallSummaryRow>();
+        var seenCalls = new HashSet<(string ToolName, string Target, int ContentBytes, int WireBytes)>();
+
+        void AddCall(string toolName, string scenario, string target, string variant, PayloadEfficiencyReport.WirePayloadBreakdown breakdown)
+        {
+            var key = (toolName, target, breakdown.ContentText.Utf8Bytes, breakdown.FullWireResult.Utf8Bytes);
+            if (!seenCalls.Add(key))
+                return;
+
+            calls.Add(new PayloadEfficiencyReport.WireCallSummaryRow(
+                ToolName: toolName,
+                Scenario: scenario,
+                Target: target,
+                Variant: variant,
+                Breakdown: breakdown));
+        }
+
+        void AddComparisonRows(IReadOnlyList<PayloadEfficiencyReport.ComparisonRow> rows)
+        {
+            foreach (var row in rows)
+            {
+                if (row.OptimizedWireBreakdown is { } opt)
+                {
+                    AddCall(
+                        toolName: row.OptimizedToolName ?? row.Scenario,
+                        scenario: row.Scenario,
+                        target: row.Target,
+                        variant: row.OptimizedLabel,
+                        breakdown: opt);
+                }
+
+                if (row.BaselineWireBreakdown is { } bas)
+                {
+                    AddCall(
+                        toolName: row.BaselineToolName ?? row.Scenario,
+                        scenario: row.Scenario,
+                        target: row.BaselineTarget ?? row.Target,
+                        variant: row.BaselineLabel,
+                        breakdown: bas);
+                }
+            }
+        }
+
+        AddComparisonRows(projections);
+        AddComparisonRows(sourceAndDecompile);
+        AddComparisonRows(xmlDocs);
+
+        if (handleSavings.OpenAssemblyWireBreakdown is { } openBreakdown)
+        {
+            AddCall(
+                toolName: "open_assembly",
+                scenario: "open_assembly handle creation",
+                target: "Contoso.Orders.Api + 3 additionalAssemblies",
+                variant: "canonical response",
+                breakdown: openBreakdown);
+        }
+
+        if (apiDiff.CompareSummaryWireBreakdown is { } diffSummary)
+        {
+            AddCall(
+                toolName: "compare_api_surface",
+                scenario: "compare_api_surface (v1 -> v2)",
+                target: $"{apiDiff.LeftAssembly} -> {apiDiff.RightAssembly}",
+                variant: "projection='summary'",
+                breakdown: diffSummary);
+        }
+
+        if (apiDiff.CompareFullWireBreakdown is { } diffFull)
+        {
+            AddCall(
+                toolName: "compare_api_surface",
+                scenario: "compare_api_surface (v1 -> v2)",
+                target: $"{apiDiff.LeftAssembly} -> {apiDiff.RightAssembly}",
+                variant: "projection='full'",
+                breakdown: diffFull);
+        }
+
+        AddComparisonRows(pagination);
+
+        var structuredNoLinks = calls.Where(c => c.Breakdown.HasStructuredContent && c.Breakdown.ResourceLinkCount == 0).ToArray();
+        var structuredWithLinks = calls.Where(c => c.Breakdown.HasStructuredContent && c.Breakdown.ResourceLinkCount > 0).ToArray();
+        var unstructured = calls.Where(c => !c.Breakdown.HasStructuredContent).ToArray();
+
+        static (double Min, double Median, double Max) SummarizeRatios(IEnumerable<double> values)
+        {
+            var sorted = values.OrderBy(v => v).ToArray();
+            if (sorted.Length == 0)
+                return (0.0, 0.0, 0.0);
+
+            var mid = sorted.Length / 2;
+            var median = sorted.Length % 2 == 1
+                ? sorted[mid]
+                : Math.Round((sorted[mid - 1] + sorted[mid]) / 2.0, 2);
+            return (sorted[0], median, sorted[^1]);
+        }
+
+        var noLinksBytes = SummarizeRatios(structuredNoLinks.Select(c => c.Breakdown.WireToContentTextBytesRatio));
+        var noLinksCl100k = SummarizeRatios(structuredNoLinks.Select(c => c.Breakdown.WireToContentTextCl100kRatio));
+        var withLinksBytes = SummarizeRatios(structuredWithLinks.Select(c => c.Breakdown.WireToContentTextBytesRatio));
+        var withLinksCl100k = SummarizeRatios(structuredWithLinks.Select(c => c.Breakdown.WireToContentTextCl100kRatio));
+        var unstructuredBytes = SummarizeRatios(unstructured.Select(c => c.Breakdown.WireToContentTextBytesRatio));
+        var unstructuredCl100k = SummarizeRatios(unstructured.Select(c => c.Breakdown.WireToContentTextCl100kRatio));
+
+        var clientAudit = new PayloadEfficiencyReport.ClientIngestionAuditEntry[]
+        {
+            new(
+                Client: "Claude Code (Anthropic)",
+                IngestedByModel: "Single representation (content text fallback or structuredContent depending on client build; does not double-feed both into LLM context in normal operation)",
+                StructuredContentRole: "Machine-readable schema-validated payload for programmatic / typed tool consumers",
+                EmptyContentRisk: "High — returning only structuredContent with an empty content array has caused Claude clients to pass an empty tool result to the model",
+                Notes: "Keep both content[0].text and structuredContent populated per MCP spec; wire duplication does not double LLM context tokens."),
+            new(
+                Client: "VS Code / GitHub Copilot",
+                IngestedByModel: "Prefers structuredContent when outputSchema is declared (serializing it for model context or MCP Apps); falls back to content text blocks",
+                StructuredContentRole: "Primary typed payload validated against outputSchema and routed to MCP Apps / Copilot agent handlers",
+                EmptyContentRisk: "Medium — legacy host paths and non-structured handlers still rely on content text blocks",
+                Notes: "Omitting structuredContent on tools declaring outputSchema violates the MCP spec and breaks strict schema validation."),
+            new(
+                Client: "Cursor",
+                IngestedByModel: "Primarily reads content text blocks into LLM model context",
+                StructuredContentRole: "Rendered in Cursor's structured tool-call UI cards",
+                EmptyContentRisk: "Critical — documented behavior where empty content + structuredContent renders in the UI card while the LLM receives an empty result",
+                Notes: "content[0].text is mandatory for reliable LLM reasoning in Cursor."),
+            new(
+                Client: "Antigravity",
+                IngestedByModel: "Reads content blocks into LLM model context",
+                StructuredContentRole: "Typed client payload and MCP Apps UI frame bridge (@modelcontextprotocol/ext-apps)",
+                EmptyContentRisk: "High — omitting content risks starving the LLM context while UI/typed bridges expect structuredContent for schema-declared tools",
+                Notes: "Keeping both fields matches Antigravity's dual model-text + typed-UI/schema contract.")
+        };
+
+        var rationale = new string[]
+        {
+            "MCP specification compliance: tools declaring outputSchema MUST populate structuredContent on non-error results and SHOULD also include the serialized JSON in a TextContent block for backwards compatibility.",
+            "Cross-client safety: omitting content[0].text breaks Cursor and older Claude/Antigravity paths (LLM receives an empty result), while omitting structuredContent breaks strict outputSchema validators and VS Code/MCP SDK clients.",
+            FormattableString.Invariant($"No LLM context-window double billing on spec-compliant hosts: clients consume one representation (content or structuredContent) for the model prompt; the {noLinksBytes.Min:F2}x-{noLinksBytes.Max:F2}x byte ({noLinksCl100k.Min:F2}x-{noLinksCl100k.Max:F2}x cl100k due to JSON string quote escaping in content[0].text) multiplier on structured tools without resource links is a local stdio wire/logging artifact, not double prompt context."),
+            FormattableString.Invariant($"Resource links dominate wire expansion on list/search tools: get_types_from_assembly, search_members, find_implementations_of, and find_references_to emit one resource_link block per result type, pushing wire/text ratios to {withLinksCl100k.Min:F2}x-{withLinksCl100k.Max:F2}x in cl100k tokens (larger than structuredContent itself on large pages)."),
+            "Do not add a non-standard opt-out flag (e.g. SHERLOCK_STRUCTURED_OUTPUT=off): disabling structuredContent would also require dynamically stripping outputSchema from tools/list, multiplying the profile matrix (full/core x structured/unstructured) with no context-window savings on compliant hosts. Revisit only if a major host demonstrably double-injects both fields into LLM context."
+        };
+
+        return new PayloadEfficiencyReport.WireDuplicationAuditSummary(
+            TotalMeasuredCalls: calls.Count,
+            StructuredCallsWithoutResourceLinks: structuredNoLinks.Length,
+            StructuredCallsWithResourceLinks: structuredWithLinks.Length,
+            UnstructuredCalls: unstructured.Length,
+            StructuredNoLinksMinBytesRatio: noLinksBytes.Min,
+            StructuredNoLinksMaxBytesRatio: noLinksBytes.Max,
+            StructuredNoLinksMedianBytesRatio: noLinksBytes.Median,
+            StructuredNoLinksMinCl100kRatio: noLinksCl100k.Min,
+            StructuredNoLinksMaxCl100kRatio: noLinksCl100k.Max,
+            StructuredNoLinksMedianCl100kRatio: noLinksCl100k.Median,
+            StructuredWithLinksMinBytesRatio: withLinksBytes.Min,
+            StructuredWithLinksMaxBytesRatio: withLinksBytes.Max,
+            StructuredWithLinksMedianBytesRatio: withLinksBytes.Median,
+            StructuredWithLinksMinCl100kRatio: withLinksCl100k.Min,
+            StructuredWithLinksMaxCl100kRatio: withLinksCl100k.Max,
+            StructuredWithLinksMedianCl100kRatio: withLinksCl100k.Median,
+            UnstructuredMaxBytesRatio: unstructuredBytes.Max,
+            UnstructuredMaxCl100kRatio: unstructuredCl100k.Max,
+            ServerSideRecommendation: "Keep StructuredOutput.Apply unchanged (populate both content[0].text and structuredContent on all 22 structured core tools); no server config flag warranted.",
+            ServerSideRationale: rationale,
+            ClientAudit: clientAudit,
+            Calls: calls);
     }
 
     private static async Task<string> BuildRawApiSurfaceDumpAsync(
@@ -807,10 +1113,23 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
         return sb.ToString();
     }
 
-    private static string NormalizeApiDiffPaths(string json, ApiDiffCorpus pair) =>
-        json
-            .Replace(JsonEncoded(pair.LeftPath), JsonEncoded("/corpus/Acme.Platform.v1.dll"), StringComparison.Ordinal)
-            .Replace(JsonEncoded(pair.RightPath), JsonEncoded("/corpus/Acme.Platform.v2.dll"), StringComparison.Ordinal);
+    private static string NormalizeApiDiffPaths(string json, ApiDiffCorpus pair)
+    {
+        var leftOnce = JsonEncoded(pair.LeftPath);
+        var rightOnce = JsonEncoded(pair.RightPath);
+        var leftTwice = JsonEncoded(leftOnce);
+        var rightTwice = JsonEncoded(rightOnce);
+        var canonicalLeftOnce = JsonEncoded("/corpus/Acme.Platform.v1.dll");
+        var canonicalRightOnce = JsonEncoded("/corpus/Acme.Platform.v2.dll");
+        var canonicalLeftTwice = JsonEncoded(canonicalLeftOnce);
+        var canonicalRightTwice = JsonEncoded(canonicalRightOnce);
+
+        return json
+            .Replace(leftTwice, canonicalLeftTwice, StringComparison.Ordinal)
+            .Replace(rightTwice, canonicalRightTwice, StringComparison.Ordinal)
+            .Replace(leftOnce, canonicalLeftOnce, StringComparison.Ordinal)
+            .Replace(rightOnce, canonicalRightOnce, StringComparison.Ordinal);
+    }
 
     private static string JsonEncoded(string value)
     {
@@ -847,7 +1166,12 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
         string baselineLabel,
         TokenMetrics baseline,
         TokenMetrics? baselineWire,
-        string? notes = null) => new(
+        string? notes = null,
+        PayloadEfficiencyReport.WirePayloadBreakdown? optimizedWireBreakdown = null,
+        PayloadEfficiencyReport.WirePayloadBreakdown? baselineWireBreakdown = null,
+        string? optimizedToolName = null,
+        string? baselineToolName = null,
+        string? baselineTarget = null) => new(
         Category: category,
         Scenario: scenario,
         Target: target,
@@ -861,7 +1185,12 @@ public sealed class PayloadEfficiencyMeasurer(TokenCounter counter)
         O200kSavingsPct: SavingsPct(baseline.O200kTokens, optimized.O200kTokens),
         Cl100kCompressionRatio: Ratio(baseline.Cl100kTokens, optimized.Cl100kTokens),
         O200kCompressionRatio: Ratio(baseline.O200kTokens, optimized.O200kTokens),
-        Notes: notes);
+        Notes: notes,
+        OptimizedWireBreakdown: optimizedWireBreakdown,
+        BaselineWireBreakdown: baselineWireBreakdown,
+        OptimizedToolName: optimizedToolName,
+        BaselineToolName: baselineToolName,
+        BaselineTarget: baselineTarget);
 
     private static TokenMetrics Multiply(TokenMetrics metrics, int count) => new(
         metrics.Utf8Bytes * count,

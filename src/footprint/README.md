@@ -39,6 +39,7 @@ dotnet run -c Release --project src/footprint -f net10.0 -- \
 | `--markdown <path>` | Explicit output path for the Markdown report |
 | `--benchmarks-dir <dir>` | BenchmarkDotNet results folder (`*-report-brief.json`) to embed (default: `BenchmarkDotNet.Artifacts/results` if present) |
 | `--nupkg <path>` | Path to `Sherlock.MCP.Server.*.nupkg` (default: auto-detected under `artifacts/`) |
+| `--preserve-architecture <path>` | Reuse BenchmarkDotNet rows and `.nupkg` size from an existing report when not supplied |
 | `--startup-runs <n>` | Number of server process spawn → `initialize` timing runs per profile (default: `5`) |
 | `--deterministic` | Omit wall-clock timestamp so reports are reproducible across runs |
 
@@ -58,7 +59,7 @@ When a budget is breached, the check reports the exact offending tool/field, mea
 
 ## What It Measures
 
-1. **Upfront MCP discovery & schema tax**: exact UTF-8 bytes and `cl100k_base` / `o200k_base` tokens (via `Microsoft.ML.Tokenizers`) for `initialize`, `prompts/list`, `resources/templates/list`, `tools/list` (`full` vs `core`), per-group `load_tools` deltas (`frameworks`, `project`, `metadata`, `decompile`, `config`), per-field breakdowns (`name`, `description`, `inputSchema`, `outputSchema`, `annotations`), top outliers, and C# line / decompiled-class equivalences.
-2. **Per-call payload efficiency**: live stdio comparisons on a fixed local corpus (`Sherlock.MCP.Runtime.dll`, `ICSharpCode.Decompiler.dll`, `ModelContextProtocol.Core.dll`, `System.Text.Json.dll`, and a deterministic Roslyn v1/v2 API-diff pair) covering `summary` vs `full` projections, `get_member_source` / `decompile_member` slicing vs whole-file/type dumps, targeted XML docs vs raw `.xml` files, `open_assembly` handle savings over 5/10/20 calls, `compare_api_surface` vs raw API dumps, and pagination bounds.
+1. **Upfront MCP discovery & schema tax**: exact UTF-8 bytes and `cl100k_base` / `o200k_base` tokens (via `Microsoft.ML.Tokenizers`) for `2025-11-25` (`initialize`, `prompts/list`, `resources/templates/list`, `tools/list` for `full` vs `core`) and `2026-07-28` (`server/discover`, per-request `_meta`, and caching-hint overhead on `tools/list`, `prompts/list`, `resources/templates/list`, and `resources/read`), per-group `load_tools` deltas (`frameworks`, `project`, `metadata`, `decompile`, `config`), per-field breakdowns (`name`, `description`, `inputSchema`, `outputSchema`, `annotations`), top outliers, and C# line / decompiled-class equivalences.
+2. **Per-call payload efficiency & wire audit**: live stdio comparisons on a fixed local corpus (`Sherlock.MCP.Runtime.dll`, `ICSharpCode.Decompiler.dll`, `ModelContextProtocol.Core.dll`, `System.Text.Json.dll`, and a deterministic Roslyn v1/v2 API-diff pair) covering `summary` vs `full` projections, `get_member_source` / `decompile_member` slicing vs whole-file/type dumps, targeted XML docs vs raw `.xml` files, `open_assembly` handle savings over 5/10/20 calls, `compare_api_surface` vs raw API dumps, pagination bounds, plus per-call `content[0].text` vs full wire `CallToolResult` breakdowns (`structuredContent`, `resource_link`, JSON escaping) and MCP client ingestion audit findings.
 3. **Runtime speed & architectural baselines**: server startup latency (`full` and `core`), post-#147 binary and `.nupkg` footprint (verifying zero Roslyn references), `MetadataLoadContext` isolation verification, and imported BenchmarkDotNet results.
 4. **Default profile recommendation**: data-backed evaluation of `full` vs `core` and quantified schema-trimming opportunities.

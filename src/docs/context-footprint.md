@@ -1,7 +1,7 @@
 # Sherlock MCP — Context-Footprint & Payload-Efficiency Report
 
 - **Server version**: `4.0.1` (`.NETCoreApp,Version=v10.0`, `.NET 10.0.15`, `Omarchy`)
-- **MCP protocol revision**: `2025-11-25`
+- **MCP protocol revisions**: `2025-11-25` (`initialize`) and `2026-07-28` (`server/discover` + caching hints)
 - **Tokenizers**: `cl100k_base` (GPT-4 / GPT-3.5) and `o200k_base` (GPT-4o / o-series) via `Microsoft.ML.Tokenizers` (offline)
 
 ## Executive Summary
@@ -31,6 +31,25 @@
 | `resources/templates/list` | 3 | 1,151 | 257 | 268 |
 | `tools/list` (`full` profile) | 40 | 68,334 | 14,709 | 15,453 |
 | `tools/list` (`core` profile) | 24 | 49,969 | 10,876 | 11,481 |
+
+### MCP `2026-07-28` (`server/discover` & Caching Hints) vs `2025-11-25` (`initialize`)
+
+Under MCP `2026-07-28`, clients replace stateful `initialize` + `notifications/initialized` with stateless `server/discover` and per-request `_meta` metadata (`io.modelcontextprotocol/protocolVersion`, `clientCapabilities`, `clientInfo`). In return, list and read responses carry `ttlMs`, `cacheScope`, `resultType`, and `_meta.io.modelcontextprotocol/serverInfo`.
+
+| MCP Surface | `2025-11-25` (`cl100k` / UTF-8 B) | `2026-07-28` (`cl100k` / UTF-8 B) | Overhead Delta (`cl100k` / `o200k` / UTF-8 B) | `ttlMs` | `cacheScope` | `resultType` |
+|---|---:|---:|---:|---:|:---:|:---:|
+| `server/discover` vs `initialize` | 562 / 2,403 | 584 / 2,498 | +22 / +22 / +95 B | 0 | `private` | `complete` |
+| `prompts/list` | 341 / 1,547 | 387 / 1,707 | +46 / +46 / +160 B | 3,600,000 | `public` | `complete` |
+| `resources/templates/list` | 257 / 1,151 | 303 / 1,311 | +46 / +46 / +160 B | 3,600,000 | `public` | `complete` |
+| `tools/list` (`full` profile) | 14,709 / 68,334 | 14,755 / 68,494 | +46 / +46 / +160 B | 3,600,000 | `public` | `complete` |
+| `tools/list` (`core` profile) | 10,876 / 49,969 | 10,922 / 50,130 | +46 / +46 / +161 B | 3,600,000 | `private` | `complete` |
+| `resources/read` (sample type) | 478 / 1,425 | 523 / 1,585 | +45 / +45 / +160 B | 300,000 | `private` | `complete` |
+| **Total upfront (`full` profile)** | 15,869 / 73,435 | 16,029 / 74,010 | +160 / +160 / +575 B | — | — | — |
+| **Total upfront (`core` profile)** | 12,036 / 55,070 | 12,196 / 55,646 | +160 / +160 / +576 B | — | — | — |
+
+- **Caching-hint wire overhead**: `+575` UTF-8 bytes (`+160` `cl100k` / `+160` `o200k`, **+1.01%** of `full` upfront) across `server/discover` + `prompts/list` + `resources/templates/list` + `tools/list`, and `+576` UTF-8 bytes (`+160` `cl100k`, **+1.33%** of `core` upfront) in exchange for 1-hour client-side cacheability (`ttlMs=3600000`).
+- **`cacheScope` split**: `tools/list` advertises `public` under `full` (static tool set) vs `private` under `core` (`load_tools` mutates the session tool set); `resources/read` (`sherlock://assembly/.../Sherlock.MCP.Runtime.dll/type/Sherlock.MCP.Runtime.RuntimeOptions`) advertises `private` with `ttlMs=300000` matching `RuntimeOptions.CacheTtlSeconds`.
+- **Outbound per-request `_meta` overhead**: `207` UTF-8 bytes (`53` `cl100k` / `54` `o200k`) attached by the client to each stateless `2026-07-28` request.
 
 ### Per-Field Token Breakdown of `tools/list`
 
@@ -123,22 +142,22 @@ Using `src/runtime/MemberAnalysisService.cs` (844 lines, 7,784 `cl100k` / 8,023 
 
 | Scenario | Target | Optimized (`cl100k` / `o200k`) | Baseline (`cl100k` / `o200k`) | Savings (`cl100k` / `o200k`) | Compression (`cl100k`) |
 |---|---|---:|---:|---:|---:|
-| get_types_from_assembly (summary vs full) | `Sherlock.MCP.Runtime.dll (maxItems=50)` | 1,350 / 1,401 (projection='summary') | 8,235 / 8,427 (projection='full') | **83.6%** / 83.4% | 6.1× |
+| get_types_from_assembly (summary vs full) | `Sherlock.MCP.Runtime.dll (maxItems=50)` | 1,359 / 1,408 (projection='summary') | 8,244 / 8,434 (projection='full') | **83.5%** / 83.3% | 6.1× |
 | get_types_from_assembly (summary vs full) | `ICSharpCode.Decompiler.dll (maxItems=50)` | 1,355 / 1,410 (projection='summary') | 8,094 / 8,263 (projection='full') | **83.3%** / 82.9% | 6.0× |
 | get_type_members (summary vs full) | `ICSharpCode.Decompiler.CSharp.CSharpDecompiler (maxItems=50)` | 1,229 / 1,225 (projection='summary') | 5,196 / 5,273 (projection='full') | **76.3%** / 76.8% | 4.2× |
 | get_type_members (summary vs full) | `System.Text.Json.JsonSerializer (maxItems=50)` | 1,902 / 2,012 (projection='summary') | 16,512 / 17,287 (projection='full') | **88.5%** / 88.4% | 8.7× |
 | search_members (filtered vs broad; always summary-shaped) | `System.Text.Json.dll nameContains='Serialize'` | 1,037 / 1,106 (search_members (lean by design, memberKinds='method', maxItems=25)) | 5,056 / 5,428 (search_members (all kinds, maxItems=200)) | **79.5%** / 79.6% | 4.9× |
 | find_implementations_of (summary vs full) | `ICSharpCode.Decompiler.dll -> IAstVisitor (maxItems=50)` | 403 / 421 (projection='summary') | 1,396 / 1,450 (projection='full') | **71.1%** / 71.0% | 3.5× |
 | get_method_calls (summary vs full) | `Sherlock.MCP.Runtime.MemberAnalysisService.GetMethodsPage` | 255 / 257 (projection='summary') | 1,004 / 1,033 (projection='full') | **74.6%** / 75.1% | 3.9× |
-| find_references_to (summary vs full) | `Sherlock.MCP.Runtime.dll -> RuntimeOptions (maxItems=50)` | 421 / 437 (projection='summary') | 1,397 / 1,460 (projection='full') | **69.9%** / 70.1% | 3.3× |
+| find_references_to (summary vs full) | `Sherlock.MCP.Runtime.dll -> RuntimeOptions (maxItems=50)` | 428 / 443 (projection='summary') | 1,467 / 1,520 (projection='full') | **70.8%** / 70.9% | 3.4× |
 | find_references_to (summary vs full) | `System.Text.Json.dll -> JsonSerializerOptions (maxItems=50)` | 1,392 / 1,446 (projection='summary') | 5,659 / 5,986 (projection='full') | **75.4%** / 75.8% | 4.1× |
 
 ### Targeted Member Slicing vs Whole-File / Whole-Type Dumps
 
 | Scenario | Target | Optimized (`cl100k` / `o200k`) | Baseline (`cl100k` / `o200k`) | Savings (`cl100k` / `o200k`) | Compression (`cl100k`) |
 |---|---|---:|---:|---:|---:|
-| get_member_source vs whole .cs file | `MemberAnalysisService.GetMethodsPage` | 316 / 330 (get_member_source (origin=local)) | 7,784 / 8,023 (Full MemberAnalysisService.cs) | **95.9%** / 95.9% | 24.6× |
-| get_member_source vs whole .cs file | `CSharpMemberScanner.Scan` | 226 / 232 (get_member_source (origin=local)) | 8,736 / 8,727 (Full CSharpMemberScanner.cs) | **97.4%** / 97.3% | 38.6× |
+| get_member_source vs whole .cs file | `MemberAnalysisService.GetMethodsPage` | 323 / 336 (get_member_source (origin=local)) | 7,784 / 8,023 (Full MemberAnalysisService.cs) | **95.9%** / 95.8% | 24.1× |
+| get_member_source vs whole .cs file | `CSharpMemberScanner.Scan` | 233 / 238 (get_member_source (origin=local)) | 8,736 / 8,727 (Full CSharpMemberScanner.cs) | **97.3%** / 97.3% | 37.5× |
 | decompile_member vs decompile_type | `CSharpDecompiler.DecompileTypeAsString(FullTypeName)` | 237 / 247 (decompile_member (single overload)) | 36,916 / 37,057 (decompile_type (whole CSharpDecompiler)) | **99.4%** / 99.3% | 155.8× |
 | decompile_member vs decompile_type | `JsonSerializer.Serialize(object, Type, JsonSerializerOptions)` | 696 / 711 (decompile_member (single overload)) | 77,244 / 79,234 (decompile_type (whole JsonSerializer)) | **99.1%** / 99.1% | 111.0× |
 
@@ -152,13 +171,13 @@ Using `src/runtime/MemberAnalysisService.cs` (844 lines, 7,784 `cl100k` / 8,023 
 
 ### Assembly Handles (`open_assembly` vs Repeated Paths + `additionalAssemblies`)
 
-Representative target: `/workspace/contoso-platform/src/Contoso.Orders.Api/bin/Release/net10.0/Contoso.Orders.Api.dll` + 3 `additionalAssemblies`. Per-call arguments drop from **124** to **26 `cl100k` tokens** (and 138 → 28 `o200k`). Including the one-time `open_assembly` call (111 args + 169 response = 280 `cl100k` tokens), handles break even at **3 calls** (`cl100k`) / **3 calls** (`o200k`).
+Representative target: `/workspace/contoso-platform/src/Contoso.Orders.Api/bin/Release/net10.0/Contoso.Orders.Api.dll` + 3 `additionalAssemblies`. Per-call arguments drop from **124** to **28 `cl100k` tokens** (and 138 → 30 `o200k`). Including the one-time `open_assembly` call (111 args + 171 response = 282 `cl100k` tokens), handles break even at **3 calls** (`cl100k`) / **3 calls** (`o200k`).
 
 | Calls | Raw Path Args (`cl100k` / `o200k`) | Handle Args Only (`cl100k` / `o200k`) | Args Savings (`cl100k`) | Net incl. `open_assembly` (`cl100k` / `o200k`) | Net Savings (`cl100k`) |
 |---:|---:|---:|---:|---:|---:|
-| 5 | 620 / 690 | 130 / 140 | 79.0% | 410 / 444 | 33.9% |
-| 10 | 1,240 / 1,380 | 260 / 280 | 79.0% | 540 / 584 | 56.5% |
-| 20 | 2,480 / 2,760 | 520 / 560 | 79.0% | 800 / 864 | 67.7% |
+| 5 | 620 / 690 | 140 / 150 | 77.4% | 422 / 456 | 31.9% |
+| 10 | 1,240 / 1,380 | 280 / 300 | 77.4% | 562 / 606 | 54.7% |
+| 20 | 2,480 / 2,760 | 560 / 600 | 77.4% | 842 / 906 | 66.0% |
 
 ### API Surface Diff (`compare_api_surface` vs Raw API Dump / Diff)
 
@@ -181,19 +200,82 @@ Corpus pair `Acme.Platform.v1.dll` → `Acme.Platform.v2.dll`: **9 breaking chan
 | get_type_members paged vs unpaged | `System.Text.Json.JsonSerializer (summary)` | 796 / 833 (maxItems=20) | 4,262 / 4,511 (maxItems=500) | **81.3%** / 81.5% | 5.3× |
 | decompile_type paged vs full dump | `ICSharpCode.Decompiler.CSharp.CSharpDecompiler` | 1,041 / 1,031 (maxLines=80) | 36,916 / 37,057 (unpaged (all lines)) | **97.2%** / 97.2% | 35.5× |
 
+### Wire vs Context Payload Breakdown (`content[0].text` vs `structuredContent` & `resource_link`)
+
+The per-call efficiency tables above compare the single JSON envelope (`content[0].text`), which is the payload a spec-compliant MCP client feeds into the LLM context window once. On the raw JSON-RPC stdio wire (measured over `2025-11-25`; `2026-07-28` additionally appends `resultType` and `_meta.io.modelcontextprotocol/serverInfo`), `CallToolResult` also carries `structuredContent` (on the 22 structured core tools), JSON string escaping inside `content[0].text` (`\"` / `\n`), and `resource_link` blocks on type/member discovery tools.
+
+- **Structured core tools without `resource_link`** (18 measured calls): full wire is **2.17×–2.67×** bytes (median **2.45×**) and **2.37×–3.57×** `cl100k` tokens (median **3.15×**) vs `content[0].text`. The >2× token multiplier comes from both `structuredContent` duplication (~1×) and JSON quote-escaping inside `content[0].text` (~0.5×–1.0× additional tokens).
+- **Structured core tools with `resource_link` blocks** (14 measured calls): full wire is **2.31×–5.68×** bytes (median **3.01×**) and **2.86×–7.92×** `cl100k` tokens (median **4.07×**). On multi-item discovery pages (`get_types_from_assembly`, `search_members`, `find_*`), `resource_link` blocks are often larger than `structuredContent` itself.
+- **Unstructured tools (`decompile_type`)** (3 measured calls): full wire is up to **1.10×** bytes / **1.29×** `cl100k` tokens (no `structuredContent`; JSON string escaping + wrapper only).
+
+| Tool & Variant | Target | `content[0].text` (`cl100k` / B) | `structuredContent` (`cl100k` / B) | `resource_link`s (cnt / `cl100k`) | Full Wire (`cl100k` / B) | Wire / Text (B / `cl100k`) |
+|---|---|---:|---:|---:|---:|---:|
+| `get_types_from_assembly` (projection='summary') | `Sherlock.MCP.Runtime.dll (maxItems=50)` | 1,359 / 6,037 | 1,359 / 6,037 | 50 / 6,095 | 10,759 / 34,300 | 5.68× / 7.92× |
+| `get_types_from_assembly` (projection='full') | `Sherlock.MCP.Runtime.dll (maxItems=50)` | 8,244 / 38,166 | 8,244 / 38,166 | 50 / 6,095 | 33,119 / 112,940 | 2.96× / 4.02× |
+| `get_types_from_assembly` (projection='summary') | `ICSharpCode.Decompiler.dll (maxItems=50)` | 1,355 / 6,055 | 1,355 / 6,055 | 50 / 4,981 | 9,642 / 30,900 | 5.10× / 7.12× |
+| `get_types_from_assembly` (projection='full') | `ICSharpCode.Decompiler.dll (maxItems=50)` | 8,094 / 36,822 | 8,094 / 36,822 | 50 / 4,981 | 31,885 / 107,110 | 2.91× / 3.94× |
+| `get_type_members` (projection='summary') | `ICSharpCode.Decompiler.CSharp.CSharpDecompiler (maxItems=50)` | 1,229 / 5,496 | 1,229 / 5,496 | 0 / — | 4,101 / 13,686 | 2.49× / 3.34× |
+| `get_type_members` (projection='full') | `ICSharpCode.Decompiler.CSharp.CSharpDecompiler (maxItems=50)` | 5,196 / 21,505 | 5,196 / 21,505 | 0 / — | 17,344 / 55,101 | 2.56× / 3.34× |
+| `get_type_members` (projection='summary') | `System.Text.Json.JsonSerializer (maxItems=50)` | 1,902 / 9,156 | 1,902 / 9,156 | 0 / — | 5,973 / 21,810 | 2.38× / 3.14× |
+| `get_type_members` (projection='full') | `System.Text.Json.JsonSerializer (maxItems=50)` | 16,512 / 75,330 | 16,512 / 75,330 | 0 / — | 53,039 / 185,066 | 2.46× / 3.21× |
+| `search_members` (lean by design, memberKinds='method', maxItems=25) | `System.Text.Json.dll nameContains='Serialize'` | 1,037 / 5,163 | 1,037 / 5,163 | 1 / 84 | 3,535 / 12,871 | 2.49× / 3.41× |
+| `search_members` (all kinds, maxItems=200) | `System.Text.Json.dll nameContains='Serialize'` | 5,056 / 25,816 | 5,056 / 25,816 | 11 / 979 | 17,281 / 65,049 | 2.52× / 3.42× |
+| `find_implementations_of` (projection='summary') | `ICSharpCode.Decompiler.dll -> IAstVisitor (maxItems=50)` | 403 / 1,767 | 403 / 1,767 | 12 / 1,318 | 2,567 / 8,643 | 4.89× / 6.37× |
+| `find_implementations_of` (projection='full') | `ICSharpCode.Decompiler.dll -> IAstVisitor (maxItems=50)` | 1,396 / 5,564 | 1,396 / 5,564 | 12 / 1,318 | 5,106 / 17,081 | 3.07× / 3.66× |
+| `get_method_calls` (projection='summary') | `Sherlock.MCP.Runtime.MemberAnalysisService.GetMethodsPage` | 255 / 1,041 | 255 / 1,041 | 0 / — | 711 / 2,444 | 2.35× / 2.79× |
+| `get_method_calls` (projection='full') | `Sherlock.MCP.Runtime.MemberAnalysisService.GetMethodsPage` | 1,004 / 4,378 | 1,004 / 4,378 | 0 / — | 2,669 / 9,833 | 2.25× / 2.66× |
+| `find_references_to` (projection='summary') | `Sherlock.MCP.Runtime.dll -> RuntimeOptions (maxItems=50)` | 428 / 1,883 | 428 / 1,883 | 6 / 751 | 2,196 / 7,168 | 3.81× / 5.13× |
+| `find_references_to` (projection='full') | `Sherlock.MCP.Runtime.dll -> RuntimeOptions (maxItems=50)` | 1,467 / 6,241 | 1,467 / 6,241 | 6 / 751 | 4,611 / 16,428 | 2.63× / 3.14× |
+| `find_references_to` (projection='summary') | `System.Text.Json.dll -> JsonSerializerOptions (maxItems=50)` | 1,392 / 7,101 | 1,392 / 7,101 | 4 / 339 | 5,729 / 19,578 | 2.76× / 4.12× |
+| `find_references_to` (projection='full') | `System.Text.Json.dll -> JsonSerializerOptions (maxItems=50)` | 5,659 / 26,883 | 5,659 / 26,883 | 4 / 339 | 16,170 / 62,202 | 2.31× / 2.86× |
+| `get_member_source` (origin=local) | `MemberAnalysisService.GetMethodsPage` | 323 / 1,308 | 323 / 1,308 | 0 / — | 858 / 3,001 | 2.29× / 2.66× |
+| `get_member_source` (origin=local) | `CSharpMemberScanner.Scan` | 233 / 826 | 233 / 826 | 0 / — | 677 / 2,036 | 2.46× / 2.91× |
+| `decompile_member` (single overload) | `CSharpDecompiler.DecompileTypeAsString(FullTypeName)` | 237 / 915 | 237 / 915 | 0 / — | 666 / 2,180 | 2.38× / 2.81× |
+| `decompile_type` (whole CSharpDecompiler) | `ICSharpCode.Decompiler.CSharp.CSharpDecompiler` | 36,916 / 128,694 | — | 0 / — | 47,664 / 141,368 | 1.10× / 1.29× |
+| `decompile_member` (single overload) | `JsonSerializer.Serialize(object, Type, JsonSerializerOptions)` | 696 / 2,562 | 696 / 2,562 | 0 / — | 1,651 / 5,553 | 2.17× / 2.37× |
+| `decompile_type` (whole JsonSerializer) | `System.Text.Json.JsonSerializer` | 77,244 / 258,563 | — | 0 / — | 93,033 / 277,449 | 1.07× / 1.20× |
+| `get_xml_docs_for_type` | `ModelContextProtocol.Client.McpClient` | 67 / 282 | 67 / 282 | 0 / — | 226 / 754 | 2.67× / 3.37× |
+| `get_xml_docs_for_member` | `System.Text.Json.JsonSerializer.Serialize` | 175 / 771 | 175 / 771 | 0 / — | 616 / 2,012 | 2.61× / 3.52× |
+| `get_xml_docs_for_type` | `ICSharpCode.Decompiler.CSharp.CSharpDecompiler` | 86 / 374 | 86 / 374 | 0 / — | 272 / 948 | 2.53× / 3.16× |
+| `open_assembly` (canonical response) | `Contoso.Orders.Api + 3 additionalAssemblies` | 171 / 645 | 171 / 645 | 0 / — | 465 / 1,540 | 2.39× / 2.72× |
+| `compare_api_surface` (projection='summary') | `Acme.Platform.v1.dll -> Acme.Platform.v2.dll` | 711 / 3,065 | 711 / 3,065 | 0 / — | 2,538 / 8,026 | 2.62× / 3.57× |
+| `compare_api_surface` (projection='full') | `Acme.Platform.v1.dll -> Acme.Platform.v2.dll` | 6,252 / 26,950 | 6,252 / 26,950 | 0 / — | 21,412 / 68,878 | 2.56× / 3.42× |
+| `get_types_from_assembly` (maxItems=25) | `ICSharpCode.Decompiler.dll (summary)` | 709 / 3,055 | 709 / 3,055 | 25 / 2,480 | 4,918 / 15,501 | 5.07× / 6.94× |
+| `get_types_from_assembly` (maxItems=200) | `ICSharpCode.Decompiler.dll (summary)` | 5,592 / 26,366 | 5,592 / 26,366 | 200 / 20,489 | 39,173 / 130,738 | 4.96× / 7.01× |
+| `get_type_members` (maxItems=20) | `System.Text.Json.JsonSerializer (summary)` | 796 / 3,735 | 796 / 3,735 | 0 / — | 2,585 / 9,102 | 2.44× / 3.25× |
+| `get_type_members` (maxItems=500) | `System.Text.Json.JsonSerializer (summary)` | 4,262 / 20,648 | 4,262 / 20,648 | 0 / — | 12,947 / 48,380 | 2.34× / 3.04× |
+| `decompile_type` (maxLines=80) | `ICSharpCode.Decompiler.CSharp.CSharpDecompiler` | 1,041 / 4,040 | — | 0 / — | 1,278 / 4,386 | 1.09× / 1.23× |
+
+### Major MCP Client Ingestion Audit (`content` vs `structuredContent`) & Server Decision
+
+| MCP Client | Ingested by LLM Context | `structuredContent` Role | Empty-`content` Risk |
+|---|---|---|---|
+| **Claude Code (Anthropic)** | Single representation (content text fallback or structuredContent depending on client build; does not double-feed both into LLM context in normal operation) | Machine-readable schema-validated payload for programmatic / typed tool consumers | High — returning only structuredContent with an empty content array has caused Claude clients to pass an empty tool result to the model |
+| **VS Code / GitHub Copilot** | Prefers structuredContent when outputSchema is declared (serializing it for model context or MCP Apps); falls back to content text blocks | Primary typed payload validated against outputSchema and routed to MCP Apps / Copilot agent handlers | Medium — legacy host paths and non-structured handlers still rely on content text blocks |
+| **Cursor** | Primarily reads content text blocks into LLM model context | Rendered in Cursor's structured tool-call UI cards | Critical — documented behavior where empty content + structuredContent renders in the UI card while the LLM receives an empty result |
+| **Antigravity** | Reads content blocks into LLM model context | Typed client payload and MCP Apps UI frame bridge (@modelcontextprotocol/ext-apps) | High — omitting content risks starving the LLM context while UI/typed bridges expect structuredContent for schema-declared tools |
+
+> **Server-side verdict**: Keep StructuredOutput.Apply unchanged (populate both content[0].text and structuredContent on all 22 structured core tools); no server config flag warranted.
+
+- MCP specification compliance: tools declaring outputSchema MUST populate structuredContent on non-error results and SHOULD also include the serialized JSON in a TextContent block for backwards compatibility.
+- Cross-client safety: omitting content[0].text breaks Cursor and older Claude/Antigravity paths (LLM receives an empty result), while omitting structuredContent breaks strict outputSchema validators and VS Code/MCP SDK clients.
+- No LLM context-window double billing on spec-compliant hosts: clients consume one representation (content or structuredContent) for the model prompt; the 2.17x-2.67x byte (2.37x-3.57x cl100k due to JSON string quote escaping in content[0].text) multiplier on structured tools without resource links is a local stdio wire/logging artifact, not double prompt context.
+- Resource links dominate wire expansion on list/search tools: get_types_from_assembly, search_members, find_implementations_of, and find_references_to emit one resource_link block per result type, pushing wire/text ratios to 2.86x-7.92x in cl100k tokens (larger than structuredContent itself on large pages).
+- Do not add a non-standard opt-out flag (e.g. SHERLOCK_STRUCTURED_OUTPUT=off): disabling structuredContent would also require dynamically stripping outputSchema from tools/list, multiplying the profile matrix (full/core x structured/unstructured) with no context-window savings on compliant hosts. Revisit only if a major host demonstrably double-injects both fields into LLM context.
+
 ## 3. Runtime Speed & Architectural Baselines
 
 ### Server Startup Latency (Process Spawn → `initialize` Response)
 
 | Profile | Runs | Min (ms) | Median (ms) | P95 (ms) | Max (ms) |
 |---|---:|---:|---:|---:|---:|
-| `full` | 5 | 331.0 | 333.9 | 338.5 | 339.5 |
-| `core` | 5 | 332.7 | 334.6 | 334.9 | 335.0 |
+| `full` | 5 | 143.6 | 145.4 | 148.9 | 149.7 |
+| `core` | 5 | 142.8 | 143.6 | 145.1 | 145.4 |
 
 ### Binary & Package Footprint (Post-Roslyn Removal #147)
 
-- **Server output directory**: `src/server/bin/Release/net10.0` (42 DLLs, total **9.70 MB**)
-- **`Sherlock.MCP.Server.dll`**: 632.0 KB
+- **Server output directory**: `src/server/bin/Release/net10.0` (42 DLLs, total **9.75 MB**)
+- **`Sherlock.MCP.Server.dll`**: 681.5 KB
 - **`Sherlock.MCP.Runtime.dll`**: 889.5 KB
 - **Published `.nupkg` (`Sherlock.MCP.Server.linux-x64.4.0.1.nupkg`)**: **7.64 MB** (8,006,864 bytes)
 - **Roslyn referenced**: server=`False`, runtime=`False` — Post-#147 zero-dependency CSharpMemberScanner: neither Sherlock.MCP.Server nor Sherlock.MCP.Runtime references Microsoft.CodeAnalysis (Roslyn).
