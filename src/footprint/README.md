@@ -1,6 +1,6 @@
 # Sherlock.MCP.Footprint
 
-Deterministic, offline C# measurement harness that quantifies Sherlock MCP's upfront context-window footprint (the tax) and per-call payload efficiency (the payoff) against the live stdio MCP server.
+Deterministic, offline C# measurement harness that quantifies Sherlock MCP's upfront context-window footprint (the tax) and per-call payload efficiency (the payoff) against the live stdio MCP server. For practical guidance based on these numbers, see [`src/docs/token-budgeting.md`](../docs/token-budgeting.md).
 
 ## Running
 

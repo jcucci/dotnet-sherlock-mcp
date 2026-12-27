@@ -6,8 +6,9 @@ Every MCP server charges an upfront context-window tax before an agent makes its
 - **The Payoff** — measured per-call payload reductions (`summary` vs `full` projections, single-member source slicing and decompilation, targeted XML docs, assembly handles, API diffs, pagination) and **108 live A/B/C agent evaluation runs** (`gemini-3.5-flash`, 12 deterministic tasks × 3 arms × 3 repetitions).
 - **The Guardrails** — BenchmarkDotNet warm/cold/cache-hit latency baselines, Roslyn-free package footprint, `MetadataLoadContext` isolation proof, CI-enforced footprint budgets, and an honest decision matrix for when plain `grep`/file reads beat Sherlock.
 
-All raw machine-readable datasets are checked into the repository:
+All raw machine-readable datasets and companion guides are checked into the repository:
 
+- Practical operator & agent-author guide: [`src/docs/token-budgeting.md`](token-budgeting.md)
 - Offline context-footprint & runtime baselines: [`src/docs/context-footprint.json`](context-footprint.json) ([Markdown](context-footprint.md))
 - 108-run live agent evaluation & break-even model: [`src/docs/agent-evaluation.json`](agent-evaluation.json) ([Markdown](agent-evaluation.md))
 - Chart-ready web showcase datasets (JSON + CSV): [`src/docs/showcase/data/`](showcase/data/)
@@ -96,7 +97,7 @@ Post-trim `full` (40 tools, **15,869** `cl100k`) is **15.5% smaller** than pre-t
 | `decompile` | 1 | 281 / 290 | +250 / +257 | 11,126 |
 | **All 5 groups combined** | **18** | **3,913 / 4,064** | **+4,179 / +4,324** | **15,055** |
 
-Because each `load_tools` call pays **both** its tool-result response and the subsequent `tools/list` expansion, loading **2 groups** (`frameworks` + `metadata`) brings effective `core` discovery to **16,752 `cl100k` tokens** — **883 tokens more than starting in `full` (15,869)**, before accounting for prompt-cache prefix invalidation.
+Because each `load_tools` call pays **both** its tool-result response and the subsequent `tools/list` expansion, loading **2 groups** (`frameworks` + `metadata`) brings effective `core` discovery to **16,752 `cl100k` tokens** — **883 tokens more than starting in `full` (15,869)**, before accounting for prompt-cache prefix invalidation. For practical profile selection, handle break-even, and response-sizing rules of thumb, see [`token-budgeting.md`](token-budgeting.md).
 
 ---
 
