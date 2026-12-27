@@ -38,6 +38,10 @@ static async Task<int> RunAsync(string[] args)
     var payloadMeasurer = new PayloadEfficiencyMeasurer(counter);
     var payloadEfficiency = await payloadMeasurer.MeasureAsync(corpus, cts.Token).ConfigureAwait(false);
 
+    Console.WriteLine("Measuring multi-step agent workflow comparisons (core and full profiles)...");
+    var workflowMeasurer = new WorkflowComparisonMeasurer(counter);
+    var workflows = await workflowMeasurer.MeasureAsync(corpus, discovery, payloadEfficiency, cts.Token).ConfigureAwait(false);
+
     Console.WriteLine($"Measuring startup latency ({options.StartupRuns} runs/profile) and architectural baselines...");
     var defaultBenchmarksDir = Path.Combine(corpus.RepoRoot, "BenchmarkDotNet.Artifacts", "results");
     var benchmarksDir = options.BenchmarksDir ?? (Directory.Exists(defaultBenchmarksDir) ? defaultBenchmarksDir : null);
@@ -70,7 +74,8 @@ static async Task<int> RunAsync(string[] args)
         Discovery: discovery,
         PayloadEfficiency: payloadEfficiency,
         Architecture: architecture,
-        Recommendation: recommendation);
+        Recommendation: recommendation,
+        Workflows: workflows);
 
     var outputDir = options.OutputDir ?? Path.Combine(corpus.RepoRoot, "artifacts", "footprint");
     var jsonPath = options.JsonPath ?? Path.Combine(outputDir, "footprint-report.json");
@@ -88,6 +93,7 @@ static async Task<int> RunAsync(string[] args)
     Console.WriteLine();
     Console.WriteLine($"Full tools/list: {discovery.FullProfile.ToolsListWireResult.Cl100kTokens:N0} cl100k / {discovery.FullProfile.ToolsListWireResult.O200kTokens:N0} o200k ({discovery.FullProfile.ToolCount} tools)");
     Console.WriteLine($"Core tools/list: {discovery.CoreProfile.ToolsListWireResult.Cl100kTokens:N0} cl100k / {discovery.CoreProfile.ToolsListWireResult.O200kTokens:N0} o200k ({discovery.CoreProfile.ToolCount} tools, -{discovery.CoreVsFullCl100kReductionPct:F1}% cl100k)");
+    Console.WriteLine($"Workflows ({workflows.CombinedSession.TotalCallCount} calls): core {workflows.CombinedSession.CoreCumulativeIncludingUpfront.Cl100kTokens:N0} / full {workflows.CombinedSession.FullCumulativeIncludingUpfront.Cl100kTokens:N0} vs naive {workflows.CombinedSession.NaiveBaselineTotal.Cl100kTokens:N0} cl100k ({workflows.CombinedSession.CoreNetIncludingUpfrontCl100kSavingsPct:F1}% / {workflows.CombinedSession.FullNetIncludingUpfrontCl100kSavingsPct:F1}% net savings)");
     Console.WriteLine($"Recommendation:  default='{recommendation.RecommendedDefaultProfile}' — {recommendation.Headline}");
     return 0;
 }
