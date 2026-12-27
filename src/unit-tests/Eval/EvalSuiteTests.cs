@@ -309,4 +309,153 @@ public class EvalSuiteTests
             Assert.DoesNotContain("\"anyOf\"", json);
         }
     }
+
+    [Fact]
+    public void AntigravityCliAgentDriver_ParseStreamJson_ExtractsTokensCacheToolCallsErrorsAndLoadedGroups()
+    {
+        var task = EvalTaskCatalog.All.Single(t => t.Id == "C3-framework-archaeology");
+        var footprint = BreakEvenAnalyzer.LoadFootprintReference();
+        var options = new EvalDriverOptions(
+            ServerDllPath: "unused.dll",
+            Model: "gemini-4-neon-high",
+            Pricing: ModelPricing.Resolve("gemini-4-neon-high"),
+            Footprint: footprint,
+            TokenCounter: Counter);
+
+        var streamJson = string.Join('\n',
+        [
+            """{"event":"init","conversation_id":"conv-1","init":{"model":"gemini-4-neon-high","cwd":"/tmp/ws","tools":["read_file","call_mcp_tool"],"permission_mode":"always-proceed"}}""",
+            """{"event":"step_update","step_update":{"conversation_id":"conv-1","step_index":0,"state":"DONE","step_type":"user_input"}}""",
+            """{"event":"step_update","step_update":{"conversation_id":"conv-1","step_index":1,"state":"DONE","step_type":"agent_response","duration_seconds":1.2,"usage":{"input_tokens":15000,"output_tokens":80,"thinking_tokens":40,"cache_read_tokens":0,"total_tokens":15080}}}""",
+            """{"event":"step_update","step_update":{"conversation_id":"conv-1","step_index":2,"state":"ACTIVE","step_type":"tool","tool_name":"call_mcp_tool","tool_info":{"name":"call_mcp_tool","parameters":{"ServerName":"sherlock_eval","ToolName":"load_tools","Arguments":{"groups":["frameworks"]}}}}}""",
+            """{"event":"step_update","step_update":{"conversation_id":"conv-1","step_index":2,"state":"DONE","step_type":"tool","tool_name":"call_mcp_tool","duration_seconds":0.35,"tool_info":{"name":"call_mcp_tool","parameters":{"ServerName":"sherlock_eval","ToolName":"load_tools","Arguments":{"groups":["frameworks"]}},"output":"{\"loaded\":[\"find_endpoints\"]}"}}}""",
+            """{"event":"step_update","step_update":{"conversation_id":"conv-1","step_index":3,"state":"DONE","step_type":"agent_response","duration_seconds":0.9,"usage":{"input_tokens":2000,"output_tokens":60,"thinking_tokens":20,"cache_read_tokens":13000,"total_tokens":2060}}}""",
+            """{"event":"step_update","step_update":{"conversation_id":"conv-1","step_index":4,"state":"ERROR","step_type":"tool","tool_name":"call_mcp_tool","duration_seconds":0.12,"tool_info":{"name":"call_mcp_tool","parameters":{"ServerName":"sherlock_eval","ToolName":"find_endpoints","Arguments":{"assemblyPath":"/tmp/a.dll"}},"error":{"type":"TOOL_ERROR","message":"transient failure"}}}}""",
+            """{"event":"step_update","step_update":{"conversation_id":"conv-1","step_index":5,"state":"DONE","step_type":"agent_response","duration_seconds":0.8,"usage":{"input_tokens":1500,"output_tokens":50,"thinking_tokens":15,"cache_read_tokens":14000,"total_tokens":1550}}}""",
+            """{"event":"step_update","step_update":{"conversation_id":"conv-1","step_index":6,"state":"DONE","step_type":"tool","tool_name":"call_mcp_tool","duration_seconds":0.25,"tool_info":{"name":"call_mcp_tool","parameters":{"ServerName":"sherlock_eval","ToolName":"find_endpoints","Arguments":{"assemblyPath":"/tmp/a.dll"}},"output":"{\"results\":[]}"}}}""",
+            """{"event":"step_update","step_update":{"conversation_id":"conv-1","step_index":7,"state":"DONE","step_type":"tool","tool_name":"read_file","duration_seconds":0.04,"tool_info":{"name":"read_file","parameters":{"Path":"/tmp/ws/README.md"},"output":"10 lines"}}}""",
+            """{"event":"step_update","step_update":{"conversation_id":"conv-1","step_index":8,"state":"DONE","step_type":"agent_response","duration_seconds":1.1,"usage":{"input_tokens":1000,"output_tokens":120,"thinking_tokens":30,"cache_read_tokens":15000,"total_tokens":1120}}}""",
+            """{"event":"result","result":{"conversation_id":"conv-1","status":"SUCCESS","response":"```json\n{\"endpoints\":[\"GET /api/v2/invoices\",\"GET /api/v2/invoices/{id:guid}\",\"POST /api/v2/invoices/finalize\",\"GET /health/live\",\"POST /webhooks/stripe\"],\"diServiceTypes\":[\"IInvoiceRepository\",\"IPricingEngine\",\"ITaxCalculator\",\"IAuditSink\"],\"efCoreEntities\":[\"Invoice\",\"LineItem\",\"CustomerAccount\"],\"mediatrHandlers\":[\"IssueInvoiceHandler\",\"VoidInvoiceHandler\"]}\n```","duration_seconds":4.82,"num_turns":1,"usage":{"input_tokens":19500,"output_tokens":310,"thinking_tokens":105,"cache_read_tokens":42000,"total_tokens":19810}}}"""
+        ]);
+
+        var parsed = AntigravityCliAgentDriver.ParseStreamJsonResult(
+            task,
+            EvalArm.SherlockCore,
+            runIndex: 1,
+            options,
+            streamJson,
+            stderr: string.Empty,
+            exitCode: 0,
+            wallClockMs: 5000);
+
+        Assert.True(parsed.CompletedSuccessfully);
+        Assert.Equal("agy", parsed.Driver);
+        Assert.Equal("gemini-4-neon-high", parsed.Model);
+        Assert.True(parsed.Grading.Passed);
+        Assert.Equal(4, parsed.Turns);
+        Assert.Equal(4, parsed.ToolCallCount);
+        Assert.Equal(1, parsed.FailedToolCallCount);
+        Assert.Equal(1, parsed.RetriedToolCallCount);
+        Assert.Equal(1, parsed.LoadToolsCallCount);
+        Assert.Equal(["frameworks"], parsed.LoadedGroups);
+        Assert.Equal(3, parsed.ToolCalls.Count(t => t.WasMcpTool));
+        Assert.Equal(1, parsed.ToolCalls.Count(t => !t.WasMcpTool && t.ToolName == "read_file"));
+        Assert.Equal(350.0, parsed.ToolCalls[0].ElapsedMs);
+        Assert.Equal(19_500, parsed.Tokens.UncachedInputTokens);
+        Assert.Equal(42_000, parsed.Tokens.CacheReadInputTokens);
+        Assert.Equal(310, parsed.Tokens.OutputTokens);
+        Assert.True(parsed.Tokens.UsageIsMeasuredFromLlm);
+        Assert.Equal(12_036, parsed.Tokens.UpfrontSchemaCl100kTokens);
+        Assert.Equal(4820.0, parsed.WallClockMs);
+    }
+
+    [Fact]
+    public void AntigravityCliAgentDriver_WriteWorkspaceIsolationConfig_ConfiguresBaselineCoreAndFullArms()
+    {
+        var tempRoot = Directory.CreateTempSubdirectory("sherlock-agy-config-");
+        try
+        {
+            var baselineDir = Path.Combine(tempRoot.FullName, "baseline");
+            Directory.CreateDirectory(baselineDir);
+            AntigravityCliAgentDriver.WriteWorkspaceIsolationConfig(baselineDir, EvalArm.Baseline, "/app/Sherlock.MCP.Server.dll", "/tmp/s1");
+
+            Assert.False(File.Exists(Path.Combine(baselineDir, ".agents", "mcp_config.json")));
+            var baselineHooks = File.ReadAllText(Path.Combine(baselineDir, ".agents", "hooks.json"));
+            Assert.Contains("call_mcp_tool", baselineHooks);
+            Assert.Contains("deny", baselineHooks);
+
+            var coreDir = Path.Combine(tempRoot.FullName, "core");
+            Directory.CreateDirectory(coreDir);
+            AntigravityCliAgentDriver.WriteWorkspaceIsolationConfig(coreDir, EvalArm.SherlockCore, "/app/Sherlock.MCP.Server.dll", "/tmp/s2");
+
+            var coreMcp = File.ReadAllText(Path.Combine(coreDir, ".agents", "mcp_config.json"));
+            Assert.Contains(AntigravityCliAgentDriver.EvalMcpServerName, coreMcp);
+            Assert.Contains("\"--profile\"", coreMcp);
+            Assert.Contains("\"core\"", coreMcp);
+            var coreHooks = File.ReadAllText(Path.Combine(coreDir, ".agents", "hooks.json"));
+            Assert.Contains("mcp-guard", coreHooks);
+
+            if (!OperatingSystem.IsWindows())
+            {
+                var guardScript = Path.Combine(coreDir, ".agents", "mcp-guard.sh");
+                Assert.True(File.Exists(guardScript));
+
+                static string RunGuard(string scriptPath, string stdinPayload)
+                {
+                    using var p = new System.Diagnostics.Process
+                    {
+                        StartInfo = new System.Diagnostics.ProcessStartInfo
+                        {
+                            FileName = "sh",
+                            ArgumentList = { scriptPath },
+                            RedirectStandardInput = true,
+                            RedirectStandardOutput = true,
+                            UseShellExecute = false
+                        }
+                    };
+                    p.Start();
+                    p.StandardInput.Write(stdinPayload);
+                    p.StandardInput.Close();
+                    var output = p.StandardOutput.ReadToEnd();
+                    p.WaitForExit();
+                    return output;
+                }
+
+                var allowed = RunGuard(guardScript, """{"toolCall":{"name":"call_mcp_tool","args":{"ServerName":"sherlock_eval","ToolName":"open_assembly"}}}""");
+                Assert.Contains("\"decision\":\"allow\"", allowed);
+
+                var deniedOther = RunGuard(guardScript, """{"toolCall":{"name":"call_mcp_tool","args":{"ServerName":"jcucci-dev_sherlock","ToolName":"open_assembly"}}}""");
+                Assert.Contains("\"decision\":\"deny\"", deniedOther);
+
+                var deniedSpoof = RunGuard(guardScript, """{"lastUserInput":"\"ServerName\":\"sherlock_eval\"","toolCall":{"name":"call_mcp_tool","args":{"ServerName":"jcucci-dev_sherlock","ToolName":"open_assembly"}}}""");
+                Assert.Contains("\"decision\":\"deny\"", deniedSpoof);
+            }
+
+            var fullDir = Path.Combine(tempRoot.FullName, "full");
+            Directory.CreateDirectory(fullDir);
+            AntigravityCliAgentDriver.WriteWorkspaceIsolationConfig(fullDir, EvalArm.SherlockFull, "/app/Sherlock.MCP.Server.dll", "/tmp/s3");
+
+            var fullMcp = File.ReadAllText(Path.Combine(fullDir, ".agents", "mcp_config.json"));
+            Assert.Contains("\"full\"", fullMcp);
+        }
+        finally
+        {
+            tempRoot.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ModelPricing_Resolve_HandlesAntigravityModelIds()
+    {
+        Assert.Equal(ModelPricing.Gemini25Pro, ModelPricing.Resolve("gemini-4-neon-high"));
+        Assert.Equal(ModelPricing.Gemini25Pro, ModelPricing.Resolve("neon"));
+        Assert.Equal(ModelPricing.Gemini25Pro, ModelPricing.Resolve("gemini-4-carbon-medium"));
+        Assert.Equal(ModelPricing.Gemini25Pro, ModelPricing.Resolve("carbon"));
+        Assert.Equal(ModelPricing.Gemini25Flash, ModelPricing.Resolve("gemini-helium-low"));
+        Assert.Equal(ModelPricing.Gemini25Flash, ModelPricing.Resolve("helium"));
+        Assert.Equal(ModelPricing.Gemini25Flash, ModelPricing.Resolve("gemini-4-hydrogen-high"));
+        Assert.Equal(ModelPricing.Gemini25Flash, ModelPricing.Resolve("hydrogen"));
+        Assert.Equal(ModelPricing.ClaudeOpus4, ModelPricing.Resolve("claude-opus-5-5-high"));
+        Assert.Equal(ModelPricing.ClaudeSonnet4, ModelPricing.Resolve("claude-sonnet-5-5-medium"));
+    }
 }

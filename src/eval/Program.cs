@@ -31,6 +31,7 @@ static async Task<int> RunAsync(string[] args)
     var repetitions = cli.Runs ?? (driver.IsLiveLlm ? 3 : 1);
     var model = cli.Model ?? (cli.DriverName.ToLowerInvariant() switch
     {
+        "agy" or "antigravity" => "gemini-4-neon-high",
         "claude" or "anthropic" => "claude-sonnet-4-6",
         "openai" => "gpt-4.1",
         "gemini" => "gemini-3.5-flash",
@@ -169,11 +170,12 @@ static async Task<int> RunAsync(string[] args)
 static IAgentDriver ResolveDriver(string name) => name.Trim().ToLowerInvariant() switch
 {
     "verify" or "offline" => new OfflineVerifyDriver(),
+    "agy" or "antigravity" => new AntigravityCliAgentDriver(),
     "claude" => new ClaudeCliAgentDriver(),
     "anthropic" => new AnthropicApiAgentDriver(),
     "openai" => new OpenAiApiAgentDriver(),
     "gemini" => new GeminiApiAgentDriver(),
-    _ => throw new ArgumentException($"Unknown driver '{name}'. Expected 'verify', 'claude', 'anthropic', 'openai', or 'gemini'.")
+    _ => throw new ArgumentException($"Unknown driver '{name}'. Expected 'verify', 'agy', 'claude', 'anthropic', 'openai', or 'gemini'.")
 };
 
 static CliOptions ParseOptions(string[] args)
@@ -274,8 +276,8 @@ static void PrintHelp()
           dotnet run -c Release --project src/eval -f net10.0 -- [options]
 
         Options:
-          --driver <name>              Execution driver: verify (default, offline), claude, anthropic, openai, gemini
-          --model <id>                 Model identifier (e.g. claude-sonnet-4-6, gemini-3.5-flash, gpt-4.1)
+          --driver <name>              Execution driver: verify (default, offline), agy, claude, anthropic, openai, gemini
+          --model <id>                 Model identifier (e.g. gemini-4-neon-high, claude-sonnet-4-6, gemini-3.5-flash, gpt-4.1)
           --base-url <url>             Optional API base URL for openai/anthropic drivers
           --arms <csv>                 Arms to run: baseline,sherlock-core,sherlock-full (default: all)
           --tasks <csv>                Filter by task ID, prefix (e.g. A1,B1,C3), or category (A,B,C,D)
@@ -285,7 +287,7 @@ static void PrintHelp()
           --out <dir>                  Output directory for eval-report.json and .md (default: artifacts/eval)
           --json <path>                Explicit JSON report path
           --markdown <path>            Explicit Markdown report path
-          --raw-dir <dir>              Directory to save raw stream-json transcripts (claude driver)
+          --raw-dir <dir>              Directory to save raw stream-json transcripts (agy / claude drivers)
           --footprint-baseline <path>  Path to context-footprint.json (default: src/docs/context-footprint.json)
           --deterministic              Omit wall-clock timestamp from generated reports
           --list-tasks                 Print all 12 tasks in the evaluation corpus and exit

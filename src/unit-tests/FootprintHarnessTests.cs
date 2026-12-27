@@ -222,6 +222,10 @@ public class FootprintHarnessTests
         var arch = await ArchitectureBaselineMeasurer.MeasureAsync(corpus, startupRuns: 1, nupkgPath: null, benchmarksDirectory: null, cts.Token);
         Assert.True(arch.MetadataIsolation.Isolated);
 
+        var workflows = await new WorkflowComparisonMeasurer(Counter).MeasureAsync(corpus, discovery, payload, cts.Token);
+        Assert.Equal(3, workflows.Workflows.Count);
+        Assert.Equal(10, workflows.CombinedSession.TotalCallCount);
+
         var report = new FootprintReport(
             SchemaVersion: "1.0.0",
             ServerVersion: discovery.Initialize.ServerVersion,
@@ -232,7 +236,8 @@ public class FootprintHarnessTests
             Discovery: discovery,
             PayloadEfficiency: payload,
             Architecture: arch,
-            Recommendation: recommendation);
+            Recommendation: recommendation,
+            Workflows: workflows);
 
         var json1 = ReportWriter.ToJson(report);
         var json2 = ReportWriter.ToJson(report);
@@ -240,6 +245,7 @@ public class FootprintHarnessTests
 
         using var parsed = JsonDocument.Parse(json1);
         Assert.Equal("1.0.0", parsed.RootElement.GetProperty("schemaVersion").GetString());
+        Assert.Equal(3, parsed.RootElement.GetProperty("workflows").GetProperty("workflows").GetArrayLength());
 
         var markdown = ReportWriter.ToMarkdown(report);
         Assert.Contains("## Executive Summary", markdown);
@@ -251,6 +257,10 @@ public class FootprintHarnessTests
         Assert.Contains("### Wire vs Context Payload Breakdown", markdown);
         Assert.Contains("### Major MCP Client Ingestion Audit", markdown);
         Assert.Contains("## 4. Default Profile Recommendation", markdown);
+        Assert.Contains("## 5. Multi-Step Agent Workflow Comparisons & Break-Even Analysis", markdown);
+        Assert.Contains("### End-to-End Workflow Cumulative Token Comparison", markdown);
+        Assert.Contains("### Per-Workflow Step-by-Step Breakdown", markdown);
+        Assert.Contains("### Exact Break-Even Analysis (Calls to Pay Back Upfront Discovery Tax)", markdown);
     }
 
     [Fact]
@@ -358,6 +368,228 @@ public class FootprintHarnessTests
         var recommendation = new ProfileRecommendationAnalyzer(Counter).Analyze(discovery, uncompactedWithDefsJson);
 
         Assert.Contains(recommendation.SchemaTrimOpportunities, o => o.RiskLevel == "Medium" && o.Area.Contains("outputSchema verbosity", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void WorkflowMeasurer_NormalizeCanonicalText_ReplacesPlainAndJsonEscapedPathsAndHandles()
+    {
+        const string tempLeft = @"C:\temp\guid-123\Acme.Platform.v1.dll";
+        const string handle = "asm_deadbeefcafe";
+        var payload = JsonSerializer.Serialize(new
+        {
+            left = tempLeft,
+            handle,
+            nested = JsonSerializer.Serialize(new { path = tempLeft })
+        });
+
+        var normalized = WorkflowComparisonMeasurer.NormalizeCanonicalText(
+            payload,
+            [
+                (tempLeft, WorkflowComparisonMeasurer.CanonicalApiDiffLeftPath),
+                (handle, WorkflowComparisonMeasurer.CanonicalHandle)
+            ]);
+
+        Assert.DoesNotContain("guid-123", normalized, StringComparison.Ordinal);
+        Assert.DoesNotContain(handle, normalized, StringComparison.Ordinal);
+        Assert.Contains(WorkflowComparisonMeasurer.CanonicalApiDiffLeftPath, normalized, StringComparison.Ordinal);
+        Assert.Contains(WorkflowComparisonMeasurer.CanonicalHandle, normalized, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WorkflowMeasurer_ComputeBreakEven_CalculatesExactToolsListAndUpfrontBreakEvenCalls()
+    {
+        static TokenMetrics M(int cl100k, int o200k) => new(cl100k * 4, cl100k * 4, 1, cl100k, o200k);
+
+        var discovery = CreateSyntheticDiscovery(
+            fullToolsCl100k: 14_709,
+            coreToolsCl100k: 10_876,
+            fullUpfrontCl100k: 15_869,
+            coreUpfrontCl100k: 12_036);
+
+        var wf1Baseline = new WorkflowComparisonReport.NaiveBaselineSummary("Baseline 1", [], M(7_000, 7_400));
+        var wf1CoreCalls = M(1_000, 1_000); // savings = 6,000 cl100k / 2 calls = 3,000/call -> core: toolsList ceil(10876/3000)=4, upfront ceil(12036/3000)=5
+        var wf1FullCalls = M(500, 500);     // savings = 6,500 cl100k / 1 call = 6,500/call -> full: toolsList ceil(14709/6500)=3, upfront ceil(15869/6500)=3
+        var wf1Core = CreateSyntheticProfileRun("core", 2, discovery.CoreProfile, wf1CoreCalls, wf1Baseline);
+        var wf1Full = CreateSyntheticProfileRun("full", 1, discovery.FullProfile, wf1FullCalls, wf1Baseline);
+        var wf1 = new WorkflowComparisonReport.WorkflowComparison("wf-1", "Small Upgrade", "T1", "D1", wf1Core, wf1Full, wf1Baseline);
+
+        var wf2Baseline = new WorkflowComparisonReport.NaiveBaselineSummary("Baseline 2", [], M(500, 500));
+        var wf2CoreCalls = M(800, 800); // negative savings -> break-even is null ("never")
+        var wf2Core = CreateSyntheticProfileRun("core", 1, discovery.CoreProfile, wf2CoreCalls, wf2Baseline);
+        var wf2Full = CreateSyntheticProfileRun("full", 1, discovery.FullProfile, wf2CoreCalls, wf2Baseline);
+        var wf2 = new WorkflowComparisonReport.WorkflowComparison("wf-2", "Negative Control", "T2", "D2", wf2Core, wf2Full, wf2Baseline);
+
+        var combined = new WorkflowComparisonReport.CombinedWorkflowSessionSummary(
+            WorkflowCount: 2,
+            TotalCallCount: 3,
+            NaiveBaselineTotal: wf1Baseline.Total + wf2Baseline.Total,
+            CoreCallsTotal: wf1CoreCalls + wf2CoreCalls,
+            FullCallsTotal: wf1FullCalls + wf2CoreCalls,
+            CoreCumulativeIncludingToolsList: discovery.CoreProfile.ToolsListWireResult + wf1CoreCalls + wf2CoreCalls,
+            FullCumulativeIncludingToolsList: discovery.FullProfile.ToolsListWireResult + wf1FullCalls + wf2CoreCalls,
+            CoreCumulativeIncludingUpfront: discovery.CoreProfile.TotalUpfrontWireResult + wf1CoreCalls + wf2CoreCalls,
+            FullCumulativeIncludingUpfront: discovery.FullProfile.TotalUpfrontWireResult + wf1FullCalls + wf2CoreCalls,
+            CoreNetIncludingToolsListCl100kSavingsPct: -69.0,
+            FullNetIncludingToolsListCl100kSavingsPct: -120.1,
+            CoreNetIncludingUpfrontCl100kSavingsPct: -84.5,
+            FullNetIncludingUpfrontCl100kSavingsPct: -135.6,
+            CoreNetIncludingUpfrontO200kSavingsPct: -75.1,
+            FullNetIncludingUpfrontO200kSavingsPct: -123.7,
+            CoreBreakEvenWorkflowNumberCl100k: null,
+            FullBreakEvenWorkflowNumberCl100k: null);
+
+        var summary = WorkflowComparisonMeasurer.ComputeBreakEven(discovery, [wf1, wf2], combined);
+
+        var row1 = Assert.Single(summary.Scenarios, r => r.Name.Contains("Small Upgrade", StringComparison.Ordinal));
+        Assert.Equal(3_000.0, row1.MeanSavingsPerCallCl100k);
+        Assert.Equal(3_200.0, row1.MeanSavingsPerCallO200k);
+        Assert.Equal(4, row1.CoreBreakEvenCallsToolsListCl100k);
+        Assert.Equal(3, row1.FullBreakEvenCallsToolsListCl100k);
+        Assert.Equal(5, row1.CoreBreakEvenCallsUpfrontCl100k);
+        Assert.Equal(3, row1.FullBreakEvenCallsUpfrontCl100k);
+        Assert.Equal(3, row1.CoreBreakEvenWorkflowRunsCl100k);
+        Assert.Equal(3, row1.FullBreakEvenWorkflowRunsCl100k);
+
+        var row2 = Assert.Single(summary.Scenarios, r => r.Name.Contains("Negative Control", StringComparison.Ordinal));
+        Assert.Null(row2.CoreBreakEvenCallsToolsListCl100k);
+        Assert.Null(row2.FullBreakEvenCallsToolsListCl100k);
+        Assert.Null(row2.CoreBreakEvenCallsUpfrontCl100k);
+        Assert.Null(row2.FullBreakEvenCallsUpfrontCl100k);
+        Assert.Null(row2.CoreBreakEvenWorkflowRunsCl100k);
+        Assert.Null(row2.FullBreakEvenWorkflowRunsCl100k);
+
+        var combinedRow = Assert.Single(summary.Scenarios, r => r.Kind == "combined-session");
+        Assert.Equal(3, combinedRow.CallsPerUnit);
+        Assert.Equal(5_700, combinedRow.UnitPayloadSavings.Cl100kTokens);
+        Assert.Equal(1_900.0, combinedRow.MeanSavingsPerCallCl100k);
+        Assert.Equal(6, combinedRow.CoreBreakEvenCallsToolsListCl100k);
+        Assert.Equal(5, combinedRow.FullBreakEvenCallsToolsListCl100k); // full: 6,200 / 2 calls = 3,100/call -> ceil(14709/3100) = 5
+    }
+
+    [Fact]
+    public async Task WorkflowMeasurer_MeasureAsync_ExecutesAllThreeWorkflowsDeterministicallyAcrossCoreAndFull()
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+        using var corpus1 = new CorpusLocator();
+        using var corpus2 = new CorpusLocator();
+
+        var discovery = await new DiscoveryFootprintMeasurer(Counter).MeasureAsync(corpus1, cts.Token);
+        var payload = await new PayloadEfficiencyMeasurer(Counter).MeasureAsync(corpus1, cts.Token);
+
+        var measurer = new WorkflowComparisonMeasurer(Counter);
+        var run1 = await measurer.MeasureAsync(corpus1, discovery, payload, cts.Token);
+        var run2 = await measurer.MeasureAsync(corpus2, discovery, payload, cts.Token);
+
+        var json1 = JsonSerializer.Serialize(run1, ReportWriter.JsonOptions);
+        var json2 = JsonSerializer.Serialize(run2, ReportWriter.JsonOptions);
+        Assert.Equal(json1, json2);
+
+        Assert.Equal(
+            ["breaking-upgrade", "unfamiliar-nuget-type", "trace-callers-and-source"],
+            run1.Workflows.Select(w => w.Id).ToArray());
+
+        Assert.Equal(["compare_api_surface", "decompile_member"], run1.Workflows[0].Core.Steps.Select(s => s.ToolName).ToArray());
+        Assert.Equal(
+            ["open_assembly", "get_type_info", "get_type_members", "get_xml_docs_for_member", "decompile_member"],
+            run1.Workflows[1].Core.Steps.Select(s => s.ToolName).ToArray());
+        Assert.Equal(
+            ["open_assembly", "find_references_to", "get_member_source"],
+            run1.Workflows[2].Core.Steps.Select(s => s.ToolName).ToArray());
+
+        foreach (var wf in run1.Workflows)
+        {
+            Assert.NotEmpty(wf.NaiveBaseline.Components);
+            Assert.True(wf.NaiveBaseline.Total.Cl100kTokens > 0);
+            Assert.True(wf.NaiveBaseline.Total.O200kTokens > 0);
+
+            foreach (var profileRun in new[] { wf.Core, wf.Full })
+            {
+                Assert.Equal(profileRun.Steps.Count, profileRun.CallCount);
+                Assert.Equal(profileRun.CallsTotal, profileRun.CallsArguments + profileRun.CallsResponses);
+                Assert.Equal(profileRun.CumulativeIncludingToolsList, profileRun.UpfrontToolsList + profileRun.CallsTotal);
+                Assert.Equal(profileRun.CumulativeIncludingUpfront, profileRun.UpfrontDiscovery + profileRun.CallsTotal);
+                Assert.Equal(profileRun.CallsOnlySavingsVsBaseline, wf.NaiveBaseline.Total - profileRun.CallsTotal);
+                Assert.Equal(profileRun.NetSavingsIncludingToolsList, wf.NaiveBaseline.Total - profileRun.CumulativeIncludingToolsList);
+                Assert.Equal(profileRun.NetSavingsIncludingUpfront, wf.NaiveBaseline.Total - profileRun.CumulativeIncludingUpfront);
+                Assert.True(profileRun.CallsOnlyCl100kSavingsPct > 80.0);
+                Assert.Equal(profileRun.CallsTotal, profileRun.Steps[^1].CumulativeCallsTotal);
+                Assert.Equal(profileRun.CumulativeIncludingUpfront, profileRun.Steps[^1].CumulativeIncludingUpfront);
+
+                for (var i = 0; i < profileRun.Steps.Count; i++)
+                {
+                    var step = profileRun.Steps[i];
+                    Assert.Equal(i + 1, step.StepNumber);
+                    Assert.Equal(step.StepTotal, step.Arguments + step.Response);
+                    Assert.True(step.Arguments.Cl100kTokens > 0);
+                    Assert.True(step.Response.Cl100kTokens > 0);
+                }
+            }
+
+            Assert.True(wf.Core.CumulativeIncludingUpfront.Cl100kTokens < wf.Full.CumulativeIncludingUpfront.Cl100kTokens);
+            Assert.True(wf.Core.CumulativeIncludingUpfront.O200kTokens < wf.Full.CumulativeIncludingUpfront.O200kTokens);
+        }
+
+        // Workflows 2 and 3 pay back the entire upfront discovery tax in a single run for both profiles.
+        Assert.True(run1.Workflows[1].Core.BreaksEvenVsUpfrontInSingleRunCl100k);
+        Assert.True(run1.Workflows[1].Full.BreaksEvenVsUpfrontInSingleRunCl100k);
+        Assert.True(run1.Workflows[2].Core.BreaksEvenVsUpfrontInSingleRunCl100k);
+        Assert.True(run1.Workflows[2].Full.BreaksEvenVsUpfrontInSingleRunCl100k);
+
+        // Combined 3-workflow session (10 calls) achieves strong net ROI even including full upfront discovery.
+        Assert.Equal(3, run1.CombinedSession.WorkflowCount);
+        Assert.Equal(10, run1.CombinedSession.TotalCallCount);
+        Assert.True(run1.CombinedSession.CoreNetIncludingUpfrontCl100kSavingsPct > 85.0);
+        Assert.True(run1.CombinedSession.FullNetIncludingUpfrontCl100kSavingsPct > 85.0);
+        Assert.Equal(2, run1.CombinedSession.CoreBreakEvenWorkflowNumberCl100k);
+        Assert.Equal(2, run1.CombinedSession.FullBreakEvenWorkflowNumberCl100k);
+
+        // Break-even table covers all 3 workflows + combined session + 5 representative single-call rows.
+        Assert.Equal(9, run1.BreakEven.Scenarios.Count);
+        Assert.All(run1.BreakEven.Scenarios, row =>
+        {
+            Assert.True(row.CoreBreakEvenCallsToolsListCl100k >= 1);
+            Assert.True(row.FullBreakEvenCallsToolsListCl100k >= row.CoreBreakEvenCallsToolsListCl100k);
+            Assert.True(row.CoreBreakEvenCallsUpfrontCl100k >= row.CoreBreakEvenCallsToolsListCl100k);
+            Assert.True(row.FullBreakEvenCallsUpfrontCl100k >= row.CoreBreakEvenCallsUpfrontCl100k);
+        });
+    }
+
+    private static WorkflowComparisonReport.ProfileWorkflowRun CreateSyntheticProfileRun(
+        string profile,
+        int callCount,
+        DiscoveryFootprintReport.ProfileDiscoveryMetrics profileMetrics,
+        TokenMetrics callsTotal,
+        WorkflowComparisonReport.NaiveBaselineSummary baseline)
+    {
+        var cumTools = profileMetrics.ToolsListWireResult + callsTotal;
+        var cumUpfront = profileMetrics.TotalUpfrontWireResult + callsTotal;
+        var callsSavings = baseline.Total - callsTotal;
+        var netTools = baseline.Total - cumTools;
+        var netUpfront = baseline.Total - cumUpfront;
+        return new WorkflowComparisonReport.ProfileWorkflowRun(
+            Profile: profile,
+            CallCount: callCount,
+            UpfrontToolsList: profileMetrics.ToolsListWireResult,
+            UpfrontDiscovery: profileMetrics.TotalUpfrontWireResult,
+            CallsArguments: TokenMetrics.Zero,
+            CallsResponses: callsTotal,
+            CallsTotal: callsTotal,
+            CumulativeIncludingToolsList: cumTools,
+            CumulativeIncludingUpfront: cumUpfront,
+            CallsOnlySavingsVsBaseline: callsSavings,
+            NetSavingsIncludingToolsList: netTools,
+            NetSavingsIncludingUpfront: netUpfront,
+            CallsOnlyCl100kSavingsPct: 0,
+            CallsOnlyO200kSavingsPct: 0,
+            NetIncludingToolsListCl100kSavingsPct: 0,
+            NetIncludingToolsListO200kSavingsPct: 0,
+            NetIncludingUpfrontCl100kSavingsPct: 0,
+            NetIncludingUpfrontO200kSavingsPct: 0,
+            BreaksEvenVsToolsListInSingleRunCl100k: netTools.Cl100kTokens >= 0,
+            BreaksEvenVsUpfrontInSingleRunCl100k: netUpfront.Cl100kTokens >= 0,
+            BreaksEvenVsToolsListInSingleRunO200k: netTools.O200kTokens >= 0,
+            BreaksEvenVsUpfrontInSingleRunO200k: netUpfront.O200kTokens >= 0,
+            Steps: []);
     }
 
     private static DiscoveryFootprintReport CreateSyntheticDiscovery(

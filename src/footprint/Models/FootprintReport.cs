@@ -10,4 +10,5 @@ public sealed record FootprintReport(
     DiscoveryFootprintReport Discovery,
     PayloadEfficiencyReport PayloadEfficiency,
     ArchitectureBaselineReport Architecture,
-    ProfileRecommendationReport Recommendation);
+    ProfileRecommendationReport Recommendation,
+    WorkflowComparisonReport? Workflows = null);

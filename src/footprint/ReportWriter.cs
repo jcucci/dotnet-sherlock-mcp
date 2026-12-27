@@ -341,6 +341,12 @@ public static class ReportWriter
         foreach (var tradeoff in r.OpenTradeoffs)
             sb.AppendLine(inv, $"- {tradeoff}");
 
+        if (report.Workflows is { } w)
+        {
+            sb.AppendLine();
+            AppendWorkflowSection(sb, w);
+        }
+
         return sb.ToString();
     }
 
@@ -442,6 +448,85 @@ public static class ReportWriter
         >= 1_000 => FormattableString.Invariant($"{nanoseconds / 1_000.0:F2} us"),
         _ => FormattableString.Invariant($"{nanoseconds:F1} ns")
     };
+
+    private static void AppendWorkflowSection(StringBuilder sb, WorkflowComparisonReport w)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        sb.AppendLine("## 5. Multi-Step Agent Workflow Comparisons & Break-Even Analysis");
+        sb.AppendLine();
+        sb.AppendLine(inv, $"Deterministic, offline scripted tool-call sequences executed live against the stdio MCP server in both `core` (upfront discovery: {w.UpfrontDiscoveryCore.Cl100kTokens:N0} `cl100k` / {w.UpfrontDiscoveryCore.O200kTokens:N0} `o200k`; `tools/list`: {w.UpfrontToolsListCore.Cl100kTokens:N0} / {w.UpfrontToolsListCore.O200kTokens:N0}) and `full` (upfront discovery: {w.UpfrontDiscoveryFull.Cl100kTokens:N0} `cl100k` / {w.UpfrontDiscoveryFull.O200kTokens:N0} `o200k`; `tools/list`: {w.UpfrontToolsListFull.Cl100kTokens:N0} / {w.UpfrontToolsListFull.O200kTokens:N0}) profiles with zero LLM API calls. Cumulative totals include upfront discovery plus every tool call's arguments and response text (`content[0].text`).");
+        sb.AppendLine();
+
+        sb.AppendLine("### End-to-End Workflow Cumulative Token Comparison");
+        sb.AppendLine();
+        sb.AppendLine("| Workflow | Calls | Sherlock Calls Only (`cl100k` / `o200k`) | `core` Total incl. Upfront (`cl100k` / `o200k`) | `full` Total incl. Upfront (`cl100k` / `o200k`) | Naive Baseline (`cl100k` / `o200k`) | Net Savings `core` / `full` (`cl100k`) | Net Savings `core` / `full` (`o200k`) |");
+        sb.AppendLine("|---|---:|---:|---:|---:|---:|---:|---:|");
+        foreach (var wf in w.Workflows)
+        {
+            sb.AppendLine(inv, $"| {wf.Title} | {wf.Core.CallCount} | {wf.Core.CallsTotal.Cl100kTokens:N0} / {wf.Core.CallsTotal.O200kTokens:N0} | {wf.Core.CumulativeIncludingUpfront.Cl100kTokens:N0} / {wf.Core.CumulativeIncludingUpfront.O200kTokens:N0} | {wf.Full.CumulativeIncludingUpfront.Cl100kTokens:N0} / {wf.Full.CumulativeIncludingUpfront.O200kTokens:N0} | {wf.NaiveBaseline.Total.Cl100kTokens:N0} / {wf.NaiveBaseline.Total.O200kTokens:N0} | **{FormatSignedPct(wf.Core.NetIncludingUpfrontCl100kSavingsPct)}** / **{FormatSignedPct(wf.Full.NetIncludingUpfrontCl100kSavingsPct)}** | {FormatSignedPct(wf.Core.NetIncludingUpfrontO200kSavingsPct)} / {FormatSignedPct(wf.Full.NetIncludingUpfrontO200kSavingsPct)} |");
+        }
+
+        var combined = w.CombinedSession;
+        sb.AppendLine(inv, $"| **Combined {combined.WorkflowCount}-workflow session** | **{combined.TotalCallCount}** | **{combined.CoreCallsTotal.Cl100kTokens:N0} / {combined.CoreCallsTotal.O200kTokens:N0}** | **{combined.CoreCumulativeIncludingUpfront.Cl100kTokens:N0} / {combined.CoreCumulativeIncludingUpfront.O200kTokens:N0}** | **{combined.FullCumulativeIncludingUpfront.Cl100kTokens:N0} / {combined.FullCumulativeIncludingUpfront.O200kTokens:N0}** | **{combined.NaiveBaselineTotal.Cl100kTokens:N0} / {combined.NaiveBaselineTotal.O200kTokens:N0}** | **{FormatSignedPct(combined.CoreNetIncludingUpfrontCl100kSavingsPct)}** / **{FormatSignedPct(combined.FullNetIncludingUpfrontCl100kSavingsPct)}** | **{FormatSignedPct(combined.CoreNetIncludingUpfrontO200kSavingsPct)}** / **{FormatSignedPct(combined.FullNetIncludingUpfrontO200kSavingsPct)}** |");
+        sb.AppendLine();
+
+        sb.AppendLine("### Per-Workflow Step-by-Step Breakdown");
+        sb.AppendLine();
+        for (var idx = 0; idx < w.Workflows.Count; idx++)
+        {
+            var wf = w.Workflows[idx];
+            sb.AppendLine(inv, $"#### {idx + 1}. {wf.Title} (`{wf.Id}`)");
+            sb.AppendLine();
+            sb.AppendLine(inv, $"- **Target**: `{wf.Target}`");
+            sb.AppendLine(inv, $"- **Scope**: {wf.Description}");
+            sb.AppendLine(inv, $"- **Single-run ROI (`cl100k_base`)**: calls-only {FormatSavingsPhrase(wf.Core.CallsOnlyCl100kSavingsPct)} ({wf.Core.CallsTotal.Cl100kTokens:N0} vs {wf.NaiveBaseline.Total.Cl100kTokens:N0}); including `tools/list` tax {FormatSavingsPhrase(wf.Core.NetIncludingToolsListCl100kSavingsPct)} (`core`) / {FormatSavingsPhrase(wf.Full.NetIncludingToolsListCl100kSavingsPct)} (`full`); including full upfront discovery {FormatSavingsPhrase(wf.Core.NetIncludingUpfrontCl100kSavingsPct)} (`core`) / {FormatSavingsPhrase(wf.Full.NetIncludingUpfrontCl100kSavingsPct)} (`full`).");
+            sb.AppendLine();
+            sb.AppendLine("| Step | Tool | Action | Args (`cl100k` / `o200k`) | Response (`cl100k` / `o200k`) | Step Total (`cl100k` / `o200k`) | Cumulative `core` (`cl100k`) | Cumulative `full` (`cl100k`) |");
+            sb.AppendLine("|---:|---|---|---:|---:|---:|---:|---:|");
+            for (var s = 0; s < wf.Core.Steps.Count; s++)
+            {
+                var coreStep = wf.Core.Steps[s];
+                var fullCumCol = s < wf.Full.Steps.Count
+                    ? wf.Full.Steps[s].CumulativeIncludingUpfront.Cl100kTokens.ToString("N0", inv)
+                    : "—";
+                sb.AppendLine(inv, $"| {coreStep.StepNumber} | `{coreStep.ToolName}` | {coreStep.Summary} | {coreStep.Arguments.Cl100kTokens:N0} / {coreStep.Arguments.O200kTokens:N0} | {coreStep.Response.Cl100kTokens:N0} / {coreStep.Response.O200kTokens:N0} | {coreStep.StepTotal.Cl100kTokens:N0} / {coreStep.StepTotal.O200kTokens:N0} | {coreStep.CumulativeIncludingUpfront.Cl100kTokens:N0} | {fullCumCol} |");
+            }
+
+            sb.AppendLine();
+            sb.AppendLine(inv, $"**Naive baseline ({wf.NaiveBaseline.Total.Cl100kTokens:N0} `cl100k` / {wf.NaiveBaseline.Total.O200kTokens:N0} `o200k`)**: {wf.NaiveBaseline.Description}");
+            foreach (var component in wf.NaiveBaseline.Components)
+            {
+                sb.AppendLine(inv, $"- {component.Label} (`{component.Source}`): {component.Metrics.Cl100kTokens:N0} `cl100k` / {component.Metrics.O200kTokens:N0} `o200k` ({component.Metrics.Utf8Bytes:N0} B)");
+            }
+
+            sb.AppendLine();
+        }
+
+        sb.AppendLine("### Exact Break-Even Analysis (Calls to Pay Back Upfront Discovery Tax)");
+        sb.AppendLine();
+        sb.AppendLine(inv, $"> {w.BreakEven.Summary}");
+        sb.AppendLine();
+        sb.AppendLine("| Workload / Call Pattern | Calls / Unit | Mean Savings / Call (`cl100k` / `o200k`) | Pay Back `tools/list` `core` (`cl100k` / `o200k`) | Pay Back `tools/list` `full` (`cl100k` / `o200k`) | Pay Back Full Upfront `core` (`cl100k` / `o200k`) | Pay Back Full Upfront `full` (`cl100k` / `o200k`) | Workflow Runs `core` / `full` (`cl100k`) |");
+        sb.AppendLine("|---|---:|---:|---:|---:|---:|---:|---:|");
+        foreach (var row in w.BreakEven.Scenarios)
+        {
+            var runsCol = row.CoreBreakEvenWorkflowRunsCl100k.HasValue || row.FullBreakEvenWorkflowRunsCl100k.HasValue
+                ? FormattableString.Invariant($"{FormatBreakEvenCell(row.CoreBreakEvenWorkflowRunsCl100k)} / {FormatBreakEvenCell(row.FullBreakEvenWorkflowRunsCl100k)}")
+                : "—";
+            sb.AppendLine(inv, $"| {row.Name} | {row.CallsPerUnit} | {row.MeanSavingsPerCallCl100k:N1} / {row.MeanSavingsPerCallO200k:N1} | {FormatBreakEvenCell(row.CoreBreakEvenCallsToolsListCl100k)} / {FormatBreakEvenCell(row.CoreBreakEvenCallsToolsListO200k)} | {FormatBreakEvenCell(row.FullBreakEvenCallsToolsListCl100k)} / {FormatBreakEvenCell(row.FullBreakEvenCallsToolsListO200k)} | {FormatBreakEvenCell(row.CoreBreakEvenCallsUpfrontCl100k)} / {FormatBreakEvenCell(row.CoreBreakEvenCallsUpfrontO200k)} | {FormatBreakEvenCell(row.FullBreakEvenCallsUpfrontCl100k)} / {FormatBreakEvenCell(row.FullBreakEvenCallsUpfrontO200k)} | {runsCol} |");
+        }
+    }
+
+    private static string FormatSignedPct(double pct) =>
+        FormattableString.Invariant($"{pct:F1}%");
+
+    private static string FormatSavingsPhrase(double pct) =>
+        pct >= 0
+            ? FormattableString.Invariant($"saves **{pct:F1}%**")
+            : FormattableString.Invariant($"incurs **+{Math.Abs(pct):F1}%** net overhead");
+
+    private static string FormatBreakEvenCell(int? count) =>
+        count.HasValue ? count.Value.ToString("N0", CultureInfo.InvariantCulture) : "never";
 
     private static double SavingsPct(int baseline, int optimized) =>
         baseline > 0 ? Math.Round((baseline - optimized) * 100.0 / baseline, 1) : 0.0;

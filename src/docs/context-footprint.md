@@ -142,22 +142,22 @@ Using `src/runtime/MemberAnalysisService.cs` (844 lines, 7,784 `cl100k` / 8,023 
 
 | Scenario | Target | Optimized (`cl100k` / `o200k`) | Baseline (`cl100k` / `o200k`) | Savings (`cl100k` / `o200k`) | Compression (`cl100k`) |
 |---|---|---:|---:|---:|---:|
-| get_types_from_assembly (summary vs full) | `Sherlock.MCP.Runtime.dll (maxItems=50)` | 1,359 / 1,408 (projection='summary') | 8,244 / 8,434 (projection='full') | **83.5%** / 83.3% | 6.1× |
+| get_types_from_assembly (summary vs full) | `Sherlock.MCP.Runtime.dll (maxItems=50)` | 1,348 / 1,399 (projection='summary') | 8,233 / 8,425 (projection='full') | **83.6%** / 83.4% | 6.1× |
 | get_types_from_assembly (summary vs full) | `ICSharpCode.Decompiler.dll (maxItems=50)` | 1,355 / 1,410 (projection='summary') | 8,094 / 8,263 (projection='full') | **83.3%** / 82.9% | 6.0× |
 | get_type_members (summary vs full) | `ICSharpCode.Decompiler.CSharp.CSharpDecompiler (maxItems=50)` | 1,229 / 1,225 (projection='summary') | 5,196 / 5,273 (projection='full') | **76.3%** / 76.8% | 4.2× |
 | get_type_members (summary vs full) | `System.Text.Json.JsonSerializer (maxItems=50)` | 1,902 / 2,012 (projection='summary') | 16,512 / 17,287 (projection='full') | **88.5%** / 88.4% | 8.7× |
 | search_members (filtered vs broad; always summary-shaped) | `System.Text.Json.dll nameContains='Serialize'` | 1,037 / 1,106 (search_members (lean by design, memberKinds='method', maxItems=25)) | 5,056 / 5,428 (search_members (all kinds, maxItems=200)) | **79.5%** / 79.6% | 4.9× |
 | find_implementations_of (summary vs full) | `ICSharpCode.Decompiler.dll -> IAstVisitor (maxItems=50)` | 403 / 421 (projection='summary') | 1,396 / 1,450 (projection='full') | **71.1%** / 71.0% | 3.5× |
 | get_method_calls (summary vs full) | `Sherlock.MCP.Runtime.MemberAnalysisService.GetMethodsPage` | 255 / 257 (projection='summary') | 1,004 / 1,033 (projection='full') | **74.6%** / 75.1% | 3.9× |
-| find_references_to (summary vs full) | `Sherlock.MCP.Runtime.dll -> RuntimeOptions (maxItems=50)` | 428 / 443 (projection='summary') | 1,467 / 1,520 (projection='full') | **70.8%** / 70.9% | 3.4× |
+| find_references_to (summary vs full) | `Sherlock.MCP.Runtime.dll -> RuntimeOptions (maxItems=50)` | 421 / 437 (projection='summary') | 1,397 / 1,460 (projection='full') | **69.9%** / 70.1% | 3.3× |
 | find_references_to (summary vs full) | `System.Text.Json.dll -> JsonSerializerOptions (maxItems=50)` | 1,392 / 1,446 (projection='summary') | 5,659 / 5,986 (projection='full') | **75.4%** / 75.8% | 4.1× |
 
 ### Targeted Member Slicing vs Whole-File / Whole-Type Dumps
 
 | Scenario | Target | Optimized (`cl100k` / `o200k`) | Baseline (`cl100k` / `o200k`) | Savings (`cl100k` / `o200k`) | Compression (`cl100k`) |
 |---|---|---:|---:|---:|---:|
-| get_member_source vs whole .cs file | `MemberAnalysisService.GetMethodsPage` | 323 / 336 (get_member_source (origin=local)) | 7,784 / 8,023 (Full MemberAnalysisService.cs) | **95.9%** / 95.8% | 24.1× |
-| get_member_source vs whole .cs file | `CSharpMemberScanner.Scan` | 233 / 238 (get_member_source (origin=local)) | 8,736 / 8,727 (Full CSharpMemberScanner.cs) | **97.3%** / 97.3% | 37.5× |
+| get_member_source vs whole .cs file | `MemberAnalysisService.GetMethodsPage` | 316 / 330 (get_member_source (origin=local)) | 7,784 / 8,023 (Full MemberAnalysisService.cs) | **95.9%** / 95.9% | 24.6× |
+| get_member_source vs whole .cs file | `CSharpMemberScanner.Scan` | 226 / 232 (get_member_source (origin=local)) | 8,736 / 8,727 (Full CSharpMemberScanner.cs) | **97.4%** / 97.3% | 38.6× |
 | decompile_member vs decompile_type | `CSharpDecompiler.DecompileTypeAsString(FullTypeName)` | 237 / 247 (decompile_member (single overload)) | 36,916 / 37,057 (decompile_type (whole CSharpDecompiler)) | **99.4%** / 99.3% | 155.8× |
 | decompile_member vs decompile_type | `JsonSerializer.Serialize(object, Type, JsonSerializerOptions)` | 696 / 711 (decompile_member (single overload)) | 77,244 / 79,234 (decompile_type (whole JsonSerializer)) | **99.1%** / 99.1% | 111.0× |
 
@@ -171,13 +171,13 @@ Using `src/runtime/MemberAnalysisService.cs` (844 lines, 7,784 `cl100k` / 8,023 
 
 ### Assembly Handles (`open_assembly` vs Repeated Paths + `additionalAssemblies`)
 
-Representative target: `/workspace/contoso-platform/src/Contoso.Orders.Api/bin/Release/net10.0/Contoso.Orders.Api.dll` + 3 `additionalAssemblies`. Per-call arguments drop from **124** to **28 `cl100k` tokens** (and 138 → 30 `o200k`). Including the one-time `open_assembly` call (111 args + 171 response = 282 `cl100k` tokens), handles break even at **3 calls** (`cl100k`) / **3 calls** (`o200k`).
+Representative target: `/workspace/contoso-platform/src/Contoso.Orders.Api/bin/Release/net10.0/Contoso.Orders.Api.dll` + 3 `additionalAssemblies`. Per-call arguments drop from **124** to **26 `cl100k` tokens** (and 138 → 28 `o200k`). Including the one-time `open_assembly` call (111 args + 169 response = 280 `cl100k` tokens), handles break even at **3 calls** (`cl100k`) / **3 calls** (`o200k`).
 
 | Calls | Raw Path Args (`cl100k` / `o200k`) | Handle Args Only (`cl100k` / `o200k`) | Args Savings (`cl100k`) | Net incl. `open_assembly` (`cl100k` / `o200k`) | Net Savings (`cl100k`) |
 |---:|---:|---:|---:|---:|---:|
-| 5 | 620 / 690 | 140 / 150 | 77.4% | 422 / 456 | 31.9% |
-| 10 | 1,240 / 1,380 | 280 / 300 | 77.4% | 562 / 606 | 54.7% |
-| 20 | 2,480 / 2,760 | 560 / 600 | 77.4% | 842 / 906 | 66.0% |
+| 5 | 620 / 690 | 130 / 140 | 79.0% | 410 / 444 | 33.9% |
+| 10 | 1,240 / 1,380 | 260 / 280 | 79.0% | 540 / 584 | 56.5% |
+| 20 | 2,480 / 2,760 | 520 / 560 | 79.0% | 800 / 864 | 67.7% |
 
 ### API Surface Diff (`compare_api_surface` vs Raw API Dump / Diff)
 
@@ -205,13 +205,13 @@ Corpus pair `Acme.Platform.v1.dll` → `Acme.Platform.v2.dll`: **9 breaking chan
 The per-call efficiency tables above compare the single JSON envelope (`content[0].text`), which is the payload a spec-compliant MCP client feeds into the LLM context window once. On the raw JSON-RPC stdio wire (measured over `2025-11-25`; `2026-07-28` additionally appends `resultType` and `_meta.io.modelcontextprotocol/serverInfo`), `CallToolResult` also carries `structuredContent` (on the 22 structured core tools), JSON string escaping inside `content[0].text` (`\"` / `\n`), and `resource_link` blocks on type/member discovery tools.
 
 - **Structured core tools without `resource_link`** (18 measured calls): full wire is **2.17×–2.67×** bytes (median **2.45×**) and **2.37×–3.57×** `cl100k` tokens (median **3.15×**) vs `content[0].text`. The >2× token multiplier comes from both `structuredContent` duplication (~1×) and JSON quote-escaping inside `content[0].text` (~0.5×–1.0× additional tokens).
-- **Structured core tools with `resource_link` blocks** (14 measured calls): full wire is **2.31×–5.68×** bytes (median **3.01×**) and **2.86×–7.92×** `cl100k` tokens (median **4.07×**). On multi-item discovery pages (`get_types_from_assembly`, `search_members`, `find_*`), `resource_link` blocks are often larger than `structuredContent` itself.
+- **Structured core tools with `resource_link` blocks** (14 measured calls): full wire is **2.31×–5.63×** bytes (median **3.01×**) and **2.86×–7.71×** `cl100k` tokens (median **4.05×**). On multi-item discovery pages (`get_types_from_assembly`, `search_members`, `find_*`), `resource_link` blocks are often larger than `structuredContent` itself.
 - **Unstructured tools (`decompile_type`)** (3 measured calls): full wire is up to **1.10×** bytes / **1.29×** `cl100k` tokens (no `structuredContent`; JSON string escaping + wrapper only).
 
 | Tool & Variant | Target | `content[0].text` (`cl100k` / B) | `structuredContent` (`cl100k` / B) | `resource_link`s (cnt / `cl100k`) | Full Wire (`cl100k` / B) | Wire / Text (B / `cl100k`) |
 |---|---|---:|---:|---:|---:|---:|
-| `get_types_from_assembly` (projection='summary') | `Sherlock.MCP.Runtime.dll (maxItems=50)` | 1,359 / 6,037 | 1,359 / 6,037 | 50 / 6,095 | 10,759 / 34,300 | 5.68× / 7.92× |
-| `get_types_from_assembly` (projection='full') | `Sherlock.MCP.Runtime.dll (maxItems=50)` | 8,244 / 38,166 | 8,244 / 38,166 | 50 / 6,095 | 33,119 / 112,940 | 2.96× / 4.02× |
+| `get_types_from_assembly` (projection='summary') | `Sherlock.MCP.Runtime.dll (maxItems=50)` | 1,348 / 6,030 | 1,348 / 6,030 | 50 / 5,745 | 10,387 / 33,936 | 5.63× / 7.71× |
+| `get_types_from_assembly` (projection='full') | `Sherlock.MCP.Runtime.dll (maxItems=50)` | 8,233 / 38,159 | 8,233 / 38,159 | 50 / 5,745 | 32,747 / 112,576 | 2.95× / 3.98× |
 | `get_types_from_assembly` (projection='summary') | `ICSharpCode.Decompiler.dll (maxItems=50)` | 1,355 / 6,055 | 1,355 / 6,055 | 50 / 4,981 | 9,642 / 30,900 | 5.10× / 7.12× |
 | `get_types_from_assembly` (projection='full') | `ICSharpCode.Decompiler.dll (maxItems=50)` | 8,094 / 36,822 | 8,094 / 36,822 | 50 / 4,981 | 31,885 / 107,110 | 2.91× / 3.94× |
 | `get_type_members` (projection='summary') | `ICSharpCode.Decompiler.CSharp.CSharpDecompiler (maxItems=50)` | 1,229 / 5,496 | 1,229 / 5,496 | 0 / — | 4,101 / 13,686 | 2.49× / 3.34× |
@@ -224,12 +224,12 @@ The per-call efficiency tables above compare the single JSON envelope (`content[
 | `find_implementations_of` (projection='full') | `ICSharpCode.Decompiler.dll -> IAstVisitor (maxItems=50)` | 1,396 / 5,564 | 1,396 / 5,564 | 12 / 1,318 | 5,106 / 17,081 | 3.07× / 3.66× |
 | `get_method_calls` (projection='summary') | `Sherlock.MCP.Runtime.MemberAnalysisService.GetMethodsPage` | 255 / 1,041 | 255 / 1,041 | 0 / — | 711 / 2,444 | 2.35× / 2.79× |
 | `get_method_calls` (projection='full') | `Sherlock.MCP.Runtime.MemberAnalysisService.GetMethodsPage` | 1,004 / 4,378 | 1,004 / 4,378 | 0 / — | 2,669 / 9,833 | 2.25× / 2.66× |
-| `find_references_to` (projection='summary') | `Sherlock.MCP.Runtime.dll -> RuntimeOptions (maxItems=50)` | 428 / 1,883 | 428 / 1,883 | 6 / 751 | 2,196 / 7,168 | 3.81× / 5.13× |
-| `find_references_to` (projection='full') | `Sherlock.MCP.Runtime.dll -> RuntimeOptions (maxItems=50)` | 1,467 / 6,241 | 1,467 / 6,241 | 6 / 751 | 4,611 / 16,428 | 2.63× / 3.14× |
+| `find_references_to` (projection='summary') | `Sherlock.MCP.Runtime.dll -> RuntimeOptions (maxItems=50)` | 421 / 1,876 | 421 / 1,876 | 6 / 709 | 2,140 / 7,112 | 3.79× / 5.08× |
+| `find_references_to` (projection='full') | `Sherlock.MCP.Runtime.dll -> RuntimeOptions (maxItems=50)` | 1,397 / 6,171 | 1,397 / 6,171 | 6 / 709 | 4,429 / 16,246 | 2.63× / 3.17× |
 | `find_references_to` (projection='summary') | `System.Text.Json.dll -> JsonSerializerOptions (maxItems=50)` | 1,392 / 7,101 | 1,392 / 7,101 | 4 / 339 | 5,729 / 19,578 | 2.76× / 4.12× |
 | `find_references_to` (projection='full') | `System.Text.Json.dll -> JsonSerializerOptions (maxItems=50)` | 5,659 / 26,883 | 5,659 / 26,883 | 4 / 339 | 16,170 / 62,202 | 2.31× / 2.86× |
-| `get_member_source` (origin=local) | `MemberAnalysisService.GetMethodsPage` | 323 / 1,308 | 323 / 1,308 | 0 / — | 858 / 3,001 | 2.29× / 2.66× |
-| `get_member_source` (origin=local) | `CSharpMemberScanner.Scan` | 233 / 826 | 233 / 826 | 0 / — | 677 / 2,036 | 2.46× / 2.91× |
+| `get_member_source` (origin=local) | `MemberAnalysisService.GetMethodsPage` | 316 / 1,301 | 316 / 1,301 | 0 / — | 844 / 2,987 | 2.30× / 2.67× |
+| `get_member_source` (origin=local) | `CSharpMemberScanner.Scan` | 226 / 819 | 226 / 819 | 0 / — | 663 / 2,022 | 2.47× / 2.93× |
 | `decompile_member` (single overload) | `CSharpDecompiler.DecompileTypeAsString(FullTypeName)` | 237 / 915 | 237 / 915 | 0 / — | 666 / 2,180 | 2.38× / 2.81× |
 | `decompile_type` (whole CSharpDecompiler) | `ICSharpCode.Decompiler.CSharp.CSharpDecompiler` | 36,916 / 128,694 | — | 0 / — | 47,664 / 141,368 | 1.10× / 1.29× |
 | `decompile_member` (single overload) | `JsonSerializer.Serialize(object, Type, JsonSerializerOptions)` | 696 / 2,562 | 696 / 2,562 | 0 / — | 1,651 / 5,553 | 2.17× / 2.37× |
@@ -237,7 +237,7 @@ The per-call efficiency tables above compare the single JSON envelope (`content[
 | `get_xml_docs_for_type` | `ModelContextProtocol.Client.McpClient` | 67 / 282 | 67 / 282 | 0 / — | 226 / 754 | 2.67× / 3.37× |
 | `get_xml_docs_for_member` | `System.Text.Json.JsonSerializer.Serialize` | 175 / 771 | 175 / 771 | 0 / — | 616 / 2,012 | 2.61× / 3.52× |
 | `get_xml_docs_for_type` | `ICSharpCode.Decompiler.CSharp.CSharpDecompiler` | 86 / 374 | 86 / 374 | 0 / — | 272 / 948 | 2.53× / 3.16× |
-| `open_assembly` (canonical response) | `Contoso.Orders.Api + 3 additionalAssemblies` | 171 / 645 | 171 / 645 | 0 / — | 465 / 1,540 | 2.39× / 2.72× |
+| `open_assembly` (canonical response) | `Contoso.Orders.Api + 3 additionalAssemblies` | 169 / 645 | 169 / 645 | 0 / — | 461 / 1,540 | 2.39× / 2.73× |
 | `compare_api_surface` (projection='summary') | `Acme.Platform.v1.dll -> Acme.Platform.v2.dll` | 711 / 3,065 | 711 / 3,065 | 0 / — | 2,538 / 8,026 | 2.62× / 3.57× |
 | `compare_api_surface` (projection='full') | `Acme.Platform.v1.dll -> Acme.Platform.v2.dll` | 6,252 / 26,950 | 6,252 / 26,950 | 0 / — | 21,412 / 68,878 | 2.56× / 3.42× |
 | `get_types_from_assembly` (maxItems=25) | `ICSharpCode.Decompiler.dll (summary)` | 709 / 3,055 | 709 / 3,055 | 25 / 2,480 | 4,918 / 15,501 | 5.07× / 6.94× |
@@ -260,7 +260,7 @@ The per-call efficiency tables above compare the single JSON envelope (`content[
 - MCP specification compliance: tools declaring outputSchema MUST populate structuredContent on non-error results and SHOULD also include the serialized JSON in a TextContent block for backwards compatibility.
 - Cross-client safety: omitting content[0].text breaks Cursor and older Claude/Antigravity paths (LLM receives an empty result), while omitting structuredContent breaks strict outputSchema validators and VS Code/MCP SDK clients.
 - No LLM context-window double billing on spec-compliant hosts: clients consume one representation (content or structuredContent) for the model prompt; the 2.17x-2.67x byte (2.37x-3.57x cl100k due to JSON string quote escaping in content[0].text) multiplier on structured tools without resource links is a local stdio wire/logging artifact, not double prompt context.
-- Resource links dominate wire expansion on list/search tools: get_types_from_assembly, search_members, find_implementations_of, and find_references_to emit one resource_link block per result type, pushing wire/text ratios to 2.86x-7.92x in cl100k tokens (larger than structuredContent itself on large pages).
+- Resource links dominate wire expansion on list/search tools: get_types_from_assembly, search_members, find_implementations_of, and find_references_to emit one resource_link block per result type, pushing wire/text ratios to 2.86x-7.71x in cl100k tokens (larger than structuredContent itself on large pages).
 - Do not add a non-standard opt-out flag (e.g. SHERLOCK_STRUCTURED_OUTPUT=off): disabling structuredContent would also require dynamically stripping outputSchema from tools/list, multiplying the profile matrix (full/core x structured/unstructured) with no context-window savings on compliant hosts. Revisit only if a major host demonstrably double-injects both fields into LLM context.
 
 ## 3. Runtime Speed & Architectural Baselines
@@ -269,8 +269,8 @@ The per-call efficiency tables above compare the single JSON envelope (`content[
 
 | Profile | Runs | Min (ms) | Median (ms) | P95 (ms) | Max (ms) |
 |---|---:|---:|---:|---:|---:|
-| `full` | 5 | 143.6 | 145.4 | 148.9 | 149.7 |
-| `core` | 5 | 142.8 | 143.6 | 145.1 | 145.4 |
+| `full` | 5 | 141.3 | 141.8 | 144.2 | 144.3 |
+| `core` | 5 | 140.7 | 141.9 | 142.2 | 142.2 |
 
 ### Binary & Package Footprint (Post-Roslyn Removal #147)
 
@@ -345,3 +345,83 @@ Keep 'full' as the default: upfront discovery is already compact (15,869 cl100k 
 - Under 'core', tools/list must advertise cacheScope='private' rather than 'public' because the tool list grows per session when groups are loaded.
 - Modern MCP hosts with tight tool-list budgets (such as Claude Code Tool Search and lazy-loading clients) increasingly defer schemas client-side, while users who want a smaller surface upfront can opt in with --profile core / SHERLOCK_TOOL_PROFILE=core (already the default in the Claude Code plugin).
 - Keeping 'full' as the zero-config default avoids a breaking change for existing sherlock-mcp installations and prompts that expect all 40 tools without calling load_tools first.
+
+## 5. Multi-Step Agent Workflow Comparisons & Break-Even Analysis
+
+Deterministic, offline scripted tool-call sequences executed live against the stdio MCP server in both `core` (upfront discovery: 12,036 `cl100k` / 12,665 `o200k`; `tools/list`: 10,876 / 11,481) and `full` (upfront discovery: 15,869 `cl100k` / 16,637 `o200k`; `tools/list`: 14,709 / 15,453) profiles with zero LLM API calls. Cumulative totals include upfront discovery plus every tool call's arguments and response text (`content[0].text`).
+
+### End-to-End Workflow Cumulative Token Comparison
+
+| Workflow | Calls | Sherlock Calls Only (`cl100k` / `o200k`) | `core` Total incl. Upfront (`cl100k` / `o200k`) | `full` Total incl. Upfront (`cl100k` / `o200k`) | Naive Baseline (`cl100k` / `o200k`) | Net Savings `core` / `full` (`cl100k`) | Net Savings `core` / `full` (`o200k`) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Diagnose a NuGet / library breaking upgrade | 2 | 930 / 955 | 12,966 / 13,620 | 16,799 / 17,592 | 6,917 / 7,227 | **-87.5%** / **-142.9%** | -88.5% / -143.4% |
+| Understand an unfamiliar NuGet type & method | 5 | 3,167 / 3,308 | 15,203 / 15,973 | 19,036 / 19,945 | 207,105 / 210,953 | **92.7%** / **90.8%** | 92.4% / 90.5% |
+| Trace callers & read one implementation | 3 | 3,745 / 3,853 | 15,781 / 16,518 | 19,614 / 20,490 | 55,760 / 57,492 | **71.7%** / **64.8%** | 71.3% / 64.4% |
+| **Combined 3-workflow session** | **10** | **7,842 / 8,116** | **19,878 / 20,781** | **23,711 / 24,753** | **269,782 / 275,672** | **92.6%** / **91.2%** | **92.5%** / **91.0%** |
+
+### Per-Workflow Step-by-Step Breakdown
+
+#### 1. Diagnose a NuGet / library breaking upgrade (`breaking-upgrade`)
+
+- **Target**: `Acme.Platform.v1.dll -> Acme.Platform.v2.dll (OrderProcessor.SubmitAsync)`
+- **Scope**: Identify breaking API changes between two assembly versions with compare_api_surface(summary) and inspect one broken method with decompile_member, vs reading both versions' API dumps and full changed types.
+- **Single-run ROI (`cl100k_base`)**: calls-only saves **86.6%** (930 vs 6,917); including `tools/list` tax incurs **+70.7%** net overhead (`core`) / incurs **+126.1%** net overhead (`full`); including full upfront discovery incurs **+87.5%** net overhead (`core`) / incurs **+142.9%** net overhead (`full`).
+
+| Step | Tool | Action | Args (`cl100k` / `o200k`) | Response (`cl100k` / `o200k`) | Step Total (`cl100k` / `o200k`) | Cumulative `core` (`cl100k`) | Cumulative `full` (`cl100k`) |
+|---:|---|---|---:|---:|---:|---:|---:|
+| 1 | `compare_api_surface` | Diff Acme.Platform v1 -> v2 (projection='summary') | 34 / 36 | 711 / 725 | 745 / 761 | 12,781 | 16,614 |
+| 2 | `decompile_member` | Decompile broken OrderProcessor.SubmitAsync in v2 | 28 / 30 | 157 / 164 | 185 / 194 | 12,966 | 16,799 |
+
+**Naive baseline (6,917 `cl100k` / 7,227 `o200k`)**: Read raw public API surface dumps of both v1 & v2 plus full decompiled source of the 4 breaking-affected types (7 type dumps across v1/v2).
+- Raw API dumps (v1 + v2) (`Acme.Platform.v1.dll + Acme.Platform.v2.dll`): 5,742 `cl100k` / 6,019 `o200k` (24,143 B)
+- Full decompiled breaking-affected types (7 dumps) (`LegacyClient (v1), PipelineHook (v1/v2), IOrderRepository (v1/v2), OrderProcessor (v1/v2)`): 1,175 `cl100k` / 1,208 `o200k` (4,391 B)
+
+#### 2. Understand an unfamiliar NuGet type & method (`unfamiliar-nuget-type`)
+
+- **Target**: `System.Text.Json.JsonSerializer.Serialize(object, Type, JsonSerializerOptions)`
+- **Scope**: Explore a compiled NuGet type and one target overload via open_assembly + get_type_info + get_type_members(summary) + get_xml_docs_for_member + decompile_member, vs reading raw System.Text.Json.xml + decompile_type.
+- **Single-run ROI (`cl100k_base`)**: calls-only saves **98.5%** (3,167 vs 207,105); including `tools/list` tax saves **93.2%** (`core`) / saves **91.4%** (`full`); including full upfront discovery saves **92.7%** (`core`) / saves **90.8%** (`full`).
+
+| Step | Tool | Action | Args (`cl100k` / `o200k`) | Response (`cl100k` / `o200k`) | Step Total (`cl100k` / `o200k`) | Cumulative `core` (`cl100k`) | Cumulative `full` (`cl100k`) |
+|---:|---|---|---:|---:|---:|---:|---:|
+| 1 | `open_assembly` | Open System.Text.Json.dll and cache handle | 14 / 15 | 75 / 75 | 89 / 90 | 12,125 | 15,958 |
+| 2 | `get_type_info` | Inspect System.Text.Json.JsonSerializer metadata | 20 / 21 | 210 / 215 | 230 / 236 | 12,355 | 16,188 |
+| 3 | `get_type_members` | List JsonSerializer members (projection='summary', maxItems=50) | 29 / 30 | 1,885 / 1,995 | 1,914 / 2,025 | 14,269 | 18,102 |
+| 4 | `get_xml_docs_for_member` | Fetch XML docs for JsonSerializer.Serialize | 25 / 26 | 175 / 181 | 200 / 207 | 14,469 | 18,302 |
+| 5 | `decompile_member` | Decompile single JsonSerializer.Serialize overload | 38 / 39 | 696 / 711 | 734 / 750 | 15,203 | 19,036 |
+
+**Naive baseline (207,105 `cl100k` / 210,953 `o200k`)**: Read the raw System.Text.Json.xml NuGet documentation file plus the full decompiled System.Text.Json.JsonSerializer class.
+- Raw NuGet XML doc file (`System.Text.Json.xml`): 129,861 `cl100k` / 131,719 `o200k` (599,657 B)
+- Full decompile_type dump (`System.Text.Json.JsonSerializer`): 77,244 `cl100k` / 79,234 `o200k` (258,563 B)
+
+#### 3. Trace callers & read one implementation (`trace-callers-and-source`)
+
+- **Target**: `Sherlock.MCP.Runtime.RuntimeOptions -> SharedInspectionContextProvider.EvictOverflow`
+- **Scope**: Trace signature and inbound IL callers with open_assembly + find_references_to(analysisDepth='il') and slice one target caller with get_member_source, vs grepping and reading every referencing .cs file in src/runtime/.
+- **Single-run ROI (`cl100k_base`)**: calls-only saves **93.3%** (3,745 vs 55,760); including `tools/list` tax saves **73.8%** (`core`) / saves **66.9%** (`full`); including full upfront discovery saves **71.7%** (`core`) / saves **64.8%** (`full`).
+
+| Step | Tool | Action | Args (`cl100k` / `o200k`) | Response (`cl100k` / `o200k`) | Step Total (`cl100k` / `o200k`) | Cumulative `core` (`cl100k`) | Cumulative `full` (`cl100k`) |
+|---:|---|---|---:|---:|---:|---:|---:|
+| 1 | `open_assembly` | Open Sherlock.MCP.Runtime.dll and cache handle | 22 / 23 | 85 / 85 | 107 / 108 | 12,143 | 15,976 |
+| 2 | `find_references_to` | Trace signature + IL inbound callers of RuntimeOptions (analysisDepth='il') | 42 / 43 | 3,149 / 3,255 | 3,191 / 3,298 | 15,334 | 19,167 |
+| 3 | `get_member_source` | Slice SharedInspectionContextProvider.EvictOverflow from local PDB source | 35 / 35 | 412 / 412 | 447 / 447 | 15,781 | 19,614 |
+
+**Naive baseline (55,760 `cl100k` / 57,492 `o200k`)**: Grep src/runtime/**/*.cs for 'RuntimeOptions' and read all 13 referencing .cs files (excluding RuntimeOptions.cs).
+- Grep matches ('RuntimeOptions') (`src/runtime/**/*.cs (33 matching lines)`): 795 `cl100k` / 779 `o200k` (3,738 B)
+- Read every referencing .cs file (13 files) (`src/runtime/Caching/InMemoryToolResponseCache.cs, src/runtime/Decompilation/DecompilerService.cs, src/runtime/FrameworkPatterns/FrameworkPatternService.cs, src/runtime/Handles/AssemblyHandleRegistry.cs, +9 more`): 54,965 `cl100k` / 56,713 `o200k` (286,575 B)
+
+### Exact Break-Even Analysis (Calls to Pay Back Upfront Discovery Tax)
+
+> Across the 3 scripted workflows (10 total Sherlock tool calls), mean payload savings are 26,194.0 cl100k (26,755.6 o200k) tokens/call—paying back the entire tools/list tax (10,876 core / 14,709 full cl100k) in 1 call (core) / 1 call (full), and full upfront discovery (12,036 core / 15,869 full) in 1 call / 1 call.
+
+| Workload / Call Pattern | Calls / Unit | Mean Savings / Call (`cl100k` / `o200k`) | Pay Back `tools/list` `core` (`cl100k` / `o200k`) | Pay Back `tools/list` `full` (`cl100k` / `o200k`) | Pay Back Full Upfront `core` (`cl100k` / `o200k`) | Pay Back Full Upfront `full` (`cl100k` / `o200k`) | Workflow Runs `core` / `full` (`cl100k`) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Workflow: Diagnose a NuGet / library breaking upgrade | 2 | 2,993.5 / 3,136.0 | 4 / 4 | 5 / 5 | 5 / 5 | 6 / 6 | 3 / 3 |
+| Workflow: Understand an unfamiliar NuGet type & method | 5 | 40,787.6 / 41,529.0 | 1 / 1 | 1 / 1 | 1 / 1 | 1 / 1 | 1 / 1 |
+| Workflow: Trace callers & read one implementation | 3 | 17,338.3 / 17,879.7 | 1 / 1 | 1 / 1 | 1 / 1 | 1 / 1 | 1 / 1 |
+| Combined 3-workflow agent session | 10 | 26,194.0 / 26,755.6 | 1 / 1 | 1 / 1 | 1 / 1 | 1 / 1 | 1 / 1 |
+| Single call: get_xml_docs_for_type vs raw NuGet .xml (McpClient) | 1 | 210,434.0 / 211,912.0 | 1 / 1 | 1 / 1 | 1 / 1 | 1 / 1 | — |
+| Single call: decompile_member vs decompile_type (CSharpDecompiler) | 1 | 36,679.0 / 36,810.0 | 1 / 1 | 1 / 1 | 1 / 1 | 1 / 1 | — |
+| Single call: get_type_members summary vs full (JsonSerializer) | 1 | 14,610.0 / 15,275.0 | 1 / 1 | 2 / 2 | 1 / 1 | 2 / 2 | — |
+| Single call: get_member_source vs whole .cs file (MemberAnalysisService) | 1 | 7,468.0 / 7,693.0 | 2 / 2 | 2 / 3 | 2 / 2 | 3 / 3 | — |
+| Single call: compare_api_surface summary vs raw both-sides dump | 1 | 5,031.0 / 5,294.0 | 3 / 3 | 3 / 3 | 3 / 3 | 4 / 4 | — |
