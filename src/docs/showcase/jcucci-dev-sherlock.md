@@ -150,6 +150,7 @@ We included two local-source negative-control tasks (`D1`, `D2`) specifically to
 
 Every figure on this page is generated from checked-in, CI-verified harnesses in [`jcucci/dotnet-sherlock-mcp`](https://github.com/jcucci/dotnet-sherlock-mcp):
 
+- Practical operator guide (profiles, handles, projections, pagination): [`src/docs/token-budgeting.md`](../token-budgeting.md)
 - Full technical report: [`src/docs/performance-and-context.md`](../performance-and-context.md)
 - Footprint harness (`--check` enforced on every PR): `dotnet run -c Release --project src/footprint -f net10.0 -- --check`
 - Agent evaluation suite (12 deterministic tasks): `dotnet run -c Release --project src/eval -f net10.0 -- --driver verify`
