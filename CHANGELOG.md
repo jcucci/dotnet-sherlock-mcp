@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-27
+
+Upfront MCP context-footprint reduction (−33.4% `full` / −37.0% `core`), 2.35× faster cold server startup (334 ms → ~142 ms), offline context-footprint & CI budget enforcement, a 12-task end-to-end agent evaluation suite, and comprehensive performance, token-budgeting, and benchmark documentation (#168–#181).
+
+### Performance
+
+- **2.35× faster cold server startup (`334 ms → 142–143 ms`)**: replaced `HostApplicationBuilder`/`ConsoleLogger` and eager reflection scans with direct `StdioServerTransport` + `McpServer.Create`, a lightweight singleton container (`SherlockServiceProvider`), `StderrLoggerFactory`, and lazy tool/resource/prompt wrappers (`ServerPrimitiveCatalog`, `LazyMcpServerTool`, `LazyMcpServerResource`, `LazyMcpServerPrompt`) that defer JSON Schema generation and compaction until `tools/list` or `tools/call`. (#180)
+- **33.4%–37.0% smaller upfront `tools/list` schemas**: added `OutputSchemaCompactor` (stripping nested `required`/container boilerplate, hoisting repeated sub-schemas into compact `$defs`/`$ref` entries, and omitting `outputSchema` on `load_tools`/`invoke_tool`, cutting `outputSchema` by 38.1%, #172) and standardized concise `ParameterDescriptions` + tightened outlier tool descriptions and `ServerInstructions` (−49.5% tool descriptions, −43.1% instructions, #173). Post-trim `full` (`15,869 cl100k` total upfront) is now 15.5% smaller than pre-trim `core` (`18,786`).
+
+### Added
+
+- **Offline context-footprint & payload-efficiency harness (`src/footprint`)**: measures `2025-11-25` (`initialize`) and `2026-07-28` (`server/discover` + caching hints) discovery, per-field `tools/list` tokens (`cl100k_base` & `o200k_base`), per-call payload savings, `structuredContent` wire vs. LLM-context client audit, deterministic multi-step agent workflow comparisons & break-even math, startup latency, and `MetadataLoadContext` isolation, generating checked-in `src/docs/context-footprint.{json,md}`. (#168, #175, #177)
+- **CI context-footprint budget regression guard**: added `src/footprint --check` in `.github/workflows/ci.yml` and `FootprintBudgetTests` enforcing token/byte ceilings with exact per-tool regression deltas. (#178)
+- **End-to-end agent evaluation suite (`src/eval`)**: 12 deterministic .NET tasks across 4 categories comparing Baseline vs. Sherlock (`core`) vs. Sherlock (`full`) with deterministic ground-truth grading, break-even analysis, offline `--driver verify`, and live drivers (`claude`, `anthropic`, `openai`, `gemini`, `agy`). (#169)
+- **Automated footprint + benchmark workflow**: extended `.github/workflows/benchmarks.yml` (`workflow_dispatch`) to pack `Sherlock.MCP.Server`, run BenchmarkDotNet (`DecompilationBenchmarks`, `SourceSlicerBenchmarks`, etc.), generate fresh footprint artifacts, and publish the executive summary to `$GITHUB_STEP_SUMMARY`. (#181)
+
+### Changed
+
+- **Confirmed `full` as default tool profile**: re-evaluation after schema trimming (#176) and 108 live agent runs (#169) confirmed keeping `full` as the zero-config default (higher accuracy, better prompt-cache reuse, and 2 loaded `core` groups already cross `full`), while keeping `--profile core` opt-in and default for the Claude Code plugin.
+
+### Documentation
+
+- Added [`src/docs/performance-and-context.md`](src/docs/performance-and-context.md), [`src/docs/token-budgeting.md`](src/docs/token-budgeting.md), chart-ready showcase datasets under [`src/docs/showcase/`](src/docs/showcase/), and a verified `Why Sherlock?` benchmark section in `README.md`. (#170, #174, #179)
+
 ## [4.0.1] - 2026-12-24
 
 ### Changed
@@ -301,7 +325,8 @@ This is the baseline release for conventional commits adoption. Prior versions w
 
 Versions prior to 2.7.0 were not tracked with conventional commits. This changelog begins with 2.7.0 as the baseline.
 
-[Unreleased]: https://github.com/jcucci/dotnet-sherlock-mcp/compare/v4.0.1...HEAD
+[Unreleased]: https://github.com/jcucci/dotnet-sherlock-mcp/compare/v4.1.0...HEAD
+[4.1.0]: https://github.com/jcucci/dotnet-sherlock-mcp/releases/tag/v4.1.0
 [4.0.1]: https://github.com/jcucci/dotnet-sherlock-mcp/releases/tag/v4.0.1
 [4.0.0]: https://github.com/jcucci/dotnet-sherlock-mcp/releases/tag/v4.0.0
 [3.0.0]: https://github.com/jcucci/dotnet-sherlock-mcp/releases/tag/v3.0.0

@@ -1,6 +1,6 @@
 # Sherlock MCP — Performance, Context Efficiency & Break-Even Report
 
-Every MCP server charges an upfront context-window tax before an agent makes its first tool call. This report puts exact, reproducible numbers on both sides of the ledger for **Sherlock MCP (`v4.0.1`)**:
+Every MCP server charges an upfront context-window tax before an agent makes its first tool call. This report puts exact, reproducible numbers on both sides of the ledger for **Sherlock MCP (`v4.1.0`)**:
 
 - **The Tax** — exact UTF-8 bytes and `cl100k_base` / `o200k_base` tokens for discovery (`initialize`, `prompts/list`, `resources/templates/list`, `tools/list` in `full` vs `core`), per-field `outputSchema` overhead, and on-demand `load_tools` deltas.
 - **The Payoff** — measured per-call payload reductions (`summary` vs `full` projections, single-member source slicing and decompilation, targeted XML docs, assembly handles, API diffs, pagination) and **108 live A/B/C agent evaluation runs** (`gemini-3.5-flash`, 12 deterministic tasks × 3 arms × 3 repetitions).
@@ -27,8 +27,8 @@ All raw machine-readable datasets and companion guides are checked into the repo
 | **Mean cost per task (billed USD)** | $0.0172 | **$0.0118** | **$0.0118** | **31.4% cheaper** end-to-end despite upfront schema tax |
 | **Mean wall-clock latency per task** | 63.2 s | 21.7 s | **21.6 s** | **2.9× faster** (9.25 turns vs 14.28 turns; 3,036 vs 9,619 output tokens) |
 | **Negative control (Category D — local `.cs`)** | **$0.0010** (100%) | $0.0031 (100%) | $0.0034 (100%) | **Plain file reads are 3.1×–3.4× cheaper** when source is on disk |
-| **Runtime latency (`get_type_members`)** | — | 36.3–37.0 µs (cache hit) | 109.5–138.5 µs (warm) | Cold load 3.55–8.17 ms; server startup median **334 ms** |
-| **Install size & safety** | — | **7.64 MB** `.nupkg` | **0** Roslyn refs | `MetadataLoadContext` isolation **PASS** (zero user code executed) |
+| **Runtime latency (`get_type_members`)** | — | 36.3–37.0 µs (cache hit) | 109.5–138.5 µs (warm) | Cold load 3.55–8.17 ms; server startup median **142–143 ms** (−57.5% via `#180`) |
+| **Install size & safety** | — | **7.66 MB** `.nupkg` | **0** Roslyn refs | `MetadataLoadContext` isolation **PASS** (zero user code executed) |
 
 ---
 
@@ -36,7 +36,7 @@ All raw machine-readable datasets and companion guides are checked into the repo
 
 ### 1.1 Protocol Handshake & Discovery Surfaces
 
-Measured live over stdio against `Sherlock.MCP.Server` `4.0.1` on `.NET 10.0.15` using offline `Microsoft.ML.Tokenizers` (`3.0.0`) with both `cl100k_base` and `o200k_base`:
+Measured live over stdio against `Sherlock.MCP.Server` `4.1.0` on `.NET 10.0.15` using offline `Microsoft.ML.Tokenizers` (`3.0.0`) with both `cl100k_base` and `o200k_base` (MCP `2025-11-25` shown below; MCP `2026-07-28` `server/discover` + 1-hour `ttlMs=3600000` caching hints add **+160 `cl100k` / +575 B** [+1.01% of `full` upfront] — see [`context-footprint.md`](context-footprint.md#mcp-2026-07-28-serverdiscover--caching-hints-vs-2025-11-25-initialize)):
 
 | MCP Surface | Count | UTF-8 Bytes | `cl100k_base` | `o200k_base` | Notes |
 |---|---:|---:|---:|---:|---|
@@ -58,7 +58,7 @@ After the initial `#168` audit (commit `c32cb91`), two targeted engineering chan
 - **Description tightening (`#173`)**: trimmed repeated parameter boilerplate and long outlier descriptions across all 42 tools and `ServerInstructions`.
 - **Automated budget guard (`#178`)**: `FootprintBudgetTests` (`dotnet test`) and `src/footprint --check` fail CI if any surface exceeds its ceiling.
 
-| Surface | Pre-Trim (`c32cb91`) `cl100k` | Post-Trim (`4.0.1`) `cl100k` | Reduction | CI Budget Ceiling (`cl100k` / `o200k` / Bytes) |
+| Surface | Pre-Trim (`c32cb91`) `cl100k` | Post-Trim (`4.1.0`) `cl100k` | Reduction | CI Budget Ceiling (`cl100k` / `o200k` / Bytes) |
 |---|---:|---:|---:|---:|
 | `initialize.instructions` | 772 | **439** | **−43.1%** | 500 / 510 / 2,400 B |
 | `tools/list` (`full`, 40 tools) | 22,099 | **14,709** | **−33.4%** | 16,200 / 17,000 / 75,500 B |
@@ -105,30 +105,30 @@ Because each `load_tools` call pays **both** its tool-result response and the su
 
 Measured live over stdio against a fixed 7-assembly corpus (`Sherlock.MCP.Runtime.dll`, `ICSharpCode.Decompiler.dll`, `ModelContextProtocol.Core.dll`, `ModelContextProtocol.dll`, `System.Text.Json.dll`, and the deterministic Roslyn `Acme.Platform` v1/v2 pair).
 
-### 2.1 `summary` vs `full` Projections (69.9%–88.5% Reduction)
+### 2.1 `summary` vs `full` Projections (67.3%–88.5% Reduction)
 
-Most enumerating tools default to `projection='summary'` (returning compact `{ kind, name, signature }` entries) and reserve `projection='full'` for calls that need structured parameters, modifiers, or custom attributes. Across all 9 measured projection scenarios, **`summary` cuts payload tokens by 69.9%–88.5% (`3.3×–8.7×` compression)**:
+Most enumerating tools default to `projection='summary'` (returning compact `{ kind, name, signature }` entries) and reserve `projection='full'` for calls that need structured parameters, modifiers, or custom attributes. Across all 9 measured projection scenarios, **`summary` cuts payload tokens by 67.3%–88.5% (`3.1×–8.7×` compression)**:
 
 | Tool & Scenario | Target | `summary` / Filtered (`cl100k` / `o200k`) | `full` / Broad (`cl100k` / `o200k`) | Savings (`cl100k`) | Compression |
 |---|---|---:|---:|---:|---:|
 | `get_type_members` | `System.Text.Json.JsonSerializer` (`maxItems=50`) | 1,902 / 2,012 | 16,512 / 17,287 | **88.5%** | **8.7×** |
-| `get_types_from_assembly` | `Sherlock.MCP.Runtime.dll` (`maxItems=50`) | 1,350 / 1,401 | 8,235 / 8,427 | **83.6%** | **6.1×** |
+| `get_types_from_assembly` | `Sherlock.MCP.Runtime.dll` (`maxItems=50`) | 1,336 / 1,383 | 8,221 / 8,409 | **83.7%** | **6.2×** |
 | `get_types_from_assembly` | `ICSharpCode.Decompiler.dll` (`maxItems=50`) | 1,355 / 1,410 | 8,094 / 8,263 | **83.3%** | **6.0×** |
 | `search_members` (filtered vs broad) | `System.Text.Json.dll`, `nameContains='Serialize'` | 1,037 / 1,106 | 5,056 / 5,428 | **79.5%** | **4.9×** |
 | `get_type_members` | `CSharpDecompiler` (`maxItems=50`) | 1,229 / 1,225 | 5,196 / 5,273 | **76.3%** | **4.2×** |
 | `find_references_to` | `System.Text.Json.dll` → `JsonSerializerOptions` | 1,392 / 1,446 | 5,659 / 5,986 | **75.4%** | **4.1×** |
 | `get_method_calls` | `MemberAnalysisService.GetMethodsPage` | 255 / 257 | 1,004 / 1,033 | **74.6%** | **3.9×** |
 | `find_implementations_of` | `ICSharpCode.Decompiler.dll` → `IAstVisitor` | 403 / 421 | 1,396 / 1,450 | **71.1%** | **3.5×** |
-| `find_references_to` | `Sherlock.MCP.Runtime.dll` → `RuntimeOptions` | 421 / 437 | 1,397 / 1,460 | **69.9%** | **3.3×** |
+| `find_references_to` | `Sherlock.MCP.Runtime.dll` → `RuntimeOptions` | 405 / 419 | 1,237 / 1,280 | **67.3%** | **3.1×** |
 
-### 2.2 Single-Member Slicing vs Whole-File / Whole-Type Dumps (95.9%–99.4% Reduction)
+### 2.2 Single-Member Slicing vs Whole-File / Whole-Type Dumps (95.5%–99.4% Reduction)
 
 | Tool & Comparison | Target | Targeted Slice (`cl100k` / `o200k`) | Whole File / Type (`cl100k` / `o200k`) | Savings (`cl100k`) | Compression |
 |---|---|---:|---:|---:|---:|
 | `decompile_member` vs `decompile_type` | `CSharpDecompiler.DecompileTypeAsString(FullTypeName)` | 237 / 247 | 36,916 / 37,057 | **99.4%** | **155.8×** |
 | `decompile_member` vs `decompile_type` | `JsonSerializer.Serialize(object, Type, JsonSerializerOptions)` | 696 / 711 | 77,244 / 79,234 | **99.1%** | **111.0×** |
-| `get_member_source` vs whole `.cs` file | `CSharpMemberScanner.Scan` (1,303-line file) | 226 / 232 | 8,736 / 8,727 | **97.4%** | **38.6×** |
-| `get_member_source` vs whole `.cs` file | `MemberAnalysisService.GetMethodsPage` (844-line file) | 316 / 330 | 7,784 / 8,023 | **95.9%** | **24.6×** |
+| `get_member_source` vs whole `.cs` file | `CSharpMemberScanner.Scan` (1,303-line file) | 260 / 264 | 8,736 / 8,727 | **97.0%** | **33.6×** |
+| `get_member_source` vs whole `.cs` file | `MemberAnalysisService.GetMethodsPage` (844-line file) | 347 / 359 | 7,784 / 8,023 | **95.5%** | **22.4×** |
 
 ### 2.3 Targeted XML Docs vs Raw NuGet `.xml` Files (99.9%–100.0% Reduction)
 
@@ -148,6 +148,10 @@ Most enumerating tools default to `projection='summary'` (returning compact `{ k
   - `decompile_type` (`CSharpDecompiler`, `maxLines=80` vs unpaged): **1,041 vs 36,916 `cl100k`** (**97.2%**, `35.5×`).
 - **Assembly handles (`open_assembly` + `asm_…`)**:
   - Representative multi-assembly scope (primary DLL + 3 `additionalAssemblies`): per-call arguments drop from **124 → 26 `cl100k` tokens** (**−79.0%**). Including the one-time `open_assembly` call (111 args + 169 response = 280 `cl100k`), handles **break even at 3 calls** and deliver **33.9% / 56.5% / 67.7% net argument savings** over 5 / 10 / 20 calls.
+- **Deterministic multi-step workflows (`#175`)**:
+  - Across 3 scripted offline workflows (10 total tool calls: breaking upgrade audit, unfamiliar NuGet type/method investigation, and inbound IL caller trace + source slice), cumulative tokens including full upfront discovery are **19,929 (`core`) / 23,762 (`full`) `cl100k`** vs **269,782** naive baseline (**92.6% / 91.2%** net savings; pays back upfront in **1 call** on average — see [`context-footprint.md` §5](context-footprint.md#5-multi-step-agent-workflow-comparisons--break-even-analysis)).
+- **`structuredContent` wire vs. LLM context audit (`#177`)**:
+  - The 22 structured core tools return both `content[0].text` and `structuredContent` per the MCP spec (`2.17×–2.67×` stdio wire bytes without resource links). Spec-compliant hosts (Claude Code, VS Code/Copilot, Cursor, Antigravity) ingest **one** representation into LLM context, so wire duplication does not double-bill prompt tokens (see [`context-footprint.md`](context-footprint.md#major-mcp-client-ingestion-audit-content-vs-structuredcontent--server-decision)).
 
 ---
 
@@ -258,13 +262,13 @@ Measured via `src/benchmarks` (`--job short`) on `.NET 10.0.15` (Linux x64). Cor
 
 ### 4.2 Server Startup, Package Size & `MetadataLoadContext` Isolation
 
-- **Server startup latency (`spawn → initialize`, 5 runs each)**:
-  - `full`: median **333.9 ms** (min 331.0 ms, p95 338.5 ms, max 339.5 ms).
-  - `core`: median **334.6 ms** (min 332.7 ms, p95 334.9 ms, max 335.0 ms).
+- **Server startup latency (`spawn → initialize`, 5 runs each, post-`#180` lazy primitive registration & lightweight DI)**:
+  - `full`: median **143.2 ms** (min 140.8 ms, p95/max 143.6 ms) — **2.35× faster** than pre-`#180` 333.9 ms.
+  - `core`: median **142.3 ms** (min 141.4 ms, p95 145.8 ms, max 146.5 ms) — **2.35× faster** than pre-`#180` 334.6 ms.
 - **Binary & package footprint (post-Roslyn removal `#147`)**:
   - Replaced the 9.8 MB `Microsoft.CodeAnalysis.CSharp` dependency with a zero-dependency C# lexer and declaration scanner (`CSharpMemberScanner`).
-  - Release output (`src/server/bin/Release/net10.0`): 42 DLLs, **9.70 MB** total (`Sherlock.MCP.Server.dll` = 632.0 KB, `Sherlock.MCP.Runtime.dll` = 889.5 KB).
-  - Published NuGet tool package (`Sherlock.MCP.Server.linux-x64.4.0.1.nupkg`): **7.64 MB** (8,006,864 bytes).
+  - Release output (`src/server/bin/Release/net10.0`): 42 DLLs, **9.75 MB** total (`Sherlock.MCP.Server.dll` = 681.5 KB, `Sherlock.MCP.Runtime.dll` = 889.5 KB).
+  - Published NuGet tool package (`Sherlock.MCP.Server.linux-x64.4.1.0.nupkg`): **7.66 MB** (8,035,948 bytes).
   - Roslyn reference check: `roslynReferencedByServer = false`, `roslynReferencedByRuntime = false`.
 - **Execution safety (`MetadataLoadContext` isolation)**:
   - Automated check loads `Acme.Platform.v1.dll` (20 types) through `SharedInspectionContextProvider` and inspects `AppDomain.CurrentDomain.GetAssemblies()`: `loadedIntoAppDomainBefore = false`, `loadedIntoAppDomainAfter = false` → **`PASS`**. No user assembly is ever executed, no module initializers run, and DLL files on disk are never locked.
@@ -295,7 +299,7 @@ Measured via `src/benchmarks` (`--job short`) on `.NET 10.0.15` (Linux x64). Cor
 |---|---|
 | **Baseline Commit SHA** | `d6238b1ad73bc49e2834dd46cf5ec0fca093e9e7` (post-`#168`/`#169`/`#172`/`#173`/`#176`/`#178`) |
 | **Pre-Trim Comparison Commit** | `c32cb91` (original `#168` harness baseline) |
-| **Sherlock Server Version** | `4.0.1` |
+| **Sherlock Server Version** | `4.1.0` (108-run live eval executed on `4.0.1` commit `d6238b1`; identical tool surface & schemas) |
 | **.NET SDK / Runtime / OS** | SDK `11.0.100` (`global.json`), target runtime `.NET 10.0.15` (`net10.0`), Linux x64 (`Omarchy`) |
 | **MCP Protocol Revision** | `2025-11-25` (`initialize`) & `2026-07-28` (`server/discover` + caching hints; `ModelContextProtocol` `2.1.0` GA server) |
 | **Tokenizers** | `cl100k_base` & `o200k_base` via `Microsoft.ML.Tokenizers` `3.0.0` (offline, deterministic) |

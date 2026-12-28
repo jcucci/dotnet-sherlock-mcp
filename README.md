@@ -38,13 +38,19 @@ Every MCP server has an upfront context-window cost. Rather than guessing, Sherl
 | **Mean billed cost / task** | $0.0172 | **$0.0118** | **$0.0118** (`-31.4%`) |
 | **Mean latency / turns** | 63.2 s / 14.3 turns | 21.7 s / 9.8 turns | **21.6 s / 9.3 turns** (**2.9× faster**) |
 
-**Measured per-call payload savings & runtime speed** (`v4.0.1`, `.NET 10.0.15`, Linux x64):
+**Measured per-call payload savings & runtime speed** (`v4.1.0`, `.NET 10.0.15`, Linux x64):
 
-- **`summary` vs `full` projections**: **69.9%–88.5%** fewer `cl100k` tokens (**3.3×–8.7×** compression) across `get_type_members`, `get_types_from_assembly`, `find_references_to`, `find_implementations_of`, and `get_method_calls`.
-- **Single-member slicing**: `get_member_source` saves **95.9%–97.4%** (**24.6×–38.6×**) vs reading full `.cs` files; `decompile_member` saves **99.1%–99.4%** (**111×–156×**) vs `decompile_type`.
-- **Targeted XML docs & API diffs**: `get_xml_docs_for_{type,member}` saves **99.9%–100.0%** (**742×–3,142×**) vs raw NuGet `.xml` files; `compare_api_surface(summary)` saves **87.6%** vs dumping both sides (711 vs 5,742 tokens) while classifying breaking changes.
-- **Fast & isolated**: **36–37 µs** response-cache hits, **109–239 µs** warm metadata queries, **1.70 ms** cross-assembly IL caller scans, **532 µs** cached decompilation (**106×** faster than cold), **7.64 MB** Roslyn-free `.nupkg`, and verified `MetadataLoadContext` isolation (zero user code executed).
+- **`summary` vs `full` projections**: **67.3%–88.5%** fewer `cl100k` tokens (**3.1×–8.7×** compression) across `get_type_members`, `get_types_from_assembly`, `find_references_to`, `find_implementations_of`, and `get_method_calls`.
+- **Single-member slicing**: `get_member_source` saves **95.5%–97.0%** (**22.4×–33.6×**) vs reading full `.cs` files; `decompile_member` saves **99.1%–99.4%** (**111×–156×**) vs `decompile_type`.
+- **Targeted XML docs, API diffs & multi-step workflows**: `get_xml_docs_for_{type,member}` saves **99.9%–100.0%** (**742×–3,142×**) vs raw NuGet `.xml` files; `compare_api_surface(summary)` saves **87.6%** vs dumping both sides (711 vs 5,742 tokens) while classifying breaking changes; across a 10-call 3-workflow scripted session, Sherlock saves **92.6% (`core`) / 91.2% (`full`)** net tokens *including* upfront discovery.
+- **Fast & isolated**: **142–143 ms** cold server startup (`spawn → initialize`, **2.35×** faster after lazy primitive init), **36–37 µs** response-cache hits, **109–239 µs** warm metadata queries, **1.70 ms** cross-assembly IL caller scans, **532 µs** cached decompilation (**106×** faster than cold), **7.66 MB** Roslyn-free `.nupkg`, and verified `MetadataLoadContext` isolation (zero user code executed).
 - **Honest trade-off**: On straightforward local-source reads (Category D negative control), all arms scored 100%, but plain file reads/grep cost **$0.0010** vs **$0.0031–$0.0034** (**3.1×–3.4× cheaper** without MCP schema overhead). Skip Sherlock for trivial edits to local C# files already on disk; reach for it whenever truth lives in compiled NuGet packages, IL call graphs, API diffs, C# 14/15 metadata, or zero-source assemblies.
+
+## What's New in 4.1.0
+
+- **33.4%–37.0% smaller upfront MCP schemas**: `OutputSchemaCompactor` (`$defs`/`$ref` hoisting + boilerplate stripping, omitting `outputSchema` on `load_tools`/`invoke_tool`) and tightened parameter/tool descriptions cut `tools/list` from `22.1k → 14.7k` (`full`) and `17.3k → 10.9k` (`core`) `cl100k` tokens ([#172](https://github.com/jcucci/dotnet-sherlock-mcp/issues/172), [#173](https://github.com/jcucci/dotnet-sherlock-mcp/issues/173)).
+- **2.35× faster cold server startup (`334 ms → 142–143 ms`)**: lightweight DI (`SherlockServiceProvider`) and lazy tool/resource/prompt registration (`ServerPrimitiveCatalog`) defer schema materialization until discovery or invocation ([#180](https://github.com/jcucci/dotnet-sherlock-mcp/issues/180)).
+- **Context-footprint & agent evaluation suites + published guides**: added `src/footprint` (with CI `--check` budget guard, MCP `2026-07-28` / `structuredContent` audit, and multi-step workflow benchmarks), `src/eval` (12-task A/B/C harness), [`src/docs/performance-and-context.md`](src/docs/performance-and-context.md), and [`src/docs/token-budgeting.md`](src/docs/token-budgeting.md) ([#168](https://github.com/jcucci/dotnet-sherlock-mcp/issues/168)–[#181](https://github.com/jcucci/dotnet-sherlock-mcp/issues/181)).
 
 ## What's New in 4.0.0
 
