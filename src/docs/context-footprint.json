@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0.0",
-  "serverVersion": "4.0.1",
+  "serverVersion": "4.1.0",
   "targetFramework": ".NETCoreApp,Version=v10.0",
   "runtimeVersion": ".NET 10.0.15",
   "osPlatform": "Omarchy",
@@ -36,7 +36,7 @@
       },
       "protocolVersion": "2025-11-25",
       "serverName": "Sherlock.MCP.Server",
-      "serverVersion": "4.0.1.0"
+      "serverVersion": "4.1.0.0"
     },
     "promptsList": {
       "utf8Bytes": 1547,
@@ -4489,59 +4489,59 @@
         "target": "Sherlock.MCP.Runtime.dll (maxItems=50)",
         "optimizedLabel": "projection=\u0027summary\u0027",
         "optimized": {
-          "utf8Bytes": 6030,
-          "chars": 6030,
+          "utf8Bytes": 5963,
+          "chars": 5963,
           "lines": 1,
-          "cl100kTokens": 1348,
-          "o200kTokens": 1399
+          "cl100kTokens": 1336,
+          "o200kTokens": 1383
         },
         "optimizedWireResult": {
-          "utf8Bytes": 33936,
-          "chars": 33936,
+          "utf8Bytes": 30352,
+          "chars": 30352,
           "lines": 1,
-          "cl100kTokens": 10387,
-          "o200kTokens": 10689
+          "cl100kTokens": 9463,
+          "o200kTokens": 9657
         },
         "baselineLabel": "projection=\u0027full\u0027",
         "baseline": {
-          "utf8Bytes": 38159,
-          "chars": 38159,
+          "utf8Bytes": 38092,
+          "chars": 38092,
           "lines": 1,
-          "cl100kTokens": 8233,
-          "o200kTokens": 8425
+          "cl100kTokens": 8221,
+          "o200kTokens": 8409
         },
         "baselineWireResult": {
-          "utf8Bytes": 112576,
-          "chars": 112576,
+          "utf8Bytes": 108992,
+          "chars": 108992,
           "lines": 1,
-          "cl100kTokens": 32747,
-          "o200kTokens": 33311
+          "cl100kTokens": 31823,
+          "o200kTokens": 32279
         },
-        "cl100kSavingsPct": 83.6,
-        "o200kSavingsPct": 83.4,
-        "cl100kCompressionRatio": 6.11,
-        "o200kCompressionRatio": 6.02,
+        "cl100kSavingsPct": 83.7,
+        "o200kSavingsPct": 83.6,
+        "cl100kCompressionRatio": 6.15,
+        "o200kCompressionRatio": 6.08,
         "optimizedWireBreakdown": {
           "contentText": {
-            "utf8Bytes": 6030,
-            "chars": 6030,
+            "utf8Bytes": 5963,
+            "chars": 5963,
             "lines": 1,
-            "cl100kTokens": 1348,
-            "o200kTokens": 1399
+            "cl100kTokens": 1336,
+            "o200kTokens": 1383
           },
           "structuredContent": {
-            "utf8Bytes": 6030,
-            "chars": 6030,
+            "utf8Bytes": 5963,
+            "chars": 5963,
             "lines": 1,
-            "cl100kTokens": 1348,
-            "o200kTokens": 1399
+            "cl100kTokens": 1336,
+            "o200kTokens": 1383
           },
           "resourceLinks": {
-            "utf8Bytes": 18675,
-            "chars": 18675,
+            "utf8Bytes": 15225,
+            "chars": 15225,
             "lines": 1,
-            "cl100kTokens": 5745,
-            "o200kTokens": 5945
+            "cl100kTokens": 4845,
+            "o200kTokens": 4945
           },
           "resourceLinkCount": 50,
           "hasStructuredContent": true,
@@ -4553,36 +4553,36 @@
             "o200kTokens": 1946
           },
           "fullWireResult": {
-            "utf8Bytes": 33936,
-            "chars": 33936,
+            "utf8Bytes": 30352,
+            "chars": 30352,
             "lines": 1,
-            "cl100kTokens": 10387,
-            "o200kTokens": 10689
+            "cl100kTokens": 9463,
+            "o200kTokens": 9657
           },
-          "wireToContentTextBytesRatio": 5.63,
-          "wireToContentTextCl100kRatio": 7.71
+          "wireToContentTextBytesRatio": 5.09,
+          "wireToContentTextCl100kRatio": 7.08
         },
         "baselineWireBreakdown": {
           "contentText": {
-            "utf8Bytes": 38159,
-            "chars": 38159,
+            "utf8Bytes": 38092,
+            "chars": 38092,
             "lines": 1,
-            "cl100kTokens": 8233,
-            "o200kTokens": 8425
+            "cl100kTokens": 8221,
+            "o200kTokens": 8409
           },
           "structuredContent": {
-            "utf8Bytes": 38159,
-            "chars": 38159,
+            "utf8Bytes": 38092,
+            "chars": 38092,
             "lines": 1,
-            "cl100kTokens": 8233,
-            "o200kTokens": 8425
+            "cl100kTokens": 8221,
+            "o200kTokens": 8409
           },
           "resourceLinks": {
-            "utf8Bytes": 18675,
-            "chars": 18675,
+            "utf8Bytes": 15225,
+            "chars": 15225,
             "lines": 1,
-            "cl100kTokens": 5745,
-            "o200kTokens": 5945
+            "cl100kTokens": 4845,
+            "o200kTokens": 4945
           },
           "resourceLinkCount": 50,
           "hasStructuredContent": true,
@@ -4594,14 +4594,14 @@
             "o200kTokens": 10516
           },
           "fullWireResult": {
-            "utf8Bytes": 112576,
-            "chars": 112576,
+            "utf8Bytes": 108992,
+            "chars": 108992,
             "lines": 1,
-            "cl100kTokens": 32747,
-            "o200kTokens": 33311
+            "cl100kTokens": 31823,
+            "o200kTokens": 32279
           },
-          "wireToContentTextBytesRatio": 2.95,
-          "wireToContentTextCl100kRatio": 3.98
+          "wireToContentTextBytesRatio": 2.86,
+          "wireToContentTextCl100kRatio": 3.87
         },
         "optimizedToolName": "get_types_from_assembly",
         "baselineToolName": "get_types_from_assembly"
@@ -5350,59 +5350,59 @@
         "target": "Sherlock.MCP.Runtime.dll -\u003E RuntimeOptions (maxItems=50)",
         "optimizedLabel": "projection=\u0027summary\u0027",
         "optimized": {
-          "utf8Bytes": 1876,
-          "chars": 1876,
+          "utf8Bytes": 1809,
+          "chars": 1809,
           "lines": 1,
-          "cl100kTokens": 421,
-          "o200kTokens": 437
+          "cl100kTokens": 405,
+          "o200kTokens": 419
         },
         "optimizedWireResult": {
-          "utf8Bytes": 7112,
-          "chars": 7112,
+          "utf8Bytes": 6564,
+          "chars": 6564,
           "lines": 1,
-          "cl100kTokens": 2140,
-          "o200kTokens": 2196
+          "cl100kTokens": 2000,
+          "o200kTokens": 2040
         },
         "baselineLabel": "projection=\u0027full\u0027",
         "baseline": {
-          "utf8Bytes": 6171,
-          "chars": 6171,
+          "utf8Bytes": 5501,
+          "chars": 5501,
           "lines": 1,
-          "cl100kTokens": 1397,
-          "o200kTokens": 1460
+          "cl100kTokens": 1237,
+          "o200kTokens": 1280
         },
         "baselineWireResult": {
-          "utf8Bytes": 16246,
-          "chars": 16246,
+          "utf8Bytes": 14492,
+          "chars": 14492,
           "lines": 1,
-          "cl100kTokens": 4429,
-          "o200kTokens": 4561
+          "cl100kTokens": 4001,
+          "o200kTokens": 4081
         },
-        "cl100kSavingsPct": 69.9,
-        "o200kSavingsPct": 70.1,
-        "cl100kCompressionRatio": 3.32,
-        "o200kCompressionRatio": 3.34,
+        "cl100kSavingsPct": 67.3,
+        "o200kSavingsPct": 67.3,
+        "cl100kCompressionRatio": 3.05,
+        "o200kCompressionRatio": 3.05,
         "optimizedWireBreakdown": {
           "contentText": {
-            "utf8Bytes": 1876,
-            "chars": 1876,
+            "utf8Bytes": 1809,
+            "chars": 1809,
             "lines": 1,
-            "cl100kTokens": 421,
-            "o200kTokens": 437
+            "cl100kTokens": 405,
+            "o200kTokens": 419
           },
           "structuredContent": {
-            "utf8Bytes": 1876,
-            "chars": 1876,
+            "utf8Bytes": 1809,
+            "chars": 1809,
             "lines": 1,
-            "cl100kTokens": 421,
-            "o200kTokens": 437
+            "cl100kTokens": 405,
+            "o200kTokens": 419
           },
           "resourceLinks": {
-            "utf8Bytes": 2349,
-            "chars": 2349,
+            "utf8Bytes": 1935,
+            "chars": 1935,
             "lines": 1,
-            "cl100kTokens": 709,
-            "o200kTokens": 733
+            "cl100kTokens": 601,
+            "o200kTokens": 613
           },
           "resourceLinkCount": 6,
           "hasStructuredContent": true,
@@ -5414,36 +5414,36 @@
             "o200kTokens": 589
           },
           "fullWireResult": {
-            "utf8Bytes": 7112,
-            "chars": 7112,
+            "utf8Bytes": 6564,
+            "chars": 6564,
             "lines": 1,
-            "cl100kTokens": 2140,
-            "o200kTokens": 2196
+            "cl100kTokens": 2000,
+            "o200kTokens": 2040
           },
-          "wireToContentTextBytesRatio": 3.79,
-          "wireToContentTextCl100kRatio": 5.08
+          "wireToContentTextBytesRatio": 3.63,
+          "wireToContentTextCl100kRatio": 4.94
         },
         "baselineWireBreakdown": {
           "contentText": {
-            "utf8Bytes": 6171,
-            "chars": 6171,
+            "utf8Bytes": 5501,
+            "chars": 5501,
             "lines": 1,
-            "cl100kTokens": 1397,
-            "o200kTokens": 1460
+            "cl100kTokens": 1237,
+            "o200kTokens": 1280
           },
           "structuredContent": {
-            "utf8Bytes": 6171,
-            "chars": 6171,
+            "utf8Bytes": 5501,
+            "chars": 5501,
             "lines": 1,
-            "cl100kTokens": 1397,
-            "o200kTokens": 1460
+            "cl100kTokens": 1237,
+            "o200kTokens": 1280
           },
           "resourceLinks": {
-            "utf8Bytes": 2349,
-            "chars": 2349,
+            "utf8Bytes": 1935,
+            "chars": 1935,
             "lines": 1,
-            "cl100kTokens": 709,
-            "o200kTokens": 733
+            "cl100kTokens": 601,
+            "o200kTokens": 613
           },
           "resourceLinkCount": 6,
           "hasStructuredContent": true,
@@ -5455,14 +5455,14 @@
             "o200kTokens": 908
           },
           "fullWireResult": {
-            "utf8Bytes": 16246,
-            "chars": 16246,
+            "utf8Bytes": 14492,
+            "chars": 14492,
             "lines": 1,
-            "cl100kTokens": 4429,
-            "o200kTokens": 4561
+            "cl100kTokens": 4001,
+            "o200kTokens": 4081
           },
           "wireToContentTextBytesRatio": 2.63,
-          "wireToContentTextCl100kRatio": 3.17
+          "wireToContentTextCl100kRatio": 3.23
         },
         "optimizedToolName": "find_references_to",
         "baselineToolName": "find_references_to"
@@ -5598,18 +5598,18 @@
         "target": "MemberAnalysisService.GetMethodsPage",
         "optimizedLabel": "get_member_source (origin=local)",
         "optimized": {
-          "utf8Bytes": 1301,
-          "chars": 1301,
+          "utf8Bytes": 1370,
+          "chars": 1370,
           "lines": 1,
-          "cl100kTokens": 316,
-          "o200kTokens": 330
+          "cl100kTokens": 347,
+          "o200kTokens": 359
         },
         "optimizedWireResult": {
-          "utf8Bytes": 2987,
-          "chars": 2987,
+          "utf8Bytes": 3135,
+          "chars": 3135,
           "lines": 1,
-          "cl100kTokens": 844,
-          "o200kTokens": 871
+          "cl100kTokens": 913,
+          "o200kTokens": 936
         },
         "baselineLabel": "Full MemberAnalysisService.cs",
         "baseline": {
@@ -5619,25 +5619,25 @@
           "cl100kTokens": 7784,
           "o200kTokens": 8023
         },
-        "cl100kSavingsPct": 95.9,
-        "o200kSavingsPct": 95.9,
-        "cl100kCompressionRatio": 24.63,
-        "o200kCompressionRatio": 24.31,
+        "cl100kSavingsPct": 95.5,
+        "o200kSavingsPct": 95.5,
+        "cl100kCompressionRatio": 22.43,
+        "o200kCompressionRatio": 22.35,
         "notes": "Zero-dependency CSharpMemberScanner slice from 844-line file",
         "optimizedWireBreakdown": {
           "contentText": {
-            "utf8Bytes": 1301,
-            "chars": 1301,
+            "utf8Bytes": 1370,
+            "chars": 1370,
             "lines": 1,
-            "cl100kTokens": 316,
-            "o200kTokens": 330
+            "cl100kTokens": 347,
+            "o200kTokens": 359
           },
           "structuredContent": {
-            "utf8Bytes": 1301,
-            "chars": 1301,
+            "utf8Bytes": 1370,
+            "chars": 1370,
             "lines": 1,
-            "cl100kTokens": 316,
-            "o200kTokens": 330
+            "cl100kTokens": 347,
+            "o200kTokens": 359
           },
           "resourceLinks": {
             "utf8Bytes": 0,
@@ -5649,21 +5649,21 @@
           "resourceLinkCount": 0,
           "hasStructuredContent": true,
           "escapingAndWrapperOverhead": {
-            "utf8Bytes": 385,
-            "chars": 385,
+            "utf8Bytes": 395,
+            "chars": 395,
             "lines": -1,
-            "cl100kTokens": 212,
-            "o200kTokens": 211
+            "cl100kTokens": 219,
+            "o200kTokens": 218
           },
           "fullWireResult": {
-            "utf8Bytes": 2987,
-            "chars": 2987,
+            "utf8Bytes": 3135,
+            "chars": 3135,
             "lines": 1,
-            "cl100kTokens": 844,
-            "o200kTokens": 871
+            "cl100kTokens": 913,
+            "o200kTokens": 936
           },
-          "wireToContentTextBytesRatio": 2.3,
-          "wireToContentTextCl100kRatio": 2.67
+          "wireToContentTextBytesRatio": 2.29,
+          "wireToContentTextCl100kRatio": 2.63
         },
         "optimizedToolName": "get_member_source"
       },
@@ -5673,18 +5673,18 @@
         "target": "CSharpMemberScanner.Scan",
         "optimizedLabel": "get_member_source (origin=local)",
         "optimized": {
-          "utf8Bytes": 819,
-          "chars": 819,
+          "utf8Bytes": 897,
+          "chars": 897,
           "lines": 1,
-          "cl100kTokens": 226,
-          "o200kTokens": 232
+          "cl100kTokens": 260,
+          "o200kTokens": 264
         },
         "optimizedWireResult": {
-          "utf8Bytes": 2022,
-          "chars": 2022,
+          "utf8Bytes": 2188,
+          "chars": 2188,
           "lines": 1,
-          "cl100kTokens": 663,
-          "o200kTokens": 674
+          "cl100kTokens": 738,
+          "o200kTokens": 745
         },
         "baselineLabel": "Full CSharpMemberScanner.cs",
         "baseline": {
@@ -5694,25 +5694,25 @@
           "cl100kTokens": 8736,
           "o200kTokens": 8727
         },
-        "cl100kSavingsPct": 97.4,
-        "o200kSavingsPct": 97.3,
-        "cl100kCompressionRatio": 38.65,
-        "o200kCompressionRatio": 37.62,
+        "cl100kSavingsPct": 97,
+        "o200kSavingsPct": 97,
+        "cl100kCompressionRatio": 33.6,
+        "o200kCompressionRatio": 33.06,
         "notes": "Zero-dependency CSharpMemberScanner slice from 1304-line file",
         "optimizedWireBreakdown": {
           "contentText": {
-            "utf8Bytes": 819,
-            "chars": 819,
+            "utf8Bytes": 897,
+            "chars": 897,
             "lines": 1,
-            "cl100kTokens": 226,
-            "o200kTokens": 232
+            "cl100kTokens": 260,
+            "o200kTokens": 264
           },
           "structuredContent": {
-            "utf8Bytes": 819,
-            "chars": 819,
+            "utf8Bytes": 897,
+            "chars": 897,
             "lines": 1,
-            "cl100kTokens": 226,
-            "o200kTokens": 232
+            "cl100kTokens": 260,
+            "o200kTokens": 264
           },
           "resourceLinks": {
             "utf8Bytes": 0,
@@ -5724,21 +5724,21 @@
           "resourceLinkCount": 0,
           "hasStructuredContent": true,
           "escapingAndWrapperOverhead": {
-            "utf8Bytes": 384,
-            "chars": 384,
+            "utf8Bytes": 394,
+            "chars": 394,
             "lines": -1,
-            "cl100kTokens": 211,
-            "o200kTokens": 210
+            "cl100kTokens": 218,
+            "o200kTokens": 217
           },
           "fullWireResult": {
-            "utf8Bytes": 2022,
-            "chars": 2022,
+            "utf8Bytes": 2188,
+            "chars": 2188,
             "lines": 1,
-            "cl100kTokens": 663,
-            "o200kTokens": 674
+            "cl100kTokens": 738,
+            "o200kTokens": 745
           },
-          "wireToContentTextBytesRatio": 2.47,
-          "wireToContentTextCl100kRatio": 2.93
+          "wireToContentTextBytesRatio": 2.44,
+          "wireToContentTextCl100kRatio": 2.84
         },
         "optimizedToolName": "get_member_source"
       },
@@ -6216,7 +6216,7 @@
       }
     ],
     "handleSavings": {
-      "sampleHandle": "asm_18f223678bfa",
+      "sampleHandle": "asm_18576c231486",
       "sampleAssemblyPath": "/workspace/contoso-platform/src/Contoso.Orders.Api/bin/Release/net10.0/Contoso.Orders.Api.dll",
       "additionalAssemblyCount": 3,
       "openAssemblyCallArguments": {
@@ -6230,8 +6230,8 @@
         "utf8Bytes": 645,
         "chars": 645,
         "lines": 1,
-        "cl100kTokens": 169,
-        "o200kTokens": 181
+        "cl100kTokens": 168,
+        "o200kTokens": 180
       },
       "perCallRawPathArguments": {
         "utf8Bytes": 531,
@@ -6244,8 +6244,8 @@
         "utf8Bytes": 97,
         "chars": 97,
         "lines": 1,
-        "cl100kTokens": 26,
-        "o200kTokens": 28
+        "cl100kTokens": 25,
+        "o200kTokens": 27
       },
       "breakEvenCallsCl100k": 3,
       "breakEvenCallsO200k": 3,
@@ -6263,20 +6263,20 @@
             "utf8Bytes": 485,
             "chars": 485,
             "lines": 5,
-            "cl100kTokens": 130,
-            "o200kTokens": 140
+            "cl100kTokens": 125,
+            "o200kTokens": 135
           },
           "handleCumulativeIncludingOpenResponse": {
             "utf8Bytes": 1601,
             "chars": 1601,
             "lines": 7,
-            "cl100kTokens": 410,
-            "o200kTokens": 444
+            "cl100kTokens": 404,
+            "o200kTokens": 438
           },
-          "argumentOnlyCl100kSavingsPct": 79,
-          "argumentOnlyO200kSavingsPct": 79.7,
-          "netIncludingOpenCl100kSavingsPct": 33.9,
-          "netIncludingOpenO200kSavingsPct": 35.7
+          "argumentOnlyCl100kSavingsPct": 79.8,
+          "argumentOnlyO200kSavingsPct": 80.4,
+          "netIncludingOpenCl100kSavingsPct": 34.8,
+          "netIncludingOpenO200kSavingsPct": 36.5
         },
         {
           "callCount": 10,
@@ -6291,20 +6291,20 @@
             "utf8Bytes": 970,
             "chars": 970,
             "lines": 10,
-            "cl100kTokens": 260,
-            "o200kTokens": 280
+            "cl100kTokens": 250,
+            "o200kTokens": 270
           },
           "handleCumulativeIncludingOpenResponse": {
             "utf8Bytes": 2086,
             "chars": 2086,
             "lines": 12,
-            "cl100kTokens": 540,
-            "o200kTokens": 584
+            "cl100kTokens": 529,
+            "o200kTokens": 573
           },
-          "argumentOnlyCl100kSavingsPct": 79,
-          "argumentOnlyO200kSavingsPct": 79.7,
-          "netIncludingOpenCl100kSavingsPct": 56.5,
-          "netIncludingOpenO200kSavingsPct": 57.7
+          "argumentOnlyCl100kSavingsPct": 79.8,
+          "argumentOnlyO200kSavingsPct": 80.4,
+          "netIncludingOpenCl100kSavingsPct": 57.3,
+          "netIncludingOpenO200kSavingsPct": 58.5
         },
         {
           "callCount": 20,
@@ -6319,20 +6319,20 @@
             "utf8Bytes": 1940,
             "chars": 1940,
             "lines": 20,
-            "cl100kTokens": 520,
-            "o200kTokens": 560
+            "cl100kTokens": 500,
+            "o200kTokens": 540
           },
           "handleCumulativeIncludingOpenResponse": {
             "utf8Bytes": 3056,
             "chars": 3056,
             "lines": 22,
-            "cl100kTokens": 800,
-            "o200kTokens": 864
+            "cl100kTokens": 779,
+            "o200kTokens": 843
           },
-          "argumentOnlyCl100kSavingsPct": 79,
-          "argumentOnlyO200kSavingsPct": 79.7,
-          "netIncludingOpenCl100kSavingsPct": 67.7,
-          "netIncludingOpenO200kSavingsPct": 68.7
+          "argumentOnlyCl100kSavingsPct": 79.8,
+          "argumentOnlyO200kSavingsPct": 80.4,
+          "netIncludingOpenCl100kSavingsPct": 68.6,
+          "netIncludingOpenO200kSavingsPct": 69.5
         }
       ],
       "openAssemblyWireBreakdown": {
@@ -6340,15 +6340,15 @@
           "utf8Bytes": 645,
           "chars": 645,
           "lines": 1,
-          "cl100kTokens": 169,
-          "o200kTokens": 181
+          "cl100kTokens": 168,
+          "o200kTokens": 180
         },
         "structuredContent": {
           "utf8Bytes": 645,
           "chars": 645,
           "lines": 1,
-          "cl100kTokens": 169,
-          "o200kTokens": 181
+          "cl100kTokens": 168,
+          "o200kTokens": 180
         },
         "resourceLinks": {
           "utf8Bytes": 0,
@@ -6370,8 +6370,8 @@
           "utf8Bytes": 1540,
           "chars": 1540,
           "lines": 1,
-          "cl100kTokens": 461,
-          "o200kTokens": 490
+          "cl100kTokens": 459,
+          "o200kTokens": 488
         },
         "wireToContentTextBytesRatio": 2.39,
         "wireToContentTextCl100kRatio": 2.73
@@ -6880,16 +6880,16 @@
       "unstructuredCalls": 3,
       "structuredNoLinksMinBytesRatio": 2.17,
       "structuredNoLinksMaxBytesRatio": 2.67,
-      "structuredNoLinksMedianBytesRatio": 2.45,
+      "structuredNoLinksMedianBytesRatio": 2.44,
       "structuredNoLinksMinCl100kRatio": 2.37,
       "structuredNoLinksMaxCl100kRatio": 3.57,
       "structuredNoLinksMedianCl100kRatio": 3.15,
       "structuredWithLinksMinBytesRatio": 2.31,
-      "structuredWithLinksMaxBytesRatio": 5.63,
-      "structuredWithLinksMedianBytesRatio": 3.01,
+      "structuredWithLinksMaxBytesRatio": 5.1,
+      "structuredWithLinksMedianBytesRatio": 2.99,
       "structuredWithLinksMinCl100kRatio": 2.86,
-      "structuredWithLinksMaxCl100kRatio": 7.71,
-      "structuredWithLinksMedianCl100kRatio": 4.05,
+      "structuredWithLinksMaxCl100kRatio": 7.12,
+      "structuredWithLinksMedianCl100kRatio": 4.03,
       "unstructuredMaxBytesRatio": 1.1,
       "unstructuredMaxCl100kRatio": 1.29,
       "serverSideRecommendation": "Keep StructuredOutput.Apply unchanged (populate both content[0].text and structuredContent on all 22 structured core tools); no server config flag warranted.",
@@ -6897,7 +6897,7 @@
         "MCP specification compliance: tools declaring outputSchema MUST populate structuredContent on non-error results and SHOULD also include the serialized JSON in a TextContent block for backwards compatibility.",
         "Cross-client safety: omitting content[0].text breaks Cursor and older Claude/Antigravity paths (LLM receives an empty result), while omitting structuredContent breaks strict outputSchema validators and VS Code/MCP SDK clients.",
         "No LLM context-window double billing on spec-compliant hosts: clients consume one representation (content or structuredContent) for the model prompt; the 2.17x-2.67x byte (2.37x-3.57x cl100k due to JSON string quote escaping in content[0].text) multiplier on structured tools without resource links is a local stdio wire/logging artifact, not double prompt context.",
-        "Resource links dominate wire expansion on list/search tools: get_types_from_assembly, search_members, find_implementations_of, and find_references_to emit one resource_link block per result type, pushing wire/text ratios to 2.86x-7.71x in cl100k tokens (larger than structuredContent itself on large pages).",
+        "Resource links dominate wire expansion on list/search tools: get_types_from_assembly, search_members, find_implementations_of, and find_references_to emit one resource_link block per result type, pushing wire/text ratios to 2.86x-7.12x in cl100k tokens (larger than structuredContent itself on large pages).",
         "Do not add a non-standard opt-out flag (e.g. SHERLOCK_STRUCTURED_OUTPUT=off): disabling structuredContent would also require dynamically stripping outputSchema from tools/list, multiplying the profile matrix (full/core x structured/unstructured) with no context-window savings on compliant hosts. Revisit only if a major host demonstrably double-injects both fields into LLM context."
       ],
       "clientAudit": [
@@ -6938,25 +6938,25 @@
           "variant": "projection=\u0027summary\u0027",
           "breakdown": {
             "contentText": {
-              "utf8Bytes": 6030,
-              "chars": 6030,
+              "utf8Bytes": 5963,
+              "chars": 5963,
               "lines": 1,
-              "cl100kTokens": 1348,
-              "o200kTokens": 1399
+              "cl100kTokens": 1336,
+              "o200kTokens": 1383
             },
             "structuredContent": {
-              "utf8Bytes": 6030,
-              "chars": 6030,
+              "utf8Bytes": 5963,
+              "chars": 5963,
               "lines": 1,
-              "cl100kTokens": 1348,
-              "o200kTokens": 1399
+              "cl100kTokens": 1336,
+              "o200kTokens": 1383
             },
             "resourceLinks": {
-              "utf8Bytes": 18675,
-              "chars": 18675,
+              "utf8Bytes": 15225,
+              "chars": 15225,
               "lines": 1,
-              "cl100kTokens": 5745,
-              "o200kTokens": 5945
+              "cl100kTokens": 4845,
+              "o200kTokens": 4945
             },
             "resourceLinkCount": 50,
             "hasStructuredContent": true,
@@ -6968,14 +6968,14 @@
               "o200kTokens": 1946
             },
             "fullWireResult": {
-              "utf8Bytes": 33936,
-              "chars": 33936,
+              "utf8Bytes": 30352,
+              "chars": 30352,
               "lines": 1,
-              "cl100kTokens": 10387,
-              "o200kTokens": 10689
+              "cl100kTokens": 9463,
+              "o200kTokens": 9657
             },
-            "wireToContentTextBytesRatio": 5.63,
-            "wireToContentTextCl100kRatio": 7.71
+            "wireToContentTextBytesRatio": 5.09,
+            "wireToContentTextCl100kRatio": 7.08
           }
         },
         {
@@ -6985,25 +6985,25 @@
           "variant": "projection=\u0027full\u0027",
           "breakdown": {
             "contentText": {
-              "utf8Bytes": 38159,
-              "chars": 38159,
+              "utf8Bytes": 38092,
+              "chars": 38092,
               "lines": 1,
-              "cl100kTokens": 8233,
-              "o200kTokens": 8425
+              "cl100kTokens": 8221,
+              "o200kTokens": 8409
             },
             "structuredContent": {
-              "utf8Bytes": 38159,
-              "chars": 38159,
+              "utf8Bytes": 38092,
+              "chars": 38092,
               "lines": 1,
-              "cl100kTokens": 8233,
-              "o200kTokens": 8425
+              "cl100kTokens": 8221,
+              "o200kTokens": 8409
             },
             "resourceLinks": {
-              "utf8Bytes": 18675,
-              "chars": 18675,
+              "utf8Bytes": 15225,
+              "chars": 15225,
               "lines": 1,
-              "cl100kTokens": 5745,
-              "o200kTokens": 5945
+              "cl100kTokens": 4845,
+              "o200kTokens": 4945
             },
             "resourceLinkCount": 50,
             "hasStructuredContent": true,
@@ -7015,14 +7015,14 @@
               "o200kTokens": 10516
             },
             "fullWireResult": {
-              "utf8Bytes": 112576,
-              "chars": 112576,
+              "utf8Bytes": 108992,
+              "chars": 108992,
               "lines": 1,
-              "cl100kTokens": 32747,
-              "o200kTokens": 33311
+              "cl100kTokens": 31823,
+              "o200kTokens": 32279
             },
-            "wireToContentTextBytesRatio": 2.95,
-            "wireToContentTextCl100kRatio": 3.98
+            "wireToContentTextBytesRatio": 2.86,
+            "wireToContentTextCl100kRatio": 3.87
           }
         },
         {
@@ -7596,25 +7596,25 @@
           "variant": "projection=\u0027summary\u0027",
           "breakdown": {
             "contentText": {
-              "utf8Bytes": 1876,
-              "chars": 1876,
+              "utf8Bytes": 1809,
+              "chars": 1809,
               "lines": 1,
-              "cl100kTokens": 421,
-              "o200kTokens": 437
+              "cl100kTokens": 405,
+              "o200kTokens": 419
             },
             "structuredContent": {
-              "utf8Bytes": 1876,
-              "chars": 1876,
+              "utf8Bytes": 1809,
+              "chars": 1809,
               "lines": 1,
-              "cl100kTokens": 421,
-              "o200kTokens": 437
+              "cl100kTokens": 405,
+              "o200kTokens": 419
             },
             "resourceLinks": {
-              "utf8Bytes": 2349,
-              "chars": 2349,
+              "utf8Bytes": 1935,
+              "chars": 1935,
               "lines": 1,
-              "cl100kTokens": 709,
-              "o200kTokens": 733
+              "cl100kTokens": 601,
+              "o200kTokens": 613
             },
             "resourceLinkCount": 6,
             "hasStructuredContent": true,
@@ -7626,14 +7626,14 @@
               "o200kTokens": 589
             },
             "fullWireResult": {
-              "utf8Bytes": 7112,
-              "chars": 7112,
+              "utf8Bytes": 6564,
+              "chars": 6564,
               "lines": 1,
-              "cl100kTokens": 2140,
-              "o200kTokens": 2196
+              "cl100kTokens": 2000,
+              "o200kTokens": 2040
             },
-            "wireToContentTextBytesRatio": 3.79,
-            "wireToContentTextCl100kRatio": 5.08
+            "wireToContentTextBytesRatio": 3.63,
+            "wireToContentTextCl100kRatio": 4.94
           }
         },
         {
@@ -7643,25 +7643,25 @@
           "variant": "projection=\u0027full\u0027",
           "breakdown": {
             "contentText": {
-              "utf8Bytes": 6171,
-              "chars": 6171,
+              "utf8Bytes": 5501,
+              "chars": 5501,
               "lines": 1,
-              "cl100kTokens": 1397,
-              "o200kTokens": 1460
+              "cl100kTokens": 1237,
+              "o200kTokens": 1280
             },
             "structuredContent": {
-              "utf8Bytes": 6171,
-              "chars": 6171,
+              "utf8Bytes": 5501,
+              "chars": 5501,
               "lines": 1,
-              "cl100kTokens": 1397,
-              "o200kTokens": 1460
+              "cl100kTokens": 1237,
+              "o200kTokens": 1280
             },
             "resourceLinks": {
-              "utf8Bytes": 2349,
-              "chars": 2349,
+              "utf8Bytes": 1935,
+              "chars": 1935,
               "lines": 1,
-              "cl100kTokens": 709,
-              "o200kTokens": 733
+              "cl100kTokens": 601,
+              "o200kTokens": 613
             },
             "resourceLinkCount": 6,
             "hasStructuredContent": true,
@@ -7673,14 +7673,14 @@
               "o200kTokens": 908
             },
             "fullWireResult": {
-              "utf8Bytes": 16246,
-              "chars": 16246,
+              "utf8Bytes": 14492,
+              "chars": 14492,
               "lines": 1,
-              "cl100kTokens": 4429,
-              "o200kTokens": 4561
+              "cl100kTokens": 4001,
+              "o200kTokens": 4081
             },
             "wireToContentTextBytesRatio": 2.63,
-            "wireToContentTextCl100kRatio": 3.17
+            "wireToContentTextCl100kRatio": 3.23
           }
         },
         {
@@ -7784,18 +7784,18 @@
           "variant": "get_member_source (origin=local)",
           "breakdown": {
             "contentText": {
-              "utf8Bytes": 1301,
-              "chars": 1301,
+              "utf8Bytes": 1370,
+              "chars": 1370,
               "lines": 1,
-              "cl100kTokens": 316,
-              "o200kTokens": 330
+              "cl100kTokens": 347,
+              "o200kTokens": 359
             },
             "structuredContent": {
-              "utf8Bytes": 1301,
-              "chars": 1301,
+              "utf8Bytes": 1370,
+              "chars": 1370,
               "lines": 1,
-              "cl100kTokens": 316,
-              "o200kTokens": 330
+              "cl100kTokens": 347,
+              "o200kTokens": 359
             },
             "resourceLinks": {
               "utf8Bytes": 0,
@@ -7807,21 +7807,21 @@
             "resourceLinkCount": 0,
             "hasStructuredContent": true,
             "escapingAndWrapperOverhead": {
-              "utf8Bytes": 385,
-              "chars": 385,
+              "utf8Bytes": 395,
+              "chars": 395,
               "lines": -1,
-              "cl100kTokens": 212,
-              "o200kTokens": 211
+              "cl100kTokens": 219,
+              "o200kTokens": 218
             },
             "fullWireResult": {
-              "utf8Bytes": 2987,
-              "chars": 2987,
+              "utf8Bytes": 3135,
+              "chars": 3135,
               "lines": 1,
-              "cl100kTokens": 844,
-              "o200kTokens": 871
+              "cl100kTokens": 913,
+              "o200kTokens": 936
             },
-            "wireToContentTextBytesRatio": 2.3,
-            "wireToContentTextCl100kRatio": 2.67
+            "wireToContentTextBytesRatio": 2.29,
+            "wireToContentTextCl100kRatio": 2.63
           }
         },
         {
@@ -7831,18 +7831,18 @@
           "variant": "get_member_source (origin=local)",
           "breakdown": {
             "contentText": {
-              "utf8Bytes": 819,
-              "chars": 819,
+              "utf8Bytes": 897,
+              "chars": 897,
               "lines": 1,
-              "cl100kTokens": 226,
-              "o200kTokens": 232
+              "cl100kTokens": 260,
+              "o200kTokens": 264
             },
             "structuredContent": {
-              "utf8Bytes": 819,
-              "chars": 819,
+              "utf8Bytes": 897,
+              "chars": 897,
               "lines": 1,
-              "cl100kTokens": 226,
-              "o200kTokens": 232
+              "cl100kTokens": 260,
+              "o200kTokens": 264
             },
             "resourceLinks": {
               "utf8Bytes": 0,
@@ -7854,21 +7854,21 @@
             "resourceLinkCount": 0,
             "hasStructuredContent": true,
             "escapingAndWrapperOverhead": {
-              "utf8Bytes": 384,
-              "chars": 384,
+              "utf8Bytes": 394,
+              "chars": 394,
               "lines": -1,
-              "cl100kTokens": 211,
-              "o200kTokens": 210
+              "cl100kTokens": 218,
+              "o200kTokens": 217
             },
             "fullWireResult": {
-              "utf8Bytes": 2022,
-              "chars": 2022,
+              "utf8Bytes": 2188,
+              "chars": 2188,
               "lines": 1,
-              "cl100kTokens": 663,
-              "o200kTokens": 674
+              "cl100kTokens": 738,
+              "o200kTokens": 745
             },
-            "wireToContentTextBytesRatio": 2.47,
-            "wireToContentTextCl100kRatio": 2.93
+            "wireToContentTextBytesRatio": 2.44,
+            "wireToContentTextCl100kRatio": 2.84
           }
         },
         {
@@ -8210,15 +8210,15 @@
               "utf8Bytes": 645,
               "chars": 645,
               "lines": 1,
-              "cl100kTokens": 169,
-              "o200kTokens": 181
+              "cl100kTokens": 168,
+              "o200kTokens": 180
             },
             "structuredContent": {
               "utf8Bytes": 645,
               "chars": 645,
               "lines": 1,
-              "cl100kTokens": 169,
-              "o200kTokens": 181
+              "cl100kTokens": 168,
+              "o200kTokens": 180
             },
             "resourceLinks": {
               "utf8Bytes": 0,
@@ -8240,8 +8240,8 @@
               "utf8Bytes": 1540,
               "chars": 1540,
               "lines": 1,
-              "cl100kTokens": 461,
-              "o200kTokens": 490
+              "cl100kTokens": 459,
+              "o200kTokens": 488
             },
             "wireToContentTextBytesRatio": 2.39,
             "wireToContentTextCl100kRatio": 2.73
@@ -8583,31 +8583,31 @@
     "fullProfileStartup": {
       "profile": "full",
       "runs": 5,
-      "minMs": 141.3,
-      "medianMs": 141.8,
-      "p95Ms": 144.2,
-      "maxMs": 144.3,
+      "minMs": 140.8,
+      "medianMs": 143.2,
+      "p95Ms": 143.6,
+      "maxMs": 143.6,
       "samplesMs": [
-        141.8,
-        144.3,
-        143.7,
-        141.3,
-        141.3
+        143.6,
+        142.4,
+        143.5,
+        143.2,
+        140.8
       ]
     },
     "coreProfileStartup": {
       "profile": "core",
       "runs": 5,
-      "minMs": 140.7,
-      "medianMs": 141.9,
-      "p95Ms": 142.2,
-      "maxMs": 142.2,
+      "minMs": 141.4,
+      "medianMs": 142.3,
+      "p95Ms": 145.8,
+      "maxMs": 146.5,
       "samplesMs": [
-        140.7,
-        141.9,
-        142.1,
-        142.2,
-        141.9
+        141.7,
+        141.4,
+        142.3,
+        146.5,
+        143
       ]
     },
     "binaryFootprint": {
@@ -8616,8 +8616,8 @@
       "serverDllBytes": 697856,
       "runtimeDllBytes": 910848,
       "totalOutputDllBytes": 10224112,
-      "nupkgBytes": 8006864,
-      "nupkgFileName": "Sherlock.MCP.Server.linux-x64.4.0.1.nupkg",
+      "nupkgBytes": 8035948,
+      "nupkgFileName": "Sherlock.MCP.Server.linux-x64.4.1.0.nupkg",
       "roslynReferencedByServer": false,
       "roslynReferencedByRuntime": false,
       "notes": "Post-#147 zero-dependency CSharpMemberScanner: neither Sherlock.MCP.Server nor Sherlock.MCP.Runtime references Microsoft.CodeAnalysis (Roslyn)."
@@ -9964,60 +9964,60 @@
             "o200kTokens": 101
           },
           "callsResponses": {
-            "utf8Bytes": 16148,
-            "chars": 16148,
+            "utf8Bytes": 16305,
+            "chars": 16305,
             "lines": 3,
-            "cl100kTokens": 3646,
-            "o200kTokens": 3752
+            "cl100kTokens": 3697,
+            "o200kTokens": 3799
           },
           "callsTotal": {
-            "utf8Bytes": 16546,
-            "chars": 16546,
+            "utf8Bytes": 16703,
+            "chars": 16703,
             "lines": 6,
-            "cl100kTokens": 3745,
-            "o200kTokens": 3853
+            "cl100kTokens": 3796,
+            "o200kTokens": 3900
           },
           "cumulativeIncludingToolsList": {
-            "utf8Bytes": 66515,
-            "chars": 66515,
+            "utf8Bytes": 66672,
+            "chars": 66672,
             "lines": 7,
-            "cl100kTokens": 14621,
-            "o200kTokens": 15334
+            "cl100kTokens": 14672,
+            "o200kTokens": 15381
           },
           "cumulativeIncludingUpfront": {
-            "utf8Bytes": 71616,
-            "chars": 71616,
+            "utf8Bytes": 71773,
+            "chars": 71773,
             "lines": 10,
-            "cl100kTokens": 15781,
-            "o200kTokens": 16518
+            "cl100kTokens": 15832,
+            "o200kTokens": 16565
           },
           "callsOnlySavingsVsBaseline": {
-            "utf8Bytes": 273767,
-            "chars": 273767,
+            "utf8Bytes": 273610,
+            "chars": 273610,
             "lines": 6948,
-            "cl100kTokens": 52015,
-            "o200kTokens": 53639
+            "cl100kTokens": 51964,
+            "o200kTokens": 53592
           },
           "netSavingsIncludingToolsList": {
-            "utf8Bytes": 223798,
-            "chars": 223798,
+            "utf8Bytes": 223641,
+            "chars": 223641,
             "lines": 6947,
-            "cl100kTokens": 41139,
-            "o200kTokens": 42158
+            "cl100kTokens": 41088,
+            "o200kTokens": 42111
           },
           "netSavingsIncludingUpfront": {
-            "utf8Bytes": 218697,
-            "chars": 218697,
+            "utf8Bytes": 218540,
+            "chars": 218540,
             "lines": 6944,
-            "cl100kTokens": 39979,
-            "o200kTokens": 40974
+            "cl100kTokens": 39928,
+            "o200kTokens": 40927
           },
-          "callsOnlyCl100kSavingsPct": 93.3,
-          "callsOnlyO200kSavingsPct": 93.3,
-          "netIncludingToolsListCl100kSavingsPct": 73.8,
-          "netIncludingToolsListO200kSavingsPct": 73.3,
-          "netIncludingUpfrontCl100kSavingsPct": 71.7,
-          "netIncludingUpfrontO200kSavingsPct": 71.3,
+          "callsOnlyCl100kSavingsPct": 93.2,
+          "callsOnlyO200kSavingsPct": 93.2,
+          "netIncludingToolsListCl100kSavingsPct": 73.7,
+          "netIncludingToolsListO200kSavingsPct": 73.2,
+          "netIncludingUpfrontCl100kSavingsPct": 71.6,
+          "netIncludingUpfrontO200kSavingsPct": 71.2,
           "breaksEvenVsToolsListInSingleRunCl100k": true,
           "breaksEvenVsUpfrontInSingleRunCl100k": true,
           "breaksEvenVsToolsListInSingleRunO200k": true,
@@ -10078,29 +10078,29 @@
                 "utf8Bytes": 14407,
                 "chars": 14407,
                 "lines": 1,
-                "cl100kTokens": 3149,
-                "o200kTokens": 3255
+                "cl100kTokens": 3148,
+                "o200kTokens": 3252
               },
               "stepTotal": {
                 "utf8Bytes": 14576,
                 "chars": 14576,
                 "lines": 2,
-                "cl100kTokens": 3191,
-                "o200kTokens": 3298
+                "cl100kTokens": 3190,
+                "o200kTokens": 3295
               },
               "cumulativeCallsTotal": {
                 "utf8Bytes": 14950,
                 "chars": 14950,
                 "lines": 4,
-                "cl100kTokens": 3298,
-                "o200kTokens": 3406
+                "cl100kTokens": 3297,
+                "o200kTokens": 3403
               },
               "cumulativeIncludingUpfront": {
                 "utf8Bytes": 70020,
                 "chars": 70020,
                 "lines": 8,
-                "cl100kTokens": 15334,
-                "o200kTokens": 16071
+                "cl100kTokens": 15333,
+                "o200kTokens": 16068
               }
             },
             {
@@ -10115,32 +10115,32 @@
                 "o200kTokens": 35
               },
               "response": {
-                "utf8Bytes": 1453,
-                "chars": 1453,
+                "utf8Bytes": 1610,
+                "chars": 1610,
                 "lines": 1,
-                "cl100kTokens": 412,
-                "o200kTokens": 412
+                "cl100kTokens": 464,
+                "o200kTokens": 462
               },
               "stepTotal": {
-                "utf8Bytes": 1596,
-                "chars": 1596,
+                "utf8Bytes": 1753,
+                "chars": 1753,
                 "lines": 2,
-                "cl100kTokens": 447,
-                "o200kTokens": 447
+                "cl100kTokens": 499,
+                "o200kTokens": 497
               },
               "cumulativeCallsTotal": {
-                "utf8Bytes": 16546,
-                "chars": 16546,
+                "utf8Bytes": 16703,
+                "chars": 16703,
                 "lines": 6,
-                "cl100kTokens": 3745,
-                "o200kTokens": 3853
+                "cl100kTokens": 3796,
+                "o200kTokens": 3900
               },
               "cumulativeIncludingUpfront": {
-                "utf8Bytes": 71616,
-                "chars": 71616,
+                "utf8Bytes": 71773,
+                "chars": 71773,
                 "lines": 10,
-                "cl100kTokens": 15781,
-                "o200kTokens": 16518
+                "cl100kTokens": 15832,
+                "o200kTokens": 16565
               }
             }
           ]
@@ -10170,60 +10170,60 @@
             "o200kTokens": 101
           },
           "callsResponses": {
-            "utf8Bytes": 16148,
-            "chars": 16148,
+            "utf8Bytes": 16305,
+            "chars": 16305,
             "lines": 3,
-            "cl100kTokens": 3646,
-            "o200kTokens": 3752
+            "cl100kTokens": 3697,
+            "o200kTokens": 3799
           },
           "callsTotal": {
-            "utf8Bytes": 16546,
-            "chars": 16546,
+            "utf8Bytes": 16703,
+            "chars": 16703,
             "lines": 6,
-            "cl100kTokens": 3745,
-            "o200kTokens": 3853
+            "cl100kTokens": 3796,
+            "o200kTokens": 3900
           },
           "cumulativeIncludingToolsList": {
-            "utf8Bytes": 84880,
-            "chars": 84880,
+            "utf8Bytes": 85037,
+            "chars": 85037,
             "lines": 7,
-            "cl100kTokens": 18454,
-            "o200kTokens": 19306
+            "cl100kTokens": 18505,
+            "o200kTokens": 19353
           },
           "cumulativeIncludingUpfront": {
-            "utf8Bytes": 89981,
-            "chars": 89981,
+            "utf8Bytes": 90138,
+            "chars": 90138,
             "lines": 10,
-            "cl100kTokens": 19614,
-            "o200kTokens": 20490
+            "cl100kTokens": 19665,
+            "o200kTokens": 20537
           },
           "callsOnlySavingsVsBaseline": {
-            "utf8Bytes": 273767,
-            "chars": 273767,
+            "utf8Bytes": 273610,
+            "chars": 273610,
             "lines": 6948,
-            "cl100kTokens": 52015,
-            "o200kTokens": 53639
+            "cl100kTokens": 51964,
+            "o200kTokens": 53592
           },
           "netSavingsIncludingToolsList": {
-            "utf8Bytes": 205433,
-            "chars": 205433,
+            "utf8Bytes": 205276,
+            "chars": 205276,
             "lines": 6947,
-            "cl100kTokens": 37306,
-            "o200kTokens": 38186
+            "cl100kTokens": 37255,
+            "o200kTokens": 38139
           },
           "netSavingsIncludingUpfront": {
-            "utf8Bytes": 200332,
-            "chars": 200332,
+            "utf8Bytes": 200175,
+            "chars": 200175,
             "lines": 6944,
-            "cl100kTokens": 36146,
-            "o200kTokens": 37002
+            "cl100kTokens": 36095,
+            "o200kTokens": 36955
           },
-          "callsOnlyCl100kSavingsPct": 93.3,
-          "callsOnlyO200kSavingsPct": 93.3,
-          "netIncludingToolsListCl100kSavingsPct": 66.9,
-          "netIncludingToolsListO200kSavingsPct": 66.4,
-          "netIncludingUpfrontCl100kSavingsPct": 64.8,
-          "netIncludingUpfrontO200kSavingsPct": 64.4,
+          "callsOnlyCl100kSavingsPct": 93.2,
+          "callsOnlyO200kSavingsPct": 93.2,
+          "netIncludingToolsListCl100kSavingsPct": 66.8,
+          "netIncludingToolsListO200kSavingsPct": 66.3,
+          "netIncludingUpfrontCl100kSavingsPct": 64.7,
+          "netIncludingUpfrontO200kSavingsPct": 64.3,
           "breaksEvenVsToolsListInSingleRunCl100k": true,
           "breaksEvenVsUpfrontInSingleRunCl100k": true,
           "breaksEvenVsToolsListInSingleRunO200k": true,
@@ -10284,29 +10284,29 @@
                 "utf8Bytes": 14407,
                 "chars": 14407,
                 "lines": 1,
-                "cl100kTokens": 3149,
-                "o200kTokens": 3255
+                "cl100kTokens": 3148,
+                "o200kTokens": 3252
               },
               "stepTotal": {
                 "utf8Bytes": 14576,
                 "chars": 14576,
                 "lines": 2,
-                "cl100kTokens": 3191,
-                "o200kTokens": 3298
+                "cl100kTokens": 3190,
+                "o200kTokens": 3295
               },
               "cumulativeCallsTotal": {
                 "utf8Bytes": 14950,
                 "chars": 14950,
                 "lines": 4,
-                "cl100kTokens": 3298,
-                "o200kTokens": 3406
+                "cl100kTokens": 3297,
+                "o200kTokens": 3403
               },
               "cumulativeIncludingUpfront": {
                 "utf8Bytes": 88385,
                 "chars": 88385,
                 "lines": 8,
-                "cl100kTokens": 19167,
-                "o200kTokens": 20043
+                "cl100kTokens": 19166,
+                "o200kTokens": 20040
               }
             },
             {
@@ -10321,32 +10321,32 @@
                 "o200kTokens": 35
               },
               "response": {
-                "utf8Bytes": 1453,
-                "chars": 1453,
+                "utf8Bytes": 1610,
+                "chars": 1610,
                 "lines": 1,
-                "cl100kTokens": 412,
-                "o200kTokens": 412
+                "cl100kTokens": 464,
+                "o200kTokens": 462
               },
               "stepTotal": {
-                "utf8Bytes": 1596,
-                "chars": 1596,
+                "utf8Bytes": 1753,
+                "chars": 1753,
                 "lines": 2,
-                "cl100kTokens": 447,
-                "o200kTokens": 447
+                "cl100kTokens": 499,
+                "o200kTokens": 497
               },
               "cumulativeCallsTotal": {
-                "utf8Bytes": 16546,
-                "chars": 16546,
+                "utf8Bytes": 16703,
+                "chars": 16703,
                 "lines": 6,
-                "cl100kTokens": 3745,
-                "o200kTokens": 3853
+                "cl100kTokens": 3796,
+                "o200kTokens": 3900
               },
               "cumulativeIncludingUpfront": {
-                "utf8Bytes": 89981,
-                "chars": 89981,
+                "utf8Bytes": 90138,
+                "chars": 90138,
                 "lines": 10,
-                "cl100kTokens": 19614,
-                "o200kTokens": 20490
+                "cl100kTokens": 19665,
+                "o200kTokens": 20537
               }
             }
           ]
@@ -10398,52 +10398,52 @@
         "o200kTokens": 275672
       },
       "coreCallsTotal": {
-        "utf8Bytes": 34734,
-        "chars": 34734,
+        "utf8Bytes": 34891,
+        "chars": 34891,
         "lines": 20,
-        "cl100kTokens": 7842,
-        "o200kTokens": 8116
+        "cl100kTokens": 7893,
+        "o200kTokens": 8163
       },
       "fullCallsTotal": {
-        "utf8Bytes": 34734,
-        "chars": 34734,
+        "utf8Bytes": 34891,
+        "chars": 34891,
         "lines": 20,
-        "cl100kTokens": 7842,
-        "o200kTokens": 8116
+        "cl100kTokens": 7893,
+        "o200kTokens": 8163
       },
       "coreCumulativeIncludingToolsList": {
-        "utf8Bytes": 84703,
-        "chars": 84703,
+        "utf8Bytes": 84860,
+        "chars": 84860,
         "lines": 21,
-        "cl100kTokens": 18718,
-        "o200kTokens": 19597
+        "cl100kTokens": 18769,
+        "o200kTokens": 19644
       },
       "fullCumulativeIncludingToolsList": {
-        "utf8Bytes": 103068,
-        "chars": 103068,
+        "utf8Bytes": 103225,
+        "chars": 103225,
         "lines": 21,
-        "cl100kTokens": 22551,
-        "o200kTokens": 23569
+        "cl100kTokens": 22602,
+        "o200kTokens": 23616
       },
       "coreCumulativeIncludingUpfront": {
-        "utf8Bytes": 89804,
-        "chars": 89804,
+        "utf8Bytes": 89961,
+        "chars": 89961,
         "lines": 24,
-        "cl100kTokens": 19878,
-        "o200kTokens": 20781
+        "cl100kTokens": 19929,
+        "o200kTokens": 20828
       },
       "fullCumulativeIncludingUpfront": {
-        "utf8Bytes": 108169,
-        "chars": 108169,
+        "utf8Bytes": 108326,
+        "chars": 108326,
         "lines": 24,
-        "cl100kTokens": 23711,
-        "o200kTokens": 24753
+        "cl100kTokens": 23762,
+        "o200kTokens": 24800
       },
-      "coreNetIncludingToolsListCl100kSavingsPct": 93.1,
+      "coreNetIncludingToolsListCl100kSavingsPct": 93,
       "fullNetIncludingToolsListCl100kSavingsPct": 91.6,
       "coreNetIncludingUpfrontCl100kSavingsPct": 92.6,
       "fullNetIncludingUpfrontCl100kSavingsPct": 91.2,
-      "coreNetIncludingUpfrontO200kSavingsPct": 92.5,
+      "coreNetIncludingUpfrontO200kSavingsPct": 92.4,
       "fullNetIncludingUpfrontO200kSavingsPct": 91,
       "coreBreakEvenWorkflowNumberCl100k": 2,
       "fullBreakEvenWorkflowNumberCl100k": 2
@@ -10503,14 +10503,14 @@
           "kind": "workflow",
           "callsPerUnit": 3,
           "unitPayloadSavings": {
-            "utf8Bytes": 273767,
-            "chars": 273767,
+            "utf8Bytes": 273610,
+            "chars": 273610,
             "lines": 6948,
-            "cl100kTokens": 52015,
-            "o200kTokens": 53639
+            "cl100kTokens": 51964,
+            "o200kTokens": 53592
           },
-          "meanSavingsPerCallCl100k": 17338.3,
-          "meanSavingsPerCallO200k": 17879.7,
+          "meanSavingsPerCallCl100k": 17321.3,
+          "meanSavingsPerCallO200k": 17864,
           "coreBreakEvenCallsToolsListCl100k": 1,
           "fullBreakEvenCallsToolsListCl100k": 1,
           "coreBreakEvenCallsToolsListO200k": 1,
@@ -10527,14 +10527,14 @@
           "kind": "combined-session",
           "callsPerUnit": 10,
           "unitPayloadSavings": {
-            "utf8Bytes": 1142333,
-            "chars": 1142333,
+            "utf8Bytes": 1142176,
+            "chars": 1142176,
             "lines": 13889,
-            "cl100kTokens": 261940,
-            "o200kTokens": 267556
+            "cl100kTokens": 261889,
+            "o200kTokens": 267509
           },
-          "meanSavingsPerCallCl100k": 26194,
-          "meanSavingsPerCallO200k": 26755.6,
+          "meanSavingsPerCallCl100k": 26188.9,
+          "meanSavingsPerCallO200k": 26750.9,
           "coreBreakEvenCallsToolsListCl100k": 1,
           "fullBreakEvenCallsToolsListCl100k": 1,
           "coreBreakEvenCallsToolsListO200k": 1,
@@ -10617,14 +10617,14 @@
           "kind": "single-call",
           "callsPerUnit": 1,
           "unitPayloadSavings": {
-            "utf8Bytes": 37956,
-            "chars": 37956,
+            "utf8Bytes": 37887,
+            "chars": 37887,
             "lines": 843,
-            "cl100kTokens": 7468,
-            "o200kTokens": 7693
+            "cl100kTokens": 7437,
+            "o200kTokens": 7664
           },
-          "meanSavingsPerCallCl100k": 7468,
-          "meanSavingsPerCallO200k": 7693,
+          "meanSavingsPerCallCl100k": 7437,
+          "meanSavingsPerCallO200k": 7664,
           "coreBreakEvenCallsToolsListCl100k": 2,
           "fullBreakEvenCallsToolsListCl100k": 2,
           "coreBreakEvenCallsToolsListO200k": 2,
@@ -10657,7 +10657,7 @@
           "fullBreakEvenCallsUpfrontO200k": 4
         }
       ],
-      "summary": "Across the 3 scripted workflows (10 total Sherlock tool calls), mean payload savings are 26,194.0 cl100k (26,755.6 o200k) tokens/call\u2014paying back the entire tools/list tax (10,876 core / 14,709 full cl100k) in 1 call (core) / 1 call (full), and full upfront discovery (12,036 core / 15,869 full) in 1 call / 1 call."
+      "summary": "Across the 3 scripted workflows (10 total Sherlock tool calls), mean payload savings are 26,188.9 cl100k (26,750.9 o200k) tokens/call\u2014paying back the entire tools/list tax (10,876 core / 14,709 full cl100k) in 1 call (core) / 1 call (full), and full upfront discovery (12,036 core / 15,869 full) in 1 call / 1 call."
     }
   }
 }

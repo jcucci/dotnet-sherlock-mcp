@@ -1,7 +1,7 @@
 # Why Sherlock MCP? The Context-Window Tax vs. The Payoff
 
 > **Ready-to-publish content package for [`https://jcucci.dev/sherlock`](https://jcucci.dev/sherlock).**  
-> Every metric below is pulled directly from [`data/summary.json`](data/summary.json) (derived from [`src/docs/context-footprint.json`](../context-footprint.json) and [`src/docs/agent-evaluation.json`](../agent-evaluation.json), commit `d6238b1`, Sherlock MCP `v4.0.1`, `.NET 10.0.15` / SDK `11.0.100`, 108 live `gemini-3.5-flash` runs).
+> Every metric below is pulled directly from [`data/summary.json`](data/summary.json) (derived from [`src/docs/context-footprint.json`](../context-footprint.json) for Sherlock MCP `v4.1.0` and [`src/docs/agent-evaluation.json`](../agent-evaluation.json) from 108 live `gemini-3.5-flash` runs, `.NET 10.0.15` / SDK `11.0.100`).
 
 ---
 
@@ -10,8 +10,8 @@
 - **88.9% Accuracy (`+18.4 pp`)** — vs **70.5%** without Sherlock across 108 live agent runs (**100.0%** vs **55.6%** on upgrade, dependency & architecture tasks).
 - **2.9× Faster & 31.4% Cheaper** — **21.6 s** and **$0.0118/task** with Sherlock `full` vs **63.2 s** and **$0.0172/task** without it, even after paying the upfront MCP schema tax.
 - **15.9k Upfront Tokens (~1,721 Lines of C#)** — All 40 tools in `full` (cut **33.4%** from 22.1k → 14.7k `tools/list` via schema compaction); opt-in `core` drops to **12.0k** (~1,305 lines).
-- **69.9%–100% Smaller Payloads** — `summary` projections save **69.9%–88.5%**, single-member slicing saves **95.9%–99.4%**, targeted XML docs save **99.9%–100%** (up to **3,142×**), and `compare_api_surface` saves **87.6%**.
-- **36–37 µs Cache Hits · 0 Executed Code** — Sub-millisecond warm metadata/IL queries, **7.64 MB** Roslyn-free `.nupkg`, and verified `MetadataLoadContext` isolation.
+- **67.3%–100% Smaller Payloads** — `summary` projections save **67.3%–88.5%**, single-member slicing saves **95.5%–99.4%**, targeted XML docs save **99.9%–100%** (up to **3,142×**), `compare_api_surface` saves **87.6%**, and a 10-call 3-workflow session saves **91.2%–92.6%** net tokens *including* upfront discovery.
+- **142–143 ms Startup · 36–37 µs Cache Hits · 0 Executed Code** — **2.35×** faster cold startup via lazy primitive init (`#180`), sub-millisecond warm metadata/IL queries, **7.66 MB** Roslyn-free `.nupkg`, and verified `MetadataLoadContext` isolation.
 
 ---
 

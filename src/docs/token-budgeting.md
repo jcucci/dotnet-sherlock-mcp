@@ -1,6 +1,6 @@
 # Token-Budgeting & Profile Selection Guide
 
-A practical guide for developers and agent authors on getting maximum accuracy per token from **Sherlock MCP (`v4.0.1`)**.
+A practical guide for developers and agent authors on getting maximum accuracy per token from **Sherlock MCP (`v4.1.0`)**.
 
 Every number below is measured offline against the live stdio server (`cl100k_base` and `o200k_base` via `Microsoft.ML.Tokenizers`) and checked into [`context-footprint.json`](context-footprint.json) ([Markdown](context-footprint.md)). For full benchmark tables, 108-run live agent evaluation methodology, and raw datasets, see [`performance-and-context.md`](performance-and-context.md).
 
@@ -10,7 +10,7 @@ Every number below is measured offline against the live stdio server (`cl100k_ba
 |---|---|---|
 | **Tool profile** | `--profile full` (default, 40 tools, 15,869 `cl100k`) | Running alongside many other MCP servers near a strict tool-list ceiling → `--profile core` (24 tools, 12,036 `cl100k`) |
 | **Assembly handles** | Direct `assemblyPath` for 1–2 calls | Expecting **≥3 calls** against the same assembly or passing `additionalAssemblies` → `open_assembly` (`asm_…`) |
-| **Projection** | `projection='summary'` (default; saves **69.9%–88.5%**) | You already narrowed to specific types/members and need structured parameters, modifiers, or attributes → `projection='full'` |
+| **Projection** | `projection='summary'` (default; saves **67.3%–88.5%**) | You already narrowed to specific types/members and need structured parameters, modifiers, or attributes → `projection='full'` |
 | **Source / decompilation** | `get_member_source` or `decompile_member` (with `parameterTypes`) | You genuinely need an entire type's layout → `decompile_type` with a small `maxLines` |
 | **XML documentation** | `get_xml_docs_for_type` / `get_xml_docs_for_member` | Never read raw NuGet `.xml` files into context (saves **99.9%–100.0%**) |
 | **Pagination** | Keep default `maxItems` (50; 25 for `find_references_to`) or lower (`20–25`) | Follow `continuationToken` rather than requesting large unpaged dumps; `ResponseTooLarge` enforces a **100,000-char** ceiling |
@@ -20,7 +20,7 @@ Every number below is measured offline against the live stdio server (`cl100k_ba
 
 ## 1. Choosing `--profile full` vs `--profile core`
 
-### Upfront Discovery Cost (`v4.0.1`)
+### Upfront Discovery Cost (`v4.1.0`)
 
 After `outputSchema` compaction (`#172`) and description tightening (`#173`), Sherlock's upfront discovery footprint is compact in both profiles (measured over MCP `2025-11-25`):
 
@@ -111,7 +111,7 @@ Measured on a representative multi-assembly scope (`/workspace/contoso-platform/
 
 Most wasted context in MCP sessions comes from response payloads, not tool schemas. Sherlock gives you five levers to keep responses tiny.
 
-### 3.1 Start with `projection='summary'` (69.9%–88.5% Savings)
+### 3.1 Start with `projection='summary'` (67.3%–88.5% Savings)
 
 Fourteen enumerating and analysis tools support `projection` and default to `summary` (compact `{ kind, name, signature }` rows or summary counts), reserving `full` for structured parameters, custom attributes, and modifiers:
 
@@ -119,7 +119,7 @@ Fourteen enumerating and analysis tools support `projection` and default to `sum
 |---|---|---:|---:|---:|
 | `get_type_members` | `System.Text.Json.JsonSerializer` (`maxItems=50`) | 1,902 | 16,512 | **88.5%** (8.7×) |
 | `compare_api_surface` | `Acme.Platform` v1 → v2 | 711 | 6,252 | **88.6%** (8.8×) |
-| `get_types_from_assembly` | `Sherlock.MCP.Runtime.dll` (`maxItems=50`) | 1,348 | 8,233 | **83.6%** (6.1×) |
+| `get_types_from_assembly` | `Sherlock.MCP.Runtime.dll` (`maxItems=50`) | 1,336 | 8,221 | **83.7%** (6.2×) |
 | `search_members` *(filtered vs broad)* | `System.Text.Json.dll`, `nameContains='Serialize'` | 1,037 | 5,056 | **79.5%** (4.9×) |
 | `get_type_members` | `CSharpDecompiler` (`maxItems=50`) | 1,229 | 5,196 | **76.3%** (4.2×) |
 | `find_references_to` | `System.Text.Json.dll` → `JsonSerializerOptions` | 1,392 | 5,659 | **75.4%** (4.1×) |
@@ -128,12 +128,12 @@ Fourteen enumerating and analysis tools support `projection` and default to `sum
 
 **Pattern**: browse with `summary` (and `kinds`, `nameContains`, `hasAttributeContains`, or `namespaceFilter`), then escalate to `projection='full'` or `analyze_method` only for the specific symbols you care about.
 
-### 3.2 Slice Single Members Instead of Whole Files or Types (95.9%–99.4% Savings)
+### 3.2 Slice Single Members Instead of Whole Files or Types (95.5%–99.4% Savings)
 
 | Approach | Target | Targeted (`cl100k`) | Whole File / Type (`cl100k`) | Savings |
 |---|---|---:|---:|---:|
-| `get_member_source` vs full `.cs` | `CSharpMemberScanner.Scan` | 226 | 8,736 | **97.4%** (38.6×) |
-| `get_member_source` vs full `.cs` | `MemberAnalysisService.GetMethodsPage` | 316 | 7,784 | **95.9%** (24.6×) |
+| `get_member_source` vs full `.cs` | `CSharpMemberScanner.Scan` | 260 | 8,736 | **97.0%** (33.6×) |
+| `get_member_source` vs full `.cs` | `MemberAnalysisService.GetMethodsPage` | 347 | 7,784 | **95.5%** (22.4×) |
 | `decompile_member` vs `decompile_type` | `CSharpDecompiler.DecompileTypeAsString(FullTypeName)` | 237 | 36,916 | **99.4%** (155.8×) |
 | `decompile_member` vs `decompile_type` | `JsonSerializer.Serialize(object, Type, JsonSerializerOptions)` | 696 | 77,244 | **99.1%** (111.0×) |
 
@@ -167,9 +167,9 @@ NuGet XML documentation files routinely exceed 100k–250k tokens. Query the sin
 In the offline scripted workflow benchmarks ([`context-footprint.md` §5](context-footprint.md#5-multi-step-agent-workflow-comparisons--break-even-analysis)), paying the entire upfront discovery tax (`12,036` `core` / `15,869` `full` `cl100k`) breaks even quickly once queries touch compiled assemblies:
 
 - **Understand an unfamiliar NuGet type & method** (5 calls: `open_assembly` → `get_type_info` → `get_type_members(summary)` → `get_xml_docs_for_member` → `decompile_member`): **15,203** `core` / **19,036** `full` total vs **207,105** naive baseline (**92.7% / 90.8%** net savings; pays back upfront in **1 call**).
-- **Trace inbound IL callers & read one implementation** (3 calls: `open_assembly` → `find_references_to(analysisDepth='il')` → `get_member_source`): **15,781** `core` / **19,614** `full` total vs **55,760** grep + 13 `.cs` files (**71.7% / 64.8%** net savings; pays back upfront in **1 call**).
+- **Trace inbound IL callers & read one implementation** (3 calls: `open_assembly` → `find_references_to(analysisDepth='il')` → `get_member_source`): **15,833** `core` / **19,666** `full` total vs **55,760** grep + 13 `.cs` files (**71.6% / 64.7%** net savings; pays back upfront in **1 call**).
 - **Small 2-call breaking-upgrade diff** (`compare_api_surface(summary)` + `decompile_member`): **930** calls-only vs **6,917** naive (**86.6%** calls-only savings); on a single tiny diff the upfront schema tax dominates, paying back across **3 workflow runs** (or 5–6 calls).
-- **Combined 3-workflow session (10 calls)**: **19,878** `core` / **23,711** `full` total vs **269,782** naive (**92.6% / 91.2%** net savings).
+- **Combined 3-workflow session (10 calls)**: **19,929** `core` / **23,762** `full` total vs **269,782** naive (**92.6% / 91.2%** net savings).
 
 In the 108-run live A/B/C evaluation ([`performance-and-context.md` §3](performance-and-context.md#3-end-to-end-agent-evaluation--break-even-analysis)), Sherlock `full` also cut turns from **14.3 → 9.3**, output tokens by **68.4%** (9,619 → 3,036), wall-clock latency **2.9×** (63.2 s → 21.6 s), and total billed cost by **31.4%** ($0.0172 → $0.0118) while raising accuracy from **70.5% → 88.9%**.
 

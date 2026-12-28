@@ -7,12 +7,12 @@
     "url": "https://github.com/jcucci/dotnet-sherlock-mcp",
     "source": "github"
   },
-  "version": "4.0.1",
+  "version": "4.1.0",
   "packages": [
     {
       "registryType": "nuget",
       "identifier": "Sherlock.MCP.Server",
-      "version": "4.0.1",
+      "version": "4.1.0",
       "transport": {
         "type": "stdio"
       },

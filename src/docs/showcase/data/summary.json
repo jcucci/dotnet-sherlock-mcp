@@ -7,7 +7,7 @@
     "preTrimCommit": "c32cb91"
   },
   "reproducibility": {
-    "serverVersion": "4.0.1",
+    "serverVersion": "4.1.0",
     "targetFramework": ".NETCoreApp,Version=v10.0",
     "runtimeVersion": ".NET 10.0.15",
     "sdkVersion": "11.0.100",
@@ -41,11 +41,11 @@
     "schemaTrimmingFullToolsListReductionPct": 33.4,
     "schemaTrimmingCoreToolsListReductionPct": 37.0,
     "summaryProjectionSavingsCl100kPctRange": [
-      69.9,
+      67.3,
       88.5
     ],
     "sourceSlicingSavingsCl100kPctRange": [
-      95.9,
+      95.5,
       99.4
     ],
     "xmlDocSavingsCl100kPctRange": [
@@ -69,7 +69,7 @@
     "evalMeanLatencyBaselineMs": 63189.4,
     "evalMeanLatencyFullMs": 21623.7,
     "evalSpeedupFullVsBaseline": 2.92,
-    "nupkgBytes": 8006864,
+    "nupkgBytes": 8035948,
     "roslynReferenced": false,
     "metadataLoadContextIsolated": true
   },
@@ -1910,42 +1910,42 @@
       "full": {
         "profile": "full",
         "runs": 5,
-        "minMs": 331,
-        "medianMs": 333.9,
-        "p95Ms": 338.5,
-        "maxMs": 339.5,
+        "minMs": 140.8,
+        "medianMs": 143.2,
+        "p95Ms": 143.6,
+        "maxMs": 143.6,
         "samplesMs": [
-          339.5,
-          331,
-          333.9,
-          334.7,
-          332.5
+          143.6,
+          142.4,
+          143.5,
+          143.2,
+          140.8
         ]
       },
       "core": {
         "profile": "core",
         "runs": 5,
-        "minMs": 332.7,
-        "medianMs": 334.6,
-        "p95Ms": 334.9,
-        "maxMs": 335,
+        "minMs": 141.4,
+        "medianMs": 142.3,
+        "p95Ms": 145.8,
+        "maxMs": 146.5,
         "samplesMs": [
-          333.4,
-          334.7,
-          332.7,
-          334.6,
-          335
+          141.7,
+          141.4,
+          142.3,
+          146.5,
+          143
         ]
       }
     },
     "binaryFootprint": {
       "serverOutputDirectory": "src/server/bin/Release/net10.0",
       "outputAssemblyCount": 42,
-      "serverDllBytes": 647168,
+      "serverDllBytes": 697856,
       "runtimeDllBytes": 910848,
-      "totalOutputDllBytes": 10173424,
-      "nupkgBytes": 8006864,
-      "nupkgFileName": "Sherlock.MCP.Server.linux-x64.4.0.1.nupkg",
+      "totalOutputDllBytes": 10224112,
+      "nupkgBytes": 8035948,
+      "nupkgFileName": "Sherlock.MCP.Server.linux-x64.4.1.0.nupkg",
       "roslynReferencedByServer": false,
       "roslynReferencedByRuntime": false,
       "notes": "Post-#147 zero-dependency CSharpMemberScanner: neither Sherlock.MCP.Server nor Sherlock.MCP.Runtime references Microsoft.CodeAnalysis (Roslyn)."
